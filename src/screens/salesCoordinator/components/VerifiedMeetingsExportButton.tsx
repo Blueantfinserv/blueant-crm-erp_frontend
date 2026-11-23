@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { styles as workspaceStyles } from '../../salesCoordinatorStyles';
 
 // A local confirmation gate only; no backend request or persisted unlock state.
 const EXPORT_PASSWORD = '140302';
 
-export function VerifiedMeetingsExportButton({ disabled, compact, onExport }: { disabled: boolean; compact: boolean; onExport: () => void }) {
+export function PasswordProtectedExportButton({ disabled, compact, onExport, kind = 'verified', busy = false }: { disabled: boolean; compact: boolean; onExport: () => void; kind?: 'verified' | 'assigned'; busy?: boolean }) {
+  const label = kind === 'assigned' ? 'assigned leads' : 'verified meetings';
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,13 +24,13 @@ export function VerifiedMeetingsExportButton({ disabled, compact, onExport }: { 
     onExport();
   };
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="Export verified meetings to Excel" accessibilityHint="Enter the export password to download matching verified meetings" disabled={disabled} onPress={requestExport} style={({ pressed }) => [workspaceStyles.assignedExportButton, compact && { width: 32, height: 32 }, disabled && workspaceStyles.disabled, pressed && workspaceStyles.pressed]}><Icon source="file-excel-outline" size={compact ? 17 : 20} color="#FFFFFF" /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Export ${label} to Excel`} accessibilityHint={`Enter the export password to download matching ${label}`} disabled={disabled} onPress={requestExport} style={({ pressed }) => [workspaceStyles.assignedExportButton, compact && { width: 32, height: 32 }, disabled && workspaceStyles.disabled, pressed && workspaceStyles.pressed]}>{busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="file-excel-outline" size={compact ? 17 : 20} color="#FFFFFF" />}</Pressable>
     <Modal transparent visible={open} animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <View accessibilityViewIsModal style={styles.dialog}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close export password" onPress={close} style={styles.close}><Icon source="close" size={22} color="#64748B" /></Pressable>
           <View style={styles.icon}><Icon source="file-excel-outline" size={26} color="#15803D" /></View>
-          <Text style={styles.title}>Export Verified Meetings</Text>
+          <Text style={styles.title}>{kind === 'assigned' ? 'Export Assigned Leads' : 'Export Verified Meetings'}</Text>
           <Text style={styles.note}>Enter the password to download the file.</Text>
           <TextInput accessibilityLabel="Export password" autoFocus secureTextEntry value={password} onChangeText={value => { setPassword(value); setError(''); }} onSubmitEditing={confirm} placeholder="Password" placeholderTextColor="#94A3B8" autoCapitalize="none" autoCorrect={false} style={styles.input} />
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -42,6 +43,8 @@ export function VerifiedMeetingsExportButton({ disabled, compact, onExport }: { 
     </Modal>
   </>;
 }
+
+export const VerifiedMeetingsExportButton = PasswordProtectedExportButton;
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.55)' },

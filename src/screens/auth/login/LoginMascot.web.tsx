@@ -1,5 +1,6 @@
-import { Image, type ImageStyle, type StyleProp } from 'react-native';
+import { type ImageStyle, type StyleProp } from 'react-native';
+import { LoginImage } from './LoginImage';
 
 export function LoginMascot({ style }: { style: StyleProp<ImageStyle> }) {
-  return <Image source={require('../../../../assets/download.webp')} style={style} resizeMode="contain" />;
+  return <LoginImage source={require('../../../../assets/login/mascot.webp')} style={style} />;
 }

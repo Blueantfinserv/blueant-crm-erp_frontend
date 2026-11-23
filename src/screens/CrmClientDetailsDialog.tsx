@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { crmAssignmentApi } from '../api/crmAssignment';
@@ -6,7 +6,7 @@ import type { ClientProfileResponse } from '../types/crm';
 import type { ClientHistorySnapshot } from '../services/ClientHistoryService';
 import { SalesManagerLeadDetailScreen } from '../modules/salesManager/tasks/SalesManagerLeadDetailScreen';
 import { crmClientDetailTask, mergeCrmClientProfile } from './crmClientDetailData';
-import { crmClientEditPayload } from './crmClientProfileEdit';
+import { crmClientEditPayload,saveCrmClientProfile } from './crmClientProfileEdit';
 
 type EditField = {
   key: string;
@@ -238,14 +238,15 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
   </Modal>;
 }
 
-export function CrmClientDetailsDialog({ client, onClose, onManageFamily }: {
-  client: ClientProfileResponse; onClose: () => void; onManageFamily: () => void;
+export function CrmClientDetailsDialog({ client, onClose, onManageFamily, onSaved }: {
+  client: ClientProfileResponse; onClose: () => void; onManageFamily: () => void; onSaved?: (profile: ClientProfileResponse) => void;
 }) {
   const { width, height } = useWindowDimensions();
   const [profile, setProfile] = useState(client);
   const [editOpen, setEditOpen] = useState(false);
   const [editDraft, setEditDraft] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
+  const saveInFlight = useRef(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -293,9 +294,10 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily }: {
       next[`document_${index}_remarks`] = document.remarks ?? '';
     });
     setEditDraft(next);
-  }, [editOpen, profile]);
+  }, [editOpen]);
 
   const startEditing = () => {
+    if (profileLoading) return;
     setEditError(null);
     setEditOpen(true);
   };
@@ -306,22 +308,24 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily }: {
   };
 
   const saveEditing = async () => {
+    if (saveInFlight.current) return;
     if (!profile.id) {
       setEditError('Client ID is unavailable. This profile cannot be edited.');
       return;
     }
     setSavingEdit(true);
+    saveInFlight.current = true;
     setEditError(null);
     try {
-      const payload = crmClientEditPayload(editDraft, profile as unknown as Record<string, unknown>);
-      if (!Object.keys(payload).length) { setEditOpen(false); return; }
-      const saved = await crmAssignmentApi.updateClientProfile(profile.id, payload);
-      setProfile(current => mergeCrmClientProfile(current, saved));
+      const saved = await saveCrmClientProfile(profile, editDraft, crmAssignmentApi);
+      setProfile(saved);
+      onSaved?.(saved);
       setProfileError(null);
       setEditOpen(false);
     } catch (error) {
       setEditError(error instanceof Error ? error.message : 'Client profile could not be updated.');
     } finally {
+      saveInFlight.current = false;
       setSavingEdit(false);
     }
   };
@@ -345,7 +349,7 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily }: {
               <Pressable accessibilityRole="button" accessibilityLabel="Save client profile changes" onPress={() => void saveEditing()} disabled={savingEdit} style={styles.editButton}>
                 <Icon source="content-save-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>{savingEdit ? 'Saving...' : 'Save'}</Text>
               </Pressable>
-            </> : <Pressable accessibilityRole="button" accessibilityLabel="Edit client profile" onPress={startEditing} style={styles.editButton}>
+            </> : <Pressable accessibilityRole="button" accessibilityLabel="Edit client profile" disabled={profileLoading} onPress={startEditing} style={styles.editButton}>
               <Icon source="pencil-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>Edit</Text>
             </Pressable>}
             <Pressable accessibilityRole="button" accessibilityLabel="Manage client family" onPress={onManageFamily} style={styles.familyButton}>

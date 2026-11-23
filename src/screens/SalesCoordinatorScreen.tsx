@@ -1,5 +1,6 @@
 import { ASSIGNED_LEAD_EXPORT_HEADERS,assignedLeadExportRows } from './salesCoordinator/assignedLeadExport';
-import { VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
+import { loadAssignedLeadMeetingSummaries,MEETING_SUMMARY_HEADERS } from './salesCoordinator/assignedLeadMeetingSummary';
+import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
 import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { ActivityIndicator,Alert,Modal,Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
@@ -23,7 +24,7 @@ import { ClientVerificationFields,LeadVerificationPopup } from './salesCoordinat
 import { clientBusinessDefinition,EXCLUDED_TASK_LEAD_STATUSES,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
 import { assignedSalesPersonForMobile,clientMeetingAsCoordinatorRecord,loadCoordinatorAssignedLeads,loadPendingClientMeetings,loadVerifiedClientMeetings } from './salesCoordinator/coordinatorData';
 import { downloadCsv,exportDatePart,exportNamePart } from './salesCoordinator/coordinatorExport';
-import { VERIFIED_MEETING_EXPORT_HEADERS,verifiedMeetingExportRows } from './salesCoordinator/verifiedMeetingExport';
+import { resolveVerifiedExportPans,VERIFIED_MEETING_EXPORT_HEADERS,verifiedMeetingExportRows } from './salesCoordinator/verifiedMeetingExport';
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
 import { clientBusinessTypes,clientInvestmentTotal,emptyAssignForm,emptyClientVerificationForm,emptyForm } from './salesCoordinator/coordinatorForms';
 import type { AssignedDateRange,ClientVerificationForm,MeetingColumnFilter,Tab } from './salesCoordinator/coordinatorTypes';
@@ -110,14 +111,30 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     setVerified(records);
   };
   const [exportingAssignedLeads, setExportingAssignedLeads] = useState(false);
+  const assignedExportInFlight = useRef(false);
+  const [assignedExportProgress, setAssignedExportProgress] = useState('');
+  const [assignedExportError, setAssignedExportError] = useState<string | null>(null);
   const [verifiedExportError, setVerifiedExportError] = useState<string | null>(null);
-  const exportVerifiedMeetings = () => {
+  const [exportingVerified, setExportingVerified] = useState(false);
+  const verifiedExportInFlight = useRef(false);
+  const [verifiedExportProgress, setVerifiedExportProgress] = useState('');
+  const exportVerifiedMeetings = async () => {
+    if (verifiedExportInFlight.current) return;
     if (Platform.OS !== 'web') { Alert.alert('Excel export', 'Excel export is currently available on the web version.'); return; }
+    verifiedExportInFlight.current = true;
+    setExportingVerified(true);
     setVerifiedExportError(null);
     try {
-      downloadCsv(VERIFIED_MEETING_EXPORT_HEADERS, verifiedMeetingExportRows(visibleVerifiedMeetings), `verified-meetings-${localToday()}`);
+      const resolved = await resolveVerifiedExportPans(visibleVerifiedMeetings, clientMeetingApi,
+        (done, total) => setVerifiedExportProgress(`Checking PAN and meeting business details ${done}/${total}`));
+      downloadCsv(VERIFIED_MEETING_EXPORT_HEADERS, verifiedMeetingExportRows(resolved.meetings), `verified-meetings-${localToday()}`);
+      if (resolved.unresolved) setVerifiedExportError(`Export downloaded. PAN could not be resolved for ${resolved.unresolved} client meeting(s). Their PAN cells remain blank; the client profile may be missing PAN or unavailable. Retry after checking the profiles.`);
     } catch (cause) {
       setVerifiedExportError(cause instanceof Error ? cause.message : 'Verified meeting export failed. Please try again.');
+    } finally {
+      verifiedExportInFlight.current = false;
+      setExportingVerified(false);
+      setVerifiedExportProgress('');
     }
   };
 
@@ -133,17 +150,25 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   }, [assignedLeads, meetings]);
 
   const exportAssignedLeads = async () => {
+    if (assignedExportInFlight.current) return;
     if (Platform.OS !== 'web') { Alert.alert('Excel export', 'Excel export is currently available on the web version.'); return; }
+    assignedExportInFlight.current = true;
     setExportingAssignedLeads(true);
+    setAssignedExportError(null);
+    setAssignedExportProgress('Preparing export...');
     try {
       const allMeetings = meetings.length ? meetings : await meetingService.getAllMeetingRecords();
       const rows = assignedLeadExportRows(visibleAssignedLeads, allMeetings, pending, verified);
+      const summaries = await loadAssignedLeadMeetingSummaries(visibleAssignedLeads, meetingApi,
+        (done, total) => setAssignedExportProgress(`Loading meeting history ${done}/${total}`));
       const from = exportDatePart(assignedDateRange.from);
       const to = exportDatePart(assignedDateRange.to);
       const dateRangeName = from && to ? `${from}-to-${to}` : from ? `from-${from}` : to ? `to-${to}` : 'all-dates';
-      downloadCsv(ASSIGNED_LEAD_EXPORT_HEADERS, rows, `assigned-leads-${exportNamePart(assignedSalesPersonFilter)}-${dateRangeName}`);
-    } catch (e) { Alert.alert('Excel export', e instanceof Error ? e.message : 'Assigned lead export failed.'); }
-    finally { setExportingAssignedLeads(false); }
+      downloadCsv([...ASSIGNED_LEAD_EXPORT_HEADERS, ...MEETING_SUMMARY_HEADERS], rows.map((row, index) => [...row, ...summaries[index]]), `assigned-leads-${exportNamePart(assignedSalesPersonFilter)}-${dateRangeName}`);
+      const unknownCount = summaries.filter(summary => summary.includes('Unknown')).length;
+      if (unknownCount) setAssignedExportError(`Export downloaded. Meeting summaries for ${unknownCount} lead(s) contain Unknown because history or meeting details could not be confirmed. Retry the export to refresh them.`);
+    } catch (e) { setAssignedExportError(e instanceof Error ? e.message : 'Assigned lead export failed.'); }
+    finally { assignedExportInFlight.current = false; setExportingAssignedLeads(false); setAssignedExportProgress(''); }
   };
 
   const load = useCallback(async (includeDeferredData = false) => {
@@ -579,6 +604,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         blueantAppUsed: clientForm.blueantAppUsed,
         businessGenerated: clientForm.businessGenerated,
         businessTypes,
+        businessItems,
         investmentType: undefined,
         investmentAmount,
         // Keep the RM/SC meeting note and the PC verification answer separate.
@@ -714,17 +740,20 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           </View>
           {tab === 'responses' ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, ...(compact ? { width: '100%' } : { flex: 1 }) }}>
             <TextInput value={responseSearch} onChangeText={setResponseSearch} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
-            <VerifiedMeetingsExportButton compact={compact} disabled={contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length} onExport={exportVerifiedMeetings} />
+            <VerifiedMeetingsExportButton compact={compact} busy={exportingVerified} disabled={exportingVerified || contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length} onExport={() => void exportVerifiedMeetings()} />
           </View> : null}
           {tab === 'tasks' && !loading && !error ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
           {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
             <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
-            {!compact ? <Pressable accessibilityLabel="Export assigned leads to Excel" disabled={exportingAssignedLeads} onPress={() => void exportAssignedLeads()} style={({ pressed }) => [styles.assignedExportButton, exportingAssignedLeads && styles.disabled, pressed && styles.pressed]}>{exportingAssignedLeads ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="file-excel-outline" size={18} color="#FFFFFF" />}</Pressable> : null}
+            {!compact ? <PasswordProtectedExportButton kind="assigned" compact={compact} disabled={exportingAssignedLeads} busy={exportingAssignedLeads} onExport={() => void exportAssignedLeads()} /> : null}
             {hasAssignedFilters ? <Pressable accessibilityLabel="Clear assigned lead filters" onPress={clearAssignedFilters} style={styles.assignedClearButton}><Text style={styles.assignedClearText}>Clear</Text></Pressable> : null}
           </View> : null}
         </View>
       </View>
       {tab === 'responses' && verifiedExportError ? <Text accessibilityRole="alert" style={styles.error}>{verifiedExportError}</Text> : null}
+      {tab === 'responses' && exportingVerified ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{verifiedExportProgress}</Text> : null}
+      {tab === 'assignedLeads' && exportingAssignedLeads ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{assignedExportProgress}</Text> : null}
+      {tab === 'assignedLeads' && assignedExportError ? <Text accessibilityRole="alert" style={styles.error}>{assignedExportError}</Text> : null}
       {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
         <View style={styles.taskStickyHeader}>{!compact && !loading && !error && !tabLoading.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>

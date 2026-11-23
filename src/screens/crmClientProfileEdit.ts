@@ -43,3 +43,29 @@ export function crmClientEditPayload(draft: Record<string, string>, profile: Rec
   }
   return payload;
 }
+
+// Confirm persisted values using the profile endpoint, rather than treating a 200
+// response (which may be partial) as proof that every edit was retained.
+export async function saveCrmClientProfile(
+  profile: import('../types/crm').ClientProfileResponse,
+  draft: Record<string, string>,
+  api: Pick<typeof import('../api/crmAssignment').crmAssignmentApi, 'updateClientProfile' | 'getAssignedClientProfile'>,
+) {
+  if (!profile.id || !profile.clientCode) throw new Error('Client ID or client code is unavailable. Reload the profile before editing.');
+  const payload = crmClientEditPayload(draft, profile as unknown as Record<string, unknown>);
+  if (!Object.keys(payload).length) return profile;
+  await api.updateClientProfile(profile.id, payload);
+  let fresh: import('../types/crm').ClientProfileResponse;
+  try { fresh = await api.getAssignedClientProfile(profile.clientCode); }
+  catch { throw new Error('Save was submitted, but the updated profile could not be reloaded. Retry or reopen the profile to confirm the saved data.'); }
+  if ((fresh.id !== undefined && fresh.id !== profile.id) || (fresh.clientCode && fresh.clientCode !== profile.clientCode)) throw new Error('Updated client identity does not match. Reload the profile before retrying.');
+  const matches = (expected: unknown, actual: unknown): boolean => {
+    if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((value, index) => matches(value, actual[index]));
+    if (expected && typeof expected === 'object') return Boolean(actual && typeof actual === 'object') && Object.entries(expected).every(([key, value]) => matches(value, (actual as Record<string, unknown>)[key]));
+    if (expected === '') return actual === '' || actual === null || actual === undefined;
+    return typeof expected === 'number' ? Number(actual) === expected : String(expected).trim() === String(actual ?? '').trim();
+  };
+  const missing = Object.keys(payload).filter(key => !matches(payload[key], (fresh as unknown as Record<string, unknown>)[key]));
+  if (missing.length) throw new Error(`The server did not retain these changes: ${missing.join(', ')}. Your edits are still open; please retry or contact the backend team.`);
+  return { ...profile, ...fresh };
+}

@@ -549,7 +549,18 @@ export function CrmOnboardingScreen() {
       {tab === 'assign' ? <AssignForm form={form} targets={assignmentTargets} selectedTarget={selectedTarget} assigning={assigning} canSubmit={canSubmit} message={message} dark={isDark} onChange={(next) => setForm((current) => ({ ...current, ...next }))} onSubmit={() => void assignLead()} /> : tab === 'assigned' ? <AssignedLeadList leads={assignedLeads} filters={leadFilters} loading={loadingAssigned} error={assignedError} onSelectLead={setSelectedLead} /> : tab === 'assignClients' ? <AssignForm form={clientForm} targets={assignmentTargets} selectedTarget={selectedClientTarget} assigning={assigningClient} canSubmit={canAssignClient} message={clientMessage} dark={isDark} kind="Client" section={clientSection} onChange={(next) => setClientForm((current) => ({ ...current, ...next }))} onValidateSection={saveAndValidateClientSection} onSubmit={() => void assignClient()} /> : tab === 'assignedClients' ? <AssignedClientList clients={resolvedAssignedClients} filters={clientFilters} page={clientPage} onPage={setClientPage} complete={clientPagesComplete} total={clientTotal} loading={loadingAssigned} error={assignedError} onOpenClient={setSelectedClientDetails} /> : <View style={styles.blankPanel} />}
     </View>
     <CrmLeadDetailsModal lead={selectedLead} onClose={() => setSelectedLead(null)} />
-    <CrmClientDetailsModal client={selectedClientDetails} onClose={() => setSelectedClientDetails(null)} onManageFamily={(client) => { setSelectedClientDetails(null); setFamilyClient(client); }} />
+    <CrmClientDetailsModal client={selectedClientDetails} onClose={() => setSelectedClientDetails(null)} onSaved={(saved) => {
+      clientPages.current?.updateClient(saved);
+      const update = (row: AssignedClient): AssignedClient => ((saved.id !== undefined && row.clientId === saved.id)
+        || (saved.clientCode && row.clientCode === saved.clientCode)) ? {
+          ...row, ...Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'string')),
+          id: row.id, clientId: row.clientId, profile: { ...row.profile, ...saved },
+          clientName: saved.clientName ?? row.clientName, mobileNumber: saved.mobileNumber ?? row.mobileNumber,
+          assignedAt: saved.assignmentDate ?? saved.assignedAt ?? row.assignedAt,
+        } : row;
+      setAssignedClients(rows => rows.map(update));
+      setSelectedClientDetails(row => row ? update(row) : row);
+    }} onManageFamily={(client) => { setSelectedClientDetails(null); setFamilyClient(client); }} />
     <FamilyManagerModal client={familyClient} onClose={() => setFamilyClient(null)} />
   </View>;
 }
@@ -776,7 +787,7 @@ function NoFilteredResults() { return <View style={styles.emptyFiltered}><Icon s
 function Info({ label, value, dark = false }: { label: string; value?: string | null; dark?: boolean }) { return <View style={styles.info}><Text style={[styles.infoLabel, dark && styles.detailLabelDark]}>{label}</Text><Text style={[styles.infoValue, dark && styles.detailValueDark]}>{show(value)}</Text></View>; }
 
 const FAMILY_RELATIONSHIPS: readonly FamilyRelationship[] = ['SELF', 'MOTHER', 'FATHER', 'SPOUSE', 'CHILD', 'SIBLING', 'OTHER'];
-function CrmClientDetailsModal({ client, onClose, onManageFamily }: { client: AssignedClient | null; onClose: () => void; onManageFamily: (client: AssignedClient) => void }) {
+function CrmClientDetailsModal({ client, onClose, onManageFamily, onSaved }: { client: AssignedClient | null; onClose: () => void; onManageFamily: (client: AssignedClient) => void; onSaved: (profile: ClientProfileResponse) => void }) {
   if (!client) return null;
   const profile: ClientProfileResponse = {
     ...client.profile,
@@ -789,7 +800,7 @@ function CrmClientDetailsModal({ client, onClose, onManageFamily }: { client: As
     assignedSalesPersonCode: client.salesPersonEmployeeCode,
     assignedSalesPersonName: client.assignedEmployeeName,
   };
-  return <CrmClientDetailsDialog key={client.clientCode ?? client.id} client={profile} onClose={onClose}
+  return <CrmClientDetailsDialog key={client.clientCode ?? client.id} client={profile} onClose={onClose} onSaved={onSaved}
     onManageFamily={() => onManageFamily(client)} />;
 }
 

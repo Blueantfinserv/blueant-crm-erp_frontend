@@ -82,6 +82,7 @@ const request = async <T>(
     throw new CrmAssignmentApiError(details || payload?.message || `CRM request failed (${response.status}).`, String(response.status));
   }
   if (parseResponse) {
+    if (payload?.success === false) throw new CrmAssignmentApiError(payload.message || 'CRM request was not successful.', String(response.status));
     const parsed = parseResponse(payload);
     if (parsed !== undefined) return parsed;
     throw new CrmAssignmentApiError('CRM response format is invalid.', String(response.status));

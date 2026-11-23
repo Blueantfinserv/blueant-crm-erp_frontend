@@ -16,3 +16,15 @@ test('CRM preserves unchanged fields and validates numeric edits', () => {
 test('CRM includes nominee edits in the supported nested request', () => {
   assert.deepEqual(mod.crmClientEditPayload({ nominee_0_nomineeName: 'New' }, { nominees: [{ nomineeName: 'Old', relationship: 'SON' }] }), { nominees: [{ nomineeName: 'New', relationship: 'SON' }] });
 });
+
+test('CRM save uses numeric ID PUT then reloads the persisted profile, including cleared values',async()=>{
+ const calls=[];const profile={id:7,clientCode:'C7',email:'old@example.com',city:'Old'};
+ const saved=await mod.saveCrmClientProfile(profile,{city:'Delhi',email:''},{updateClientProfile:async(id,payload)=>{calls.push(['put',id,payload]);return{id};},getAssignedClientProfile:async code=>{calls.push(['get',code]);return{...profile,city:'Delhi',email:null};}});
+ assert.deepEqual(calls,[['put',7,{city:'Delhi',email:''}],['get','C7']]);assert.equal(saved.city,'Delhi');assert.equal(saved.email,null);
+});
+test('CRM save reports server no-ops and reload failures instead of pretending edits were saved',async()=>{
+ const profile={id:7,clientCode:'C7',city:'Old'};
+ await assert.rejects(mod.saveCrmClientProfile(profile,{city:'New'},{updateClientProfile:async()=>profile,getAssignedClientProfile:async()=>profile}),/did not retain.*city/);
+ await assert.rejects(mod.saveCrmClientProfile(profile,{city:'New'},{updateClientProfile:async()=>profile,getAssignedClientProfile:async()=>{throw Error('503');}}),/could not be reloaded/);
+ await assert.rejects(mod.saveCrmClientProfile(profile,{city:'New'},{updateClientProfile:async()=>{throw Error('Access Denied');}}),/Access Denied/);
+});

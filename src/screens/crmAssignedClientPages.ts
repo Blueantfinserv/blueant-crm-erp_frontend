@@ -13,6 +13,13 @@ export class CrmAssignedClientPages {
   private totalElements: number | undefined;
   constructor(private fetchPage: (page: number) => Promise<CrmClientPage>) {}
 
+  updateClient(profile: ClientProfileResponse) {
+    this.pages.forEach(page => {
+      page.content = page.content.map(client => ((profile.id !== undefined && client.id === profile.id)
+        || (profile.clientCode && client.clientCode === profile.clientCode)) ? { ...client, ...profile } : client);
+    });
+  }
+
   getSnapshot() {
     const seen = new Set<string>();
     const clients = [...this.pages.entries()].sort(([left], [right]) => left - right)

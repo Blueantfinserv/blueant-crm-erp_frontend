@@ -29,8 +29,8 @@ test('PC export schemas preserve their original active columns and value counts'
   assert.deepEqual(rows[0].slice(0, 9), ['Client', '123', 'Cardiology', 'Pune', 'Clinic', 'Sales', 'PC', '2026-01-01', 'WORK IN PROGRESS']);
 
   const verifiedRows = verified.verifiedMeetingExportRows([{ clientName: 'Client' }]);
-  assert.equal(verified.VERIFIED_MEETING_EXPORT_HEADERS.length, 9);
-  assert.equal(verifiedRows[0].length, 9);
+  assert.equal(verified.VERIFIED_MEETING_EXPORT_HEADERS.length, 21);
+  assert.equal(verifiedRows[0].length, 21);
   assert.equal(verifiedRows[0][0], 'Client');
 });
 

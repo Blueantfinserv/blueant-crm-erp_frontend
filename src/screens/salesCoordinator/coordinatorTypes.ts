@@ -1,4 +1,5 @@
 import type { MeetingVerificationRequest } from '../../types/meeting';
+import type { ClientMeetingVerificationPage } from '../../types/crm';
 
 export type Tab = 'today' | 'responses' | 'tasks' | 'assign' | 'assignedLeads';
 
@@ -20,4 +21,4 @@ export type MeetingColumnFilter = Partial<Record<'clientName' | 'meetingTitle' |
 
 export type AssignedDateRange = { from: string; to: string };
 
-export type VerificationPage = { content?: { meetingCode?: string; verificationStatus?: string; verifiedBy?: string; verifiedAt?: string; verificationRemarks?: string; remarks?: string }[]; totalPages?: number };
+export type VerificationPage = ClientMeetingVerificationPage;

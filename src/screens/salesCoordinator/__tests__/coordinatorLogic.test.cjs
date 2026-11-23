@@ -212,3 +212,10 @@ test('verified reload preserves PC remarks from verification page without replac
  }
  assert.equal(details,3);assert.equal(profiles,3);
 });
+
+test('verified reload retains category-wise PC business amounts and meeting mode',async()=>{
+ const businessItems=[{businessType:'SIP',amount:5000},{businessType:'SERVICE_REQUEST',amount:null}];
+ const data=createLoader({'/clientMeeting':{clientMeetingApi:{getMeeting:async()=>({meetingCode:'M',clientCode:'C',meetingMode:'PHONE',businessGenerated:'NO',remarks:'Original RM note'}),getProfile:async()=>({panNumber:'ABCDE1234F'})}},'/leadSearch':{leadSearchApi:{}},'/lead':{leadApi:{}}})('coordinatorData');
+ const [record]=await data.loadClientMeetings(async()=>({content:[{meetingCode:'M',businessGenerated:'YES',businessItems}]}),{markVerified:true});
+ assert.equal(record.meetingMode,'PHONE');assert.equal(record.businessGenerated,'YES');assert.deepEqual(record.businessItems,businessItems);assert.equal(record.remarks,'Original RM note');
+});

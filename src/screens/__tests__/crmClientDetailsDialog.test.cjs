@@ -8,7 +8,7 @@ function harness(file,doubles={}){
  const slots=[],effects=[],cleanups=[];let cursor=0;
  const react={
   useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},
-  useRef:initial=>({current:initial}),useMemo:fn=>fn(),
+  useRef:initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];},useMemo:fn=>fn(),
   useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((d,j)=>d!==old[j])){slots[i]=deps;effects.push(fn);}},
  };
  const element=(type,props)=>({type,props:props??{}});
@@ -30,6 +30,19 @@ function harness(file,doubles={}){
 function find(node,predicate){if(!node||typeof node!=='object')return null;if(predicate(node))return node;for(const child of [node.props?.children??[]].flat(Infinity)){const match=find(child,predicate);if(match)return match;}return null;}
 
 const client={id:1,clientCode:'C1',clientName:'Amit',mobileNumber:'9999911111',panNumber:'ABCDE1234F'};
+
+test('CRM inline Save persists edited values and publishes confirmed server profile to parent',async()=>{
+ let stored={...client,city:'Old'};const writes=[],published=[];
+ const h=harness('src/screens/CrmClientDetailsDialog.tsx',{'/crmAssignment':{crmAssignmentApi:{getAssignedClientProfile:async()=>stored,updateClientProfile:async(id,payload)=>{writes.push([id,payload]);stored={...stored,...payload};return{id};}}},'/SalesManagerLeadDetailScreen':{SalesManagerLeadDetailScreen:'SharedDetails'}});
+ const props={client,onClose:()=>{},onManageFamily:()=>{},onSaved:p=>published.push(p)};
+ const shared=()=>find(h.render('CrmClientDetailsDialog',props),n=>n.type==='SharedDetails');
+ shared();await tick();
+ find(shared().props.headerAction,n=>n.props.accessibilityLabel==='Edit client profile').props.onPress();
+ shared();shared().props.crmEdit.onChange('city','Delhi');
+ const save=find(shared().props.headerAction,n=>n.props.accessibilityLabel==='Save client profile changes');
+ await save.props.onPress();await tick();
+ assert.deepEqual(writes,[[1,{city:'Delhi'}]]);assert.equal(shared().props.clientDetails.profile.city,'Delhi');assert.equal(shared().props.crmEdit,undefined);assert.equal(published[0].city,'Delhi');
+});
 test('CRM modal reuses RM/SC detail screen, retains family action and preserves profile on a denied profile request',async()=>{
  const profile=deferred(),history=deferred();let closed=0,family=0;const calls=[];
  const h=harness('src/screens/CrmClientDetailsDialog.tsx',{

@@ -24,6 +24,15 @@ const client = (clientCode, salesPersonCode, createdBySalesPersonCode) => ({
   createdBySalesPersonCode,
 });
 
+test('CRM update uses PUT with numeric client ID, accepts raw ClientResponse and surfaces failed envelopes',async()=>{
+ const calls=[];
+ const service=api(async(url,init)=>{calls.push([url,init]);return{ok:true,status:200,json:async()=>({id:7,clientCode:'C7',city:'Delhi'})};});
+ assert.equal((await service.updateClientProfile(7,{city:'Delhi'})).city,'Delhi');
+ assert.equal(calls[0][0],'https://blueant-crm-erp.up.railway.app/api/v1/clients/7');assert.equal(calls[0][1].method,'PUT');assert.deepEqual(JSON.parse(calls[0][1].body),{city:'Delhi'});
+ const failed=api(async()=>({ok:true,status:200,json:async()=>({success:false,message:'Not updated',data:{id:7}})}));
+ await assert.rejects(failed.updateClientProfile(7,{}),/Not updated/);
+});
+
 test('CRM assigned clients read all 28 Spring Page pages and exclude unassigned records', async () => {
   const calls = [];
   const clientApi = api(async (url, init) => {

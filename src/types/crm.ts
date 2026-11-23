@@ -227,6 +227,7 @@ export type CreateClientMeetingRequest = {
 };
 
 export type ClientMeetingResponse = {
+  businessItems?: ClientBusinessItemDto[];
   panNumber?: string;
   meetingRemarks?: string;
   verificationRemarks?: string;
@@ -265,6 +266,11 @@ export type ClientMeetingResponse = {
 };
 
 export type ClientMeetingVerificationResponse = {
+  businessGenerated?: string;
+  businessItems?: ClientBusinessItemDto[];
+  businessTypes?: string[];
+  investmentType?: string;
+  investmentAmount?: number;
   verificationRemarks?: string;
   remarks?: string;
   verifiedBy?: string;

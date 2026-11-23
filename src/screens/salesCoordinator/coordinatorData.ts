@@ -33,6 +33,7 @@ export const assignedSalesPersonForMobile = async (mobileNumber: string) => {
 };
 
 export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typeof clientMeetingApi.getMeeting>>, profile?: ClientProfileResponse | null): MeetingResponse => ({
+  clientCode: meeting.clientCode ?? profile?.clientCode,
   meetingCode: meeting.meetingCode,
   panNumber: meeting.panNumber?.trim() || profile?.panNumber,
   meetingRemarks: meeting.meetingRemarks,
@@ -65,6 +66,7 @@ export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typ
   personName: meeting.personName,
   position: meeting.position,
   businessGenerated: meeting.businessGenerated,
+  businessItems: meeting.businessItems,
   blueantAppUsed: meeting.blueantAppUsed,
   investmentType: meeting.investmentType,
   businessTypes: meeting.businessTypes,
@@ -110,6 +112,11 @@ export const loadClientMeetings = async (
     const verification = verificationByCode.get(codes[index]);
     const record = clientMeetingAsCoordinatorRecord({
       ...meeting,
+      businessGenerated: verification?.businessGenerated ?? meeting.businessGenerated,
+      businessItems: verification?.businessItems ?? meeting.businessItems,
+      businessTypes: verification?.businessTypes ?? meeting.businessTypes,
+      investmentType: verification?.investmentType ?? meeting.investmentType,
+      investmentAmount: verification?.investmentAmount ?? meeting.investmentAmount,
       verifiedBy: verification?.verifiedBy || meeting.verifiedBy,
       verifiedAt: verification?.verifiedAt || meeting.verifiedAt,
       // Remarks on the verification response belong to PC; keep the meeting note separate.

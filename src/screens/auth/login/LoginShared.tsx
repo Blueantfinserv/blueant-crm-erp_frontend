@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { LoginImage } from './LoginImage';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { theme } from '../../../theme/theme';
 import {
@@ -14,9 +15,9 @@ import {
 import { CreateAccountFormSection, LoginFormSection } from './LoginFormSections';
 import type { ForgotPasswordCredentials, ResetPasswordCredentials } from '../../../types/auth';
 
-const brandAsset = require('../../../../assets/blueAnt.png');
-const missionLogoAsset = require('../../../../assets/Mission Logo.png');
-const visionLogoAsset = require('../../../../assets/Vision Logo.png');
+const brandAsset = require('../../../../assets/login/brand.webp');
+const missionLogoAsset = require('../../../../assets/login/mission.webp');
+const visionLogoAsset = require('../../../../assets/login/vision.webp');
 
 export type LoginScreenProps = {
   onLogin: (credentials: LoginFormValues) => Promise<void> | void;
@@ -254,7 +255,7 @@ export function LoginCard({
 export function LogoRow({ width = 180, height = 56 }: { width?: number; height?: number } = {}) {
   return (
     <View style={styles.logoRow}>
-      <Image source={brandAsset} style={[styles.logoImage, { width, height }]} resizeMode="contain" />
+      <LoginImage source={brandAsset} style={[styles.logoImage, { width, height }]} accessibilityLabel="BlueAnt Finserv" />
     </View>
   );
 }
@@ -312,9 +313,9 @@ export function FeatureCard({ title, description }: { title: string; description
       <View style={styles.featureRow}>
         <View style={iconStyle}>
           {isMission ? (
-            <Image source={missionLogoAsset} style={styles.featureLogo} resizeMode="contain" />
+            <LoginImage source={missionLogoAsset} style={styles.featureLogo} />
           ) : isVision ? (
-            <Image source={visionLogoAsset} style={styles.featureLogo} resizeMode="contain" />
+            <LoginImage source={visionLogoAsset} style={styles.featureLogo} />
           ) : (
             <Text style={styles.featureIconText}>V</Text>
           )}

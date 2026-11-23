@@ -6,6 +6,15 @@ new Function('exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'.
 const {CrmAssignedClientPages,assignedClientPageRows}=exportsObject;
 const page=(n)=>({number:n,totalPages:28,totalElements:2741,content:Array.from({length:n===27?41:100},(_,i)=>({clientCode:'C'+(n*100+i),salesPersonCode:n===27?'LAST':'FIRST',clientName:n===27?'Final client':'Client '+(n*100+i),panNumber:n===27?'LASTPAN':'PAN'+i}))});
 
+test('saved profile replaces cached row so subsequent pagination retains edits',async()=>{
+ const pager=new CrmAssignedClientPages(async n=>page(n));
+ await pager.load(100,()=>true,()=>{});
+ pager.updateClient({clientCode:'C0',clientName:'Updated name',panNumber:'UPDATEDPAN'});
+ await pager.load(200,()=>true,()=>{});
+ assert.equal(pager.getSnapshot().clients[0].clientName,'Updated name');
+ assert.equal(pager.getSnapshot().clients[0].panNumber,'UPDATEDPAN');
+});
+
 test('initial view requests only 100 clients and Next requests just the next 100',async()=>{
  const calls=[];const pager=new CrmAssignedClientPages(async n=>{calls.push(n);return page(n);});
  await pager.load(100,()=>true,()=>{});
