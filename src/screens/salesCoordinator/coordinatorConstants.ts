@@ -46,16 +46,26 @@ export const BEST_TIME_OPTIONS = ['MORNING', 'AFTERNOON', 'EVENING'] as const;
 export const MEETING_WITH_OPTIONS = ['SELF', 'SOMEONE_ELSE'] as const;
 
 export const CLIENT_BUSINESS_TYPES: readonly { type: ClientBusinessType; label: string; requiresAmount: boolean; icon: string }[] = [
-  { type: 'SIP', label: 'SIP', requiresAmount: true, icon: 'chart-line' },
-  { type: 'LUMP_SUM', label: 'Lumpsum', requiresAmount: true, icon: 'cash-multiple' },
-  { type: 'INSURANCE', label: 'Insurance', requiresAmount: true, icon: 'shield-check-outline' },
-  { type: 'SHARES', label: 'Shares', requiresAmount: true, icon: 'chart-areaspline' },
-  { type: 'LOAN', label: 'Loan', requiresAmount: true, icon: 'bank-outline' },
+  { type: 'SIP', label: 'SIP', requiresAmount: false, icon: 'chart-line' },
+  { type: 'LUMP_SUM', label: 'Lumpsum', requiresAmount: false, icon: 'cash-multiple' },
+  { type: 'INSURANCE', label: 'Insurance', requiresAmount: false, icon: 'shield-check-outline' },
+  { type: 'SHARES', label: 'Shares', requiresAmount: false, icon: 'chart-areaspline' },
+  { type: 'LOAN', label: 'Loan', requiresAmount: false, icon: 'bank-outline' },
   { type: 'SERVICE_REQUEST', label: 'Service Request', requiresAmount: false, icon: 'account-wrench-outline' },
   { type: 'BROKER_CHANGE', label: 'Broker Change', requiresAmount: false, icon: 'swap-horizontal' },
 ];
 
-export const clientBusinessDefinition = (type: ClientBusinessType) => CLIENT_BUSINESS_TYPES.find((item) => item.type === type)!;
+export const REQUIRED_CLIENT_BUSINESS_AMOUNTS = [
+  'Change of Broker', 'Lumpsum Switch / Change', 'Other Transaction', 'Redeem',
+  'SIP STP Start', 'SIP STP Stop', 'Switch', 'SWP Start', 'SWP Stop',
+  'Transmission', 'Joint Holding (AOS)',
+] as const;
+const normalizeBusinessType = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+const requiredBusinessAmounts = new Set(REQUIRED_CLIENT_BUSINESS_AMOUNTS.map(normalizeBusinessType));
+export const clientBusinessDefinition = (type: ClientBusinessType) => ({
+  ...(CLIENT_BUSINESS_TYPES.find((item) => item.type === type) ?? { type, label: type.replace(/_/g, ' '), icon: 'chart-box-outline' }),
+  requiresAmount: requiredBusinessAmounts.has(normalizeBusinessType(type)),
+});
 
 export const EXCLUDED_TASK_LEAD_STATUSES = new Set(['ALREADY_CLIENT', 'CONVERTED', 'CONVERTED_CLIENT', 'CLIENT_REMOVED', 'CLIENT_NOT_INTERESTED', 'REMOVED', 'NOT_INTERESTED']);
 
@@ -84,13 +94,14 @@ export const SALES_PERSONS = [
   { code: 'SM2403', name: 'Sunny Mathur' }, { code: 'GK0902', name: 'Garv Kumar' }, { code: 'AS1909', name: 'Abhishek Singh' },
   { code: 'US2601', name: 'Umakant Sharma' },
   { code: 'TS1208', name: 'Tejprakash Sharma' },
+  { code: 'AT1404', name: 'Ameet Tiwari' },
 ] as const;
 
 export const SALES_PERSON_CODES = SALES_PERSONS.map((employee) => employee.code);
 
 export const COORDINATOR_SALES_TEAM: Readonly<Record<string, readonly string[]>> = {
-  'Aarti Kumari': ['Rakesh Kumar', 'Atul Kumar', 'Rajat Gupta'],
-  'Samridhi Saini': ['Gary Kumar', 'Garv Kumar', 'Umakant Sharma', 'Abhishek Singh', 'Sunny Mathur'],
+  'Aarti Kumari': ['Rajat Gupta', 'Rakesh Kumar', 'Atul Kumar', 'Abhishek Singh', 'Garv Kumar', 'Gary Kumar'],
+  'Samridhi Saini': ['Abhijeet Singh', 'Umakant Sharma', 'Sunny Mathur', 'Harsh Pilania', 'Tejprakash Sharma'],
 };
 
 export const FILTER_COLUMNS: { key: keyof MeetingColumnFilter; label: string }[] = [

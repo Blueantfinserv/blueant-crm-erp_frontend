@@ -47,3 +47,15 @@ test('optional export fields have matching commented headers and value expressio
     });
   }
 });
+
+test('new backend business categories and optional amounts remain visible in export', () => {
+  const verified = compile('src/screens/salesCoordinator/verifiedMeetingExport.ts');
+  const row = verified.verifiedMeetingExportRows([{ businessGenerated: 'YES', businessItems: [
+    { businessType: 'BANK_CHANGE', displayName: 'Bank Change / Update', amount: null },
+    { businessType: 'REDEEM', displayName: 'Redeem', amount: 1500 },
+    { businessType: 'SIP_STP_START', displayName: 'SIP STP Start', amount: 0 },
+  ] }])[0];
+  assert.ok(row.includes('Bank Change / Update; Redeem (1500); SIP STP Start (0)'));
+  assert.ok(row.includes(1500));
+  assert.equal(row.length, verified.VERIFIED_MEETING_EXPORT_HEADERS.length);
+});

@@ -33,6 +33,33 @@ test('CRM update uses PUT with numeric client ID, accepts raw ClientResponse and
  await assert.rejects(failed.updateClientProfile(7,{}),/Not updated/);
 });
 
+test('family client search returns all client records, including unassigned clients, on the family API host',async()=>{
+ const calls=[];
+ const service=api(async url=>{calls.push(url);return{ok:true,status:200,json:async()=>({content:[{id:1,clientCode:'C1',clientName:'Unassigned'}],number:2,totalPages:3})};});
+ const result=await service.getFamilyClientsPage(2);
+ assert.equal(result.content[0].clientName,'Unassigned');
+ assert.equal(calls[0],`${process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api'}/v1/clients?page=2&size=100`);
+});
+
+test('family removal uses DELETE with client ID and optional reason, returning refreshed family data',async()=>{
+ const calls=[];
+ const service=api(async(url,init)=>{calls.push([url,init]);return{ok:true,status:200,json:async()=>({success:true,data:{familyCode:'F/1',familyHeadClientId:1,members:[{clientId:1}]}})};});
+ const family=await service.removeFamilyMember('F/1',2834,'  Added by mistake  ');
+ assert.equal(calls[0][0],`${process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api'}/v1/client-families/F%2F1/members/2834`);
+ assert.equal(calls[0][1].method,'DELETE');assert.deepEqual(JSON.parse(calls[0][1].body),{reason:'Added by mistake'});
+ assert.equal(family.members.length,1);assert.equal(family.familyHeadClientId,1);
+ await service.removeFamilyMember('F1',2);assert.equal(calls[1][1].body,undefined);
+ assert.ok(calls.every(([url])=>url.includes('/client-families/')&&url.includes('/members/')));
+});
+test('family removal preserves backend errors and rejects invalid identities without sending a request',async()=>{
+ let calls=0;
+ const service=api(async()=>{calls++;return{ok:false,status:409,json:async()=>({success:false,message:'Change the head before removing this member'})};});
+ await assert.rejects(service.removeFamilyMember('F1',1),/Change the head/);
+ assert.throws(()=>service.removeFamilyMember('F1',NaN),/valid client ID/);
+ assert.throws(()=>service.removeFamilyMember('',1),/Family code/);
+ assert.equal(calls,1);
+});
+
 test('CRM assigned clients read all 28 Spring Page pages and exclude unassigned records', async () => {
   const calls = [];
   const clientApi = api(async (url, init) => {

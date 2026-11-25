@@ -91,8 +91,13 @@ function businessCells(meeting: MeetingResponse): (string | number)[] {
   if (generated !== 'YES') return [answer, ...Array(10).fill('')];
   const items = meeting.businessItems ?? [];
   const types = [...new Set([...items.map(item => item.businessType), ...(meeting.businessTypes ?? [])])];
-  const label = (type: string) => type.replace(/_/g, ' ');
-  const monetary = items.filter(item => !['SERVICE_REQUEST', 'BROKER_CHANGE'].includes(item.businessType) && item.amount !== null && Number.isFinite(item.amount));
+  const label = (type: string) => {
+    const item = items.find(item => item.businessType === type);
+    const name = item?.displayName || type.replace(/_/g, ' ');
+    const legacy = ['SIP', 'LUMP_SUM', 'INSURANCE', 'SHARES', 'LOAN', 'SERVICE_REQUEST', 'BROKER_CHANGE'].includes(type);
+    return !legacy && item?.amount != null ? `${name} (${item.amount})` : name;
+  };
+  const monetary = items.filter(item => item.amount !== null && Number.isFinite(item.amount));
   const amount = (type: string) => {
     const matching = monetary.filter(item => item.businessType === type);
     return matching.length ? matching.reduce((total, item) => total + item.amount!, 0) : '';

@@ -7,7 +7,7 @@ export type VerificationField = NonNullable<keyof MeetingVerificationRequest>;
 
 export type VerificationForm = Record<Exclude<VerificationField, 'aloneWith'>, string>;
 
-export type ClientBusinessType = 'SIP' | 'LUMP_SUM' | 'INSURANCE' | 'SHARES' | 'LOAN' | 'SERVICE_REQUEST' | 'BROKER_CHANGE';
+export type ClientBusinessType = string;
 
 export type ClientBusinessItemForm = { businessType: ClientBusinessType; amount: string };
 

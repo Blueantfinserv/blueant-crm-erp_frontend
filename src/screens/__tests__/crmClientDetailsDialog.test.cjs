@@ -20,6 +20,7 @@ function harness(file,doubles={}){
    if(name==='react/jsx-runtime')return{jsx:element,jsxs:element,Fragment:'Fragment'};
    if(name==='react-native')return native;
    if(name==='react-native-paper')return{Icon:'Icon'};
+   if(name==='./CrmFamilyManager')return{CrmFamilyManager:'FamilyManager'};
    for(const [suffix,value] of Object.entries(doubles))if(name.endsWith(suffix))return value;
    return load(path.resolve(path.dirname(filename),name+'.ts'));
   });return exports;
@@ -30,6 +31,15 @@ function harness(file,doubles={}){
 function find(node,predicate){if(!node||typeof node!=='object')return null;if(predicate(node))return node;for(const child of [node.props?.children??[]].flat(Infinity)){const match=find(child,predicate);if(match)return match;}return null;}
 
 const client={id:1,clientCode:'C1',clientName:'Amit',mobileNumber:'9999911111',panNumber:'ABCDE1234F'};
+
+test('CRM profile reload clears stale family fields after current client membership is removed',async()=>{
+ const stale={...client,familyCode:'F1',familyName:'Old Family',familyHeadName:'Old Head',relationshipToHead:'CHILD',isFamilyHead:true};
+ const h=harness('src/screens/CrmClientDetailsDialog.tsx',{'/crmAssignment':{crmAssignmentApi:{getAssignedClientProfile:async()=>({...client,familyCode:null})}},'/SalesManagerLeadDetailScreen':{SalesManagerLeadDetailScreen:'SharedDetails'}});
+ const props={client:stale,onClose:()=>{}};
+ h.render('CrmClientDetailsDialog',props);await tick();
+ const profile=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='SharedDetails').props.clientDetails.profile;
+ assert.equal(profile.familyCode,undefined);assert.equal(profile.familyHeadName,undefined);assert.equal(profile.relationshipToHead,undefined);assert.equal(profile.isFamilyHead,false);
+});
 
 test('CRM inline Save persists edited values and publishes confirmed server profile to parent',async()=>{
  let stored={...client,city:'Old'};const writes=[],published=[];
@@ -59,8 +69,29 @@ test('CRM modal reuses RM/SC detail screen, retains family action and preserves 
  assert.equal(shared.props.clientDetails.profile.panNumber,'ABCDE1234F');
  assert.equal(shared.props.clientDetails.profileError,'Access Denied');
  assert.deepEqual(shared.props.clientDetails.history.history,[]);
- find(shared.props.headerAction,n=>n.props?.accessibilityLabel==='Manage client family').props.onPress();shared.props.onBack();assert.equal(family,1);assert.equal(closed,1);
- assert.deepEqual(calls,[['profile','C1']]);
+ find(shared.props.headerAction,n=>n.props?.accessibilityLabel==='Manage client family').props.onPress();
+ const familyView=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='FamilyManager');
+ assert.ok(familyView);assert.equal(familyView.props.embedded,true);assert.equal(familyView.props.clientCode,'C1');assert.equal(family,0);assert.equal(closed,0);
+ familyView.props.onClose();
+ shared=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='SharedDetails');assert.ok(shared);shared.props.onBack();assert.equal(closed,1);
+ assert.deepEqual(calls,[['profile','C1'],['profile','C1']]);
+});
+
+test('CRM details resolve family head name and member relationship, and refresh after managing family',async()=>{
+ let head=1;
+ const h=harness('src/screens/CrmClientDetailsDialog.tsx',{'/crmAssignment':{crmAssignmentApi:{
+  getAssignedClientProfile:async()=>({...client,familyCode:'F1',familyName:'Family'}),
+  getAssignedClientFamily:async()=>({familyCode:'F1',familyHeadClientId:head,familyHeadClientName:head===1?'Amit':'New Head',members:[{clientId:1,clientCode:'C1',relationshipToHead:'CHILD',membershipStatus:'ACTIVE'}]}),
+ }},'/SalesManagerLeadDetailScreen':{SalesManagerLeadDetailScreen:'SharedDetails'}});
+ const props={client,onClose:()=>{}};
+ h.render('CrmClientDetailsDialog',props);await tick();
+ let shared=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='SharedDetails');
+ assert.equal(shared.props.clientDetails.profile.familyHeadName,'Amit');assert.equal(shared.props.clientDetails.profile.relationshipToHead,'SELF');
+ find(shared.props.headerAction,n=>n.props.accessibilityLabel==='Manage client family').props.onPress();
+ const manager=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='FamilyManager');
+ head=2;manager.props.onClose();h.render('CrmClientDetailsDialog',props);await tick();
+ shared=find(h.render('CrmClientDetailsDialog',props),n=>n.type==='SharedDetails');
+ assert.equal(shared.props.clientDetails.profile.familyHeadName,'New Head');assert.equal(shared.props.clientDetails.profile.relationshipToHead,'CHILD');assert.equal(shared.props.clientDetails.profile.isFamilyHead,false);
 });
 
 test('closing the CRM dialog ignores late profile and history responses',async()=>{

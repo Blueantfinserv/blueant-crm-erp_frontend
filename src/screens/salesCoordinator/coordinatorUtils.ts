@@ -77,3 +77,9 @@ export const employeeRoleLabels = (meeting: MeetingResponse) => {
     : role === 'SC' ? { person: 'Sales Coordinator', id: 'Sales Coordinator ID' }
     : { person: 'Sales Manager', id: 'Sales Manager ID' };
 };
+
+// Current team membership takes precedence over historical assignment ownership.
+export const matchesCoordinatorAssignment = (coordinator: string, lead: Pick<LeadResponse, 'assignedEmployeeName' | 'assignedByEmployeeName'>) =>
+  !coordinator || (COORDINATOR_SALES_TEAM[coordinator]
+    ? belongsToCoordinatorTeam(coordinator, lead.assignedEmployeeName)
+    : lead.assignedByEmployeeName === coordinator && !Object.values(COORDINATOR_SALES_TEAM).some(team => team.includes(lead.assignedEmployeeName ?? '')));

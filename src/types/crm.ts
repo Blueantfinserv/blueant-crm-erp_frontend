@@ -357,7 +357,8 @@ export type FamilyDetailResponse = { id?: number; familyCode?: string; familyNam
 /** One business category recorded during a PC client-meeting verification. */
 export type ClientBusinessItemDto = {
   businessType: string;
-  /** `null` for non-monetary items such as SERVICE_REQUEST and BROKER_CHANGE. */
+  displayName?: string;
+  /** Optional amount for any category; null means not provided. */
   amount: number | null;
 };
 

@@ -83,7 +83,7 @@ const clientProfileSections = (profile: ClientProfileResponse) => [
     title: 'Family & Assignment', icon: 'account-group-outline', fields: [
       { label: 'Family Name', value: displayProfileValue(profile.familyName) }, { label: 'Family Code', value: displayProfileValue(profile.familyCode) },
       { label: 'Family Head', value: displayProfileValue(profile.familyHeadName) }, { label: 'Family Details', value: displayProfileValue(profile.familyDetails) },
-      { label: 'Relationship to Head', value: displayProfileValue(profile.relationshipToHead) }, { label: 'Family Head', value: displayProfileValue(profile.isFamilyHead) },
+      { label: 'Relationship to Head', value: displayProfileValue(profile.relationshipToHead) }, { label: 'Is Family Head', value: displayProfileValue(profile.isFamilyHead) },
       { label: 'Assigned RM / SC', value: displayProfileValue(profile.assignedSalesPersonName) }, { label: 'Employee Code', value: displayProfileValue(profile.assignedSalesPersonCode) },
       { label: 'Assigned On', value: displayProfileValue(profile.assignmentDate ?? profile.assignedAt) }, { label: 'Created By', value: displayProfileValue(profile.createdBy ?? profile.assignedBy) },
     ],

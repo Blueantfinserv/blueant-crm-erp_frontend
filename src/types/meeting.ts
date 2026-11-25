@@ -15,7 +15,7 @@ export type MeetingSummary = {
 
 export type MeetingResponse = MeetingSummary & {
   clientCode?: string;
-  businessItems?: { businessType: string; amount: number | null }[];
+  businessItems?: { businessType: string; displayName?: string; amount: number | null }[];
   panNumber?: string;
   currentCity?: string;
   residentialAddress?: string;

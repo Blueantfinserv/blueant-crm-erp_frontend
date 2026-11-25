@@ -219,3 +219,81 @@ test('verified reload retains category-wise PC business amounts and meeting mode
  const [record]=await data.loadClientMeetings(async()=>({content:[{meetingCode:'M',businessGenerated:'YES',businessItems}]}),{markVerified:true});
  assert.equal(record.meetingMode,'PHONE');assert.equal(record.businessGenerated,'YES');assert.deepEqual(record.businessItems,businessItems);assert.equal(record.remarks,'Original RM note');
 });
+
+test('updated coordinator teams include moved staff regardless of historical assigner', () => {
+  for (const name of ['Rajat Gupta', 'Rakesh Kumar', 'Atul Kumar', 'Abhishek Singh', 'Garv Kumar']) {
+    assert.equal(utils.matchesCoordinatorAssignment('Aarti Kumari', { assignedEmployeeName: name, assignedByEmployeeName: 'Samridhi Saini' }), true);
+    assert.equal(utils.matchesCoordinatorAssignment('Samridhi Saini', { assignedEmployeeName: name }), false);
+  }
+  for (const name of ['Abhijeet Singh', 'Umakant Sharma', 'Sunny Mathur', 'Harsh Pilania', 'Tejprakash Sharma']) {
+    assert.equal(utils.matchesCoordinatorAssignment('Samridhi Saini', { assignedEmployeeName: name, assignedByEmployeeName: 'Paulmi Sen' }), true);
+    assert.equal(utils.matchesCoordinatorAssignment('Aarti Kumari', { assignedEmployeeName: name }), false);
+    assert.equal(utils.matchesCoordinatorAssignment('Paulmi Sen', { assignedEmployeeName: name, assignedByEmployeeName: 'Paulmi Sen' }), false);
+  }
+  assert.equal(utils.matchesCoordinatorAssignment('Paulmi Sen', { assignedEmployeeName: 'Amit Kumar Singh', assignedByEmployeeName: 'Paulmi Sen' }), true);
+  assert.equal(utils.matchesCoordinatorAssignment('', { assignedEmployeeName: 'Someone' }), true);
+});
+
+test('automatic pending refresh clears its warning after recovery and retains cached data on failure', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../SalesCoordinatorScreen.tsx'), 'utf8');
+  const callback = source.slice(source.indexOf('const refreshPendingMeetings ='), source.indexOf('const refreshVerifiedMeetings ='));
+  const output = ts.transpileModule(callback, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  let fails = true, pending = ['cached'];
+  const errors = { responses: 'Another tab failed' };
+  const ref = () => ({ current: false });
+  const refresh = new Function('useCallback', 'loadInFlight', 'pendingRefreshInFlight', 'submittingRef', 'meetingService', 'loadPendingClientMeetings', 'setPending', 'setRefreshError', 'nextRefreshAt', 'setPendingLoadError', 'setPendingLoading', output + '; return refreshPendingMeetings;')(
+    fn => fn, ref(), ref(), ref(), { getVerificationMeetings: async () => { if (fails) throw new Error('Offline'); return ['lead']; } },
+    async () => ['client'], value => { pending = value; }, (tab, message) => { errors[tab] = message; }, ref(), () => {}, () => {});
+  await refresh();
+  assert.equal(errors.today, 'Offline');
+  assert.deepEqual(pending, ['cached']);
+  fails = false;
+  await refresh();
+  assert.equal(errors.today, null);
+  assert.equal(errors.responses, 'Another tab failed');
+  assert.deepEqual(pending, ['lead', 'client']);
+});
+
+test('client loader bounds detail concurrency and deduplicates meetings and profiles', async () => {
+  let active = 0, peak = 0, details = 0, profiles = 0;
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
+    getMeeting: async code => { details++; peak = Math.max(peak, ++active); await new Promise(resolve => setImmediate(resolve)); active--; return { meetingCode: code, clientCode: 'C1' }; },
+    getProfile: async () => { profiles++; return { clientCode: 'C1' }; },
+  } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const content = [...Array.from({ length: 10 }, (_, i) => ({ meetingCode: `M${i}` })), { meetingCode: 'M1' }];
+  assert.equal((await data.loadClientMeetings(async () => ({ content }))).length, 10);
+  assert.equal(details, 10);
+  assert.equal(profiles, 1);
+  assert.ok(peak <= 3);
+});
+
+test('PC client verification lists request pages of 50 and load every page', async () => {
+  const calls = [];
+  const page = status => async (index = 0, size) => { calls.push([status, index, size]); return { totalPages: 2, content: [] }; };
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: { getPendingVerification: page('pending'), getVerifiedVerification: page('verified') } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  await data.loadPendingClientMeetings();
+  await data.loadVerifiedClientMeetings();
+  assert.deepEqual(calls, [['pending', 0, 50], ['pending', 1, 50], ['verified', 0, 50], ['verified', 1, 50]]);
+});
+
+test('verification requires the specified amounts, accepts zero, and does not require service amounts', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../SalesCoordinatorScreen.tsx'), 'utf8');
+  const start = source.indexOf('const verifyClientMeeting = async');
+  const end = source.indexOf('    submittingRef.current = true;', start);
+  const validation = ts.transpileModule(source.slice(start, end) + "return 'accepted';\n};", { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const constants = pure('coordinatorConstants');
+  const required = constants.REQUIRED_CLIENT_BUSINESS_AMOUNTS;
+  for (const businessType of required) {
+    for (const amount of ['', '-1', 'abc', 'Infinity', '0', '100']) {
+      let error;
+      const form = { newMeetingDate: '2026-11-25', meetingTime: '10:00:00', blueantAppUsed: 'YES', aloneWith: 'SELF', businessGenerated: 'YES', businessItems: [{ businessType, amount }] };
+      const verify = new Function('clientForm', 'isNotConductedMeeting', 'clientBusinessDefinition', 'isValidAmount', 'setSubmitError', validation + '; return verifyClientMeeting;')(form, () => false, constants.clientBusinessDefinition, utils.isValidAmount, value => { error = value; });
+      const result = await verify({ meetingCode: 'M1' });
+      if (['0', '100'].includes(amount)) assert.equal(result, 'accepted', businessType);
+      else assert.ok(error?.startsWith('Enter a valid amount'), businessType);
+    }
+  }
+  assert.equal(constants.clientBusinessDefinition('KYC').requiresAmount, false);
+  assert.equal(constants.clientBusinessDefinition('Mail ID Update').requiresAmount, false);
+  assert.equal(constants.clientBusinessDefinition('SIP_STP_START').requiresAmount, true);
+});

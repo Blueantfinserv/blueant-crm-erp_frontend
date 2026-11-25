@@ -111,6 +111,9 @@ export const crmAssignmentApi = {
   getAssignedClientProfile: (clientCode: string) => request<ClientProfileResponse>(
     `/v1/clients/${encodeURIComponent(clientCode)}/profile`, {}, CRM_CLIENT_LIST_BASE_URL,
   ),
+  getAssignedClientFamily: (familyCode: string) => request<FamilyDetailResponse>(
+    `/v1/client-families/${encodeURIComponent(familyCode)}`, {}, CRM_CLIENT_LIST_BASE_URL,
+  ),
   updateClientProfile: (clientId: number, payload: Record<string, unknown>) => request<ClientProfileResponse>(
     `/v1/clients/${encodeURIComponent(String(clientId))}`, {
       method: 'PUT',
@@ -228,8 +231,16 @@ export const crmAssignmentApi = {
     return request<ClientDocumentUploadResponse>(`/v1/clients/documents/upload?documentType=${encodeURIComponent(documentType)}`, { method: 'POST', body });
   },
   getFamily: (familyCode: string) => request<FamilyDetailResponse>(`/v1/client-families/${encodeURIComponent(familyCode)}`),
+  getFamilyClientsPage: (page = 0) => request<CrmClientPage>(`/v1/clients?page=${page}&size=100`, {}, API_BASE_URL, parseCrmClientPage),
+  getFamilyClientProfile: (clientCode: string) => request<ClientProfileResponse>(`/v1/clients/${encodeURIComponent(clientCode)}/profile`),
   createFamily: (familyName: string, initialHeadClientId?: number, initialHeadRelationship: FamilyRelationship = 'SELF') => request<FamilyDetailResponse>('/v1/client-families', { method: 'POST', body: JSON.stringify({ familyName, ...(initialHeadClientId ? { initialHeadClientId, initialHeadRelationship } : {}) }) }),
   addFamilyMember: (familyCode: string, clientId: number, relationshipToHead: FamilyRelationship, designateAsHead = false) => request<unknown>(`/v1/client-families/${encodeURIComponent(familyCode)}/members`, { method: 'POST', body: JSON.stringify({ clientId, relationshipToHead, designateAsHead }) }),
+  removeFamilyMember: (familyCode: string, clientId: number, reason?: string) => {
+    if (!familyCode.trim() || !Number.isSafeInteger(clientId) || clientId <= 0) throw new CrmAssignmentApiError('Family code and valid client ID are required.', 'INVALID_REQUEST');
+    return request<FamilyDetailResponse>(`/v1/client-families/${encodeURIComponent(familyCode)}/members/${encodeURIComponent(String(clientId))}`, {
+      method: 'DELETE', ...(reason?.trim() ? { body: JSON.stringify({ reason: reason.trim() }) } : {}),
+    });
+  },
   getEligibleFamilyHeads: (familyCode: string) => request<EligibleFamilyHeadResponse[]>(`/v1/client-families/${encodeURIComponent(familyCode)}/eligible-heads`),
   changeFamilyHead: (familyCode: string, newHeadClientId: number, reason?: string) => request<FamilyDetailResponse>(`/v1/client-families/${encodeURIComponent(familyCode)}/head`, { method: 'PUT', body: JSON.stringify({ newHeadClientId, ...(reason?.trim() ? { reason: reason.trim() } : {}) }) }),
   getFamilyHeadHistory: (familyCode: string) => request<FamilyHeadHistoryResponse[]>(`/v1/client-families/${encodeURIComponent(familyCode)}/head-history`),

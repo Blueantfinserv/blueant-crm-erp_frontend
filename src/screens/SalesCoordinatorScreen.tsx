@@ -28,7 +28,7 @@ import { resolveVerifiedExportPans,VERIFIED_MEETING_EXPORT_HEADERS,verifiedMeeti
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
 import { clientBusinessTypes,clientInvestmentTotal,emptyAssignForm,emptyClientVerificationForm,emptyForm } from './salesCoordinator/coordinatorForms';
 import type { AssignedDateRange,ClientVerificationForm,MeetingColumnFilter,Tab } from './salesCoordinator/coordinatorTypes';
-import { belongsToCoordinatorTeam,clientMeetingTime,digitsOnly,isAlreadyAssignedError,isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday,matchesAssignedDate,matchesSearch,timeText } from './salesCoordinator/coordinatorUtils';
+import { matchesCoordinatorAssignment,clientMeetingTime,digitsOnly,isAlreadyAssignedError,isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday,matchesAssignedDate,matchesSearch,timeText } from './salesCoordinator/coordinatorUtils';
 import { loadStoredVerifiedClientMeetings,mergeVerifiedMeetings,saveStoredVerifiedClientMeetings } from './salesCoordinator/verifiedMeetingStorage';
 import { popupStyles,styles } from './salesCoordinatorStyles';
 
@@ -62,11 +62,13 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [tabLoadingError, setTabLoadingError] = useState<Partial<Record<DeferredLoadingTab, string | null>>>({});
   const tabLoadInFlight = useRef(new Set<DeferredLoadingTab>());
   const [refreshing, setRefreshing] = useState(false);
-  const nextRefreshAt = useRef(Date.now() + 10_000);
+  const nextRefreshAt = useRef(Date.now() + 60_000);
   const nextVerifiedRefreshAt = useRef(Date.now() + 5 * 60_000);
   const nextTaskRefreshAt = useRef(Date.now() + 60 * 60_000);
   const nextAssignedLeadsRefreshAt = useRef(Date.now() + 30 * 60_000);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [refreshErrors, setRefreshErrors] = useState<Partial<Record<Tab, string | null>>>({});
+  const refreshError = refreshErrors[tab];
+  const setRefreshError = (source: Tab, message: string | null) => setRefreshErrors(current => ({ ...current, [source]: message }));
   const loadInFlight = useRef(false);
   const pendingRefreshInFlight = useRef(false);
   const verifiedRefreshInFlight = useRef(false);
@@ -261,7 +263,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         setVerifiedLoading(false);
         return null;
       });
-      // Publish one complete snapshot: Today autofill depends on verified history.
+      // Today autofill uses verified history: publish both as one complete snapshot.
       const meetingLoads = Promise.all([todayLoad, verifiedLoad]).then(([pendingRecords, verifiedRecords]) => {
         if (generation !== dataGeneration.current) return false;
         if (pendingRecords === null || verifiedRecords === null) {
@@ -284,13 +286,13 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       if (deferred) { setMeetings(deferred[0]); setAssignedLeads(deferred[1]); hasTaskData.current = true; hasAssignedLeadsData.current = true; }
       if (meetingsReady) {
         hasLoaded.current = true;
-        setError(null); setRefreshError(null);
+        setError(null); setRefreshErrors({});
         succeeded = true;
       }
     } catch (e) {
       if (generation !== dataGeneration.current) return;
       const message = e instanceof Error ? e.message : 'Coordinator data could not be loaded.';
-      if (hasLoaded.current) setRefreshError(message);
+      if (hasLoaded.current) setRefreshError(activeTabRef.current, message);
       else setError(message);
     }
     finally {
@@ -300,7 +302,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         // Request completion must clear global loading even if the user switched tabs.
         setLoading(false);
         setRefreshing(false);
-        nextRefreshAt.current = Date.now() + 10_000;
+        nextRefreshAt.current = Date.now() + 60_000;
         nextVerifiedRefreshAt.current = Date.now() + 5 * 60_000;
         nextTaskRefreshAt.current = Date.now() + 60 * 60_000;
         nextAssignedLeadsRefreshAt.current = Date.now() + 30 * 60_000;
@@ -313,9 +315,12 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     try {
       const [leadPending, clientPending] = await Promise.all([meetingService.getVerificationMeetings('PENDING'), loadPendingClientMeetings()]);
       setPending([...leadPending, ...clientPending]);
+      setRefreshError('today', null);
+      setPendingLoadError(null);
+      setPendingLoading(false);
     } catch (e) {
-      setRefreshError(e instanceof Error ? e.message : 'Pending meetings could not be refreshed.');
-    } finally { pendingRefreshInFlight.current = false; nextRefreshAt.current = Date.now() + 10_000; }
+      setRefreshError('today', e instanceof Error ? e.message : 'Pending meetings could not be refreshed.');
+    } finally { pendingRefreshInFlight.current = false; nextRefreshAt.current = Date.now() + 60_000; }
   }, []);
   const refreshVerifiedMeetings = useCallback(async () => {
     if (loadInFlight.current || verifiedRefreshInFlight.current || submittingRef.current) return;
@@ -328,9 +333,12 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       const locallyVerifiedClients = await loadStoredVerifiedClientMeetings(currentUser?.employeeId);
       const loadedVerifiedMeetings = mergeVerifiedMeetings(leadVerified, clientVerified, locallyVerifiedClients);
       commitVerifiedMeetings(loadedVerifiedMeetings);
+      setRefreshError('responses', null);
+      setVerifiedLoadError(null);
+      setVerifiedLoading(false);
       return loadedVerifiedMeetings;
     }).catch((e: unknown) => {
-      setRefreshError(e instanceof Error ? e.message : 'Verified meetings could not be refreshed.');
+      setRefreshError('responses', e instanceof Error ? e.message : 'Verified meetings could not be refreshed.');
       return null;
     });
     try { await refresh; }
@@ -339,15 +347,15 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const refreshTaskMeetings = useCallback(async () => {
     if (!hasTaskData.current || loadInFlight.current || taskRefreshInFlight.current || submittingRef.current) return;
     taskRefreshInFlight.current = true;
-    try { setMeetings(await meetingService.getAllMeetingRecords()); }
-    catch (e) { setRefreshError(e instanceof Error ? e.message : 'Sales person tasks could not be refreshed.'); }
+    try { setMeetings(await meetingService.getAllMeetingRecords()); setRefreshError('tasks', null); }
+    catch (e) { setRefreshError('tasks', e instanceof Error ? e.message : 'Sales person tasks could not be refreshed.'); }
     finally { taskRefreshInFlight.current = false; nextTaskRefreshAt.current = Date.now() + 60 * 60_000; }
   }, []);
   const refreshAssignedLeads = useCallback(async () => {
     if (!hasAssignedLeadsData.current || loadInFlight.current || assignedLeadsRefreshInFlight.current || submittingRef.current) return;
     assignedLeadsRefreshInFlight.current = true;
-    try { setAssignedLeads(await loadCoordinatorAssignedLeads()); }
-    catch (e) { setRefreshError(e instanceof Error ? e.message : 'Assigned leads could not be refreshed.'); }
+    try { setAssignedLeads(await loadCoordinatorAssignedLeads()); setRefreshError('assignedLeads', null); }
+    catch (e) { setRefreshError('assignedLeads', e instanceof Error ? e.message : 'Assigned leads could not be refreshed.'); }
     finally { assignedLeadsRefreshInFlight.current = false; nextAssignedLeadsRefreshAt.current = Date.now() + 30 * 60_000; }
   }, []);
   useEffect(() => {
@@ -484,8 +492,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const visibleVerifiedMeetings = useMemo(() => filterMeetingRecords(verified.filter((meeting) => matchesSearch(meeting.clientName, responseSearch) || matchesSearch(meeting.mobileNumber, responseSearch)), responseColumnFilters), [responseColumnFilters, responseSearch, verified]);
   const visibleAssignedLeads = useMemo(() => assignedLeads.filter((lead) => (
     (matchesSearch(lead.clientName, assignedSearch) || matchesSearch(lead.mobileNumber, assignedSearch))
-    && (!coordinatorFilter || lead.assignedByEmployeeName === coordinatorFilter)
-    && belongsToCoordinatorTeam(coordinatorFilter, lead.assignedEmployeeName)
+    && matchesCoordinatorAssignment(coordinatorFilter, lead)
     && (!assignedSalesPersonFilter || lead.assignedEmployeeName === assignedSalesPersonFilter)
     && matchesAssignedDate(lead.assignedAt, assignedDateRange)
   )), [assignedDateRange, assignedLeads, assignedSalesPersonFilter, assignedSearch, coordinatorFilter]);
@@ -556,7 +563,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (business && !clientForm.businessItems.length) { setSubmitError('Select at least one business category.'); return; }
     const invalidBusinessItem = business && clientForm.businessItems.find((item) => {
       const requiresAmount = clientBusinessDefinition(item.businessType).requiresAmount;
-      return (requiresAmount || item.amount.trim()) && !isValidAmount(item.amount);
+      return requiresAmount && !isValidAmount(item.amount);
     });
     if (invalidBusinessItem) { setSubmitError(`Enter a valid amount (0 or more) for ${clientBusinessDefinition(invalidBusinessItem.businessType).label}.`); return; }
     submittingRef.current = true; setSubmitting(true); setSubmitError(null); dataGeneration.current += 1;
@@ -566,7 +573,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       const investmentAmount = clientForm.businessGenerated === 'YES' ? clientInvestmentTotal(clientForm) : undefined;
       const businessItems = clientForm.businessGenerated === 'YES' ? clientForm.businessItems.map((item) => ({
         businessType: item.businessType,
-        amount: item.amount.trim() ? Number(item.amount) : null,
+        displayName: clientBusinessDefinition(item.businessType).label,
+        amount: clientBusinessDefinition(item.businessType).requiresAmount && item.amount.trim() ? Number(item.amount) : null,
       })) : undefined;
       const verifiedClientMeeting = await clientMeetingApi.verify(meeting.meetingCode, isNotConducted ? { meetingDate: clientForm.meetingDate, remarks } : {
         newMeetingDate: clientForm.newMeetingDate,
@@ -724,12 +732,12 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const clearAssignedFilters = () => { setAssignedSearch(''); setCoordinatorFilter(''); setAssignedSalesPersonFilter(''); setAssignedDateRange({ from: '', to: '' }); };
   const contentLoading = tab === 'assign' ? false : tab === 'today' ? pendingLoading : tab === 'responses' ? verifiedLoading : loading;
   const contentLoadingProgress = tab === 'today' ? pendingLoadingProgress : tab === 'responses' ? verifiedLoadingProgress : loadingProgress;
-  const contentError = tab === 'assign' ? null : tab === 'today' ? pendingLoadError ?? verifiedLoadError : tab === 'responses' ? verifiedLoadError ?? pendingLoadError : error;
+  const contentError = tab === 'assign' ? null : tab === 'today' ? pendingLoadError : tab === 'responses' ? verifiedLoadError : error;
 
   return <View style={[styles.page, compact && styles.pageCompact]}>
     <View style={styles.topSection}>
       {compact ? <MobileWorkspaceHeader hideTabs pendingCount={pending.length} salesPeopleCount={taskSalesPeople} tab={tab} onTabChange={setTab} onSync={() => void load(true)} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /> : <View style={styles.workspaceHeader}>{metricsBlock}<View style={[styles.tabs, styles.workspaceTabs]}>{TABS.map(renderTab)}</View>{syncBlock}</View>}
-      {refreshError ? <Text style={styles.error}>Sync failed. Retrying automatically in 10 seconds.</Text> : null}
+      {refreshError ? <Text style={styles.error}>Sync failed. Retrying automatically.</Text> : null}
     </View>
     <View style={styles.contentPanel}>
       <View style={[styles.contentHeading, compact && { paddingHorizontal: 10, paddingVertical: 7 }]}>
@@ -773,8 +781,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       </ScrollView>}
       {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
     </View>
-    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={[styles.modal, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
-      {selected && tab !== 'responses' && !selected.isClientMeeting ? (
+    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
+      {selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
         <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} />
       ) : <>
       <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>

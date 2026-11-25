@@ -1,4 +1,18 @@
-import type { ClientMeetingResponse, ClientProfileResponse } from '../types/crm';
+import type { ClientMeetingResponse, ClientProfileResponse, FamilyDetailResponse } from '../types/crm';
+
+export const crmClientFamilyProfile = (profile: ClientProfileResponse, family: FamilyDetailResponse): ClientProfileResponse => {
+  if (profile.familyCode && family.familyCode !== profile.familyCode) throw new Error('Family details do not match this client.');
+  const member = family.members?.find(item => item.membershipStatus !== 'INACTIVE'
+    && ((profile.id !== undefined && item.clientId === profile.id) || Boolean(profile.clientCode && item.clientCode === profile.clientCode)));
+  const isHead = (profile.id !== undefined && family.familyHeadClientId === profile.id)
+    || Boolean(profile.clientCode && family.familyHeadClientCode === profile.clientCode)
+    || member?.isFamilyHead === true;
+  return { ...profile, familyName: family.familyName ?? profile.familyName,
+    familyHeadName: family.familyHeadClientName || (isHead ? profile.clientName : profile.familyHeadName),
+    relationshipToHead: isHead ? 'SELF' : member?.relationshipToHead ?? profile.relationshipToHead,
+    isFamilyHead: isHead,
+  };
+};
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 import { mapClientToSalesTask } from '../modules/salesManager/tasks/taskMappers';
 import { latestClientMeeting } from '../utils/clientHistorySelectors';

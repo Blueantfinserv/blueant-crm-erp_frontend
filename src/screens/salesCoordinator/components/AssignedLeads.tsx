@@ -10,7 +10,7 @@ import { SALES_PERSON_CODES } from '../coordinatorConstants';
 import { leadCardTone } from '../coordinatorFilters';
 import { emptyAssignForm } from '../coordinatorForms';
 import type { AssignedDateRange } from '../coordinatorTypes';
-import { belongsToCoordinatorTeam,leadRole,show } from '../coordinatorUtils';
+import { matchesCoordinatorAssignment,leadRole,show } from '../coordinatorUtils';
 import { CompactAssignmentCalendar,InlineCalendar } from './CoordinatorCalendars';
 import { State } from './CoordinatorControls';
 
@@ -50,7 +50,7 @@ export function HeaderLeadFilters({ leads, coordinatorFilter, setCoordinatorFilt
   const [dateTarget, setDateTarget] = useState<'from' | 'to' | null>(null);
   const coordinators = [...new Set(leads.map((lead) => lead.assignedByEmployeeName).filter(Boolean))] as string[];
   const salesPeople = [...new Set(leads
-    .filter((lead) => (!coordinatorFilter || lead.assignedByEmployeeName === coordinatorFilter) && belongsToCoordinatorTeam(coordinatorFilter, lead.assignedEmployeeName))
+    .filter((lead) => matchesCoordinatorAssignment(coordinatorFilter, lead))
     .map((lead) => lead.assignedEmployeeName)
     .filter(Boolean))] as string[];
   const rangeLabel = dateRange.from || dateRange.to ? `${dateRange.from || '...'} to ${dateRange.to || '...'}` : 'All assigned dates';

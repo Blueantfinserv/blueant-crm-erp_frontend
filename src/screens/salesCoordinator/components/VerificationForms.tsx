@@ -1,13 +1,15 @@
+import { ClientVerificationWorkspace } from './ClientVerificationWorkspace';
 import { MobileDetailSection } from './MobileDetailSection';
 import { Picker } from '@react-native-picker/picker';
-import { createElement } from 'react';
+import { createElement,useEffect,useState } from 'react';
+import { clientMeetingApi } from '../../../api/clientMeeting';
 import { Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import { useAppTheme } from '../../../theme/ThemeProvider';
 import type { MeetingResponse } from '../../../types/meeting';
 import { popupStyles,styles,verificationStyles } from '../../salesCoordinatorStyles';
-import { AGE_GROUP_LABELS,AGE_GROUP_OPTIONS,BEST_TIME_OPTIONS,CLIENT_BUSINESS_TYPES,CLIENT_POSITION_OPTIONS,clientBusinessDefinition,FIELDS,HOURS,MEETING_WITH_OPTIONS,NOT_CONDUCTED_FIELDS,POPUP_MIN_HEIGHT_FOR_NO_SCROLL,POPUP_STACK_WIDTH,POSITION_OPTIONS,PRIOR_INVESTMENT_OPTIONS,PROFESSION_LABELS,PROFESSION_OPTIONS } from '../coordinatorConstants';
+import { AGE_GROUP_LABELS,AGE_GROUP_OPTIONS,BEST_TIME_OPTIONS,CLIENT_POSITION_OPTIONS,clientBusinessDefinition,FIELDS,HOURS,MEETING_WITH_OPTIONS,NOT_CONDUCTED_FIELDS,POPUP_MIN_HEIGHT_FOR_NO_SCROLL,POPUP_STACK_WIDTH,POSITION_OPTIONS,PRIOR_INVESTMENT_OPTIONS,PROFESSION_LABELS,PROFESSION_OPTIONS } from '../coordinatorConstants';
 import type { ClientBusinessType,ClientVerificationForm,VerificationForm } from '../coordinatorTypes';
 import { isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday } from '../coordinatorUtils';
 import { DatePickerField } from './CoordinatorCalendars';
@@ -16,6 +18,16 @@ import { Details } from './MeetingDetails';
 
 export const verificationPopupCss = `
 #blueant-verification-popup { box-sizing: border-box; }
+#blueant-business-category-list {
+  scrollbar-width: thin;
+  scrollbar-color: #BCC7DE transparent;
+}
+#blueant-business-category-list::-webkit-scrollbar { width: 5px; background: transparent; }
+#blueant-business-category-list::-webkit-scrollbar-track { background: transparent; }
+#blueant-business-category-list::-webkit-scrollbar-thumb { background: #BCC7DE; border-radius: 99px; }
+#blueant-business-category-list::-webkit-scrollbar-thumb:hover { background: #8799BC; }
+#blueant-business-category-list::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
 #blueant-verification-fields select {
   appearance: none !important; -webkit-appearance: none !important;
   width: 100%; min-width: 0; height: 40px !important; min-height: 40px !important;
@@ -87,16 +99,34 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, sub
   </Container>;
 }
 
-export function ClientVerificationFields({ meeting, form, setForm, submitError, submitting, onSubmit }: { meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; submitting: boolean; onSubmit: () => void }) {
+export function ClientVerificationFields({ meeting, form, setForm, submitError, submitting, onSubmit, onClose }: { onClose?: () => void; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; submitting: boolean; onSubmit: () => void }) {
   const { isDark } = useAppTheme();
-  const compact = useWindowDimensions().width < POPUP_STACK_WIDTH;
+  const compact = useWindowDimensions().width < (onClose ? 1000 : POPUP_STACK_WIDTH);
   const notConducted = isNotConductedMeeting(meeting);
+  const workspace = Boolean(onClose);
+  const [businessOptions, setBusinessOptions] = useState<string[]>([]);
+  const [businessOptionsLoading, setBusinessOptionsLoading] = useState(false);
+  const [businessOptionsError, setBusinessOptionsError] = useState<string | null>(null);
+  const [businessOptionsRetry, setBusinessOptionsRetry] = useState(0);
+  const [businessSearch, setBusinessSearch] = useState('');
+  useEffect(() => {
+    if (notConducted || form.businessGenerated !== 'YES' || businessOptions.length) return;
+    let cancelled = false;
+    setBusinessOptionsLoading(true);
+    setBusinessOptionsError(null);
+    clientMeetingApi.getBusinessOptions().then(options => {
+      if (!cancelled) setBusinessOptions(options);
+    }).catch(error => {
+      if (!cancelled) setBusinessOptionsError(error instanceof Error ? error.message : 'Business options could not be loaded.');
+    }).finally(() => { if (!cancelled) setBusinessOptionsLoading(false); });
+    return () => { cancelled = true; };
+  }, [notConducted, form.businessGenerated, businessOptions.length, businessOptionsRetry]);
   const pickerOptionColor = isDark ? '#FFFFFF' : '#000000';
   const amountError = Boolean(submitError?.startsWith('Enter a valid amount'));
   const update = <K extends keyof ClientVerificationForm>(key: K, value: ClientVerificationForm[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const dateField = (label: string, key: 'newMeetingDate' | 'meetingDate') => <DatePickerField key={key} label={label} value={form[key]} placeholder="Choose date" maxDate={localToday()} onSelect={(value) => update(key, value)} style={verificationStyles.field} />;
-  const remarksField = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor="#94A3B8" multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea]} /></View>;
-  const select = (label: string, key: 'aloneWith' | 'businessGenerated' | 'blueantAppUsed' | 'position', options: readonly string[]) => <View key={key} style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>{label}</Text><View style={[styles.pickerShell, verificationStyles.control]}><Picker enabled={!(key === 'blueantAppUsed' && form.blueantAppLocked)} selectedValue={form[key]} onValueChange={(value) => { const next = String(value); if (key === 'aloneWith' && next === 'SELF') setForm((current) => ({ ...current, aloneWith: next, personName: '', position: '' })); else if (key === 'businessGenerated' && next !== 'YES') setForm((current) => ({ ...current, businessGenerated: next, businessItems: [] })); else update(key, next); }} style={[styles.picker, verificationStyles.control]}><Picker.Item label={`Select ${label.toLowerCase()}`} value="" color={pickerOptionColor} />{options.map((option) => <Picker.Item key={option} label={option === 'SOMEONE' ? 'Someone' : option === 'SELF' ? 'Alone' : option === 'SUPER_ADMIN' ? 'Super Admin' : option === 'TL' ? 'Team Leader' : option === 'SM' ? 'Sales Manager' : option} value={option} color={pickerOptionColor} />)}</Picker></View></View>;
+  const dateField = (label: string, key: 'newMeetingDate' | 'meetingDate') => <DatePickerField key={key} label={label} value={form[key]} placeholder="Choose date" maxDate={localToday()} onSelect={(value) => update(key, value)} style={verificationStyles.field} controlStyle={workspace ? { height: 40 } : undefined} />;
+  const remarksField = <View style={[styles.field, verificationStyles.field, workspace && { width: '100%', minWidth: 0, flexGrow: 0 }]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor="#94A3B8" multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea]} /></View>;
+  const select = (label: string, key: 'aloneWith' | 'businessGenerated' | 'blueantAppUsed' | 'position', options: readonly string[]) => <View key={key} style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>{label}</Text><View style={[styles.pickerShell, verificationStyles.control, workspace && { height: 40 }]}><Picker enabled={!(key === 'blueantAppUsed' && form.blueantAppLocked)} selectedValue={form[key]} onValueChange={(value) => { const next = String(value); if (key === 'aloneWith' && next === 'SELF') setForm((current) => ({ ...current, aloneWith: next, personName: '', position: '' })); else if (key === 'businessGenerated' && next !== 'YES') setForm((current) => ({ ...current, businessGenerated: next, businessItems: [] })); else update(key, next); }} style={[styles.picker, verificationStyles.control, workspace && { height: 40 }]}><Picker.Item label={`Select ${label.toLowerCase()}`} value="" color={pickerOptionColor} />{options.map((option) => <Picker.Item key={option} label={option === 'SOMEONE' ? 'Someone' : option === 'SELF' ? 'Alone' : option === 'SUPER_ADMIN' ? 'Super Admin' : option === 'TL' ? 'Team Leader' : option === 'SM' ? 'Sales Manager' : option} value={option} color={pickerOptionColor} />)}</Picker></View></View>;
   const toggleBusinessItem = (businessType: ClientBusinessType) => setForm((current) => ({
     ...current,
     businessItems: current.businessItems.some((item) => item.businessType === businessType)
@@ -107,13 +137,50 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     ...current,
     businessItems: current.businessItems.map((item) => item.businessType === businessType ? { ...item, amount } : item),
   }));
-  const selectedBusinessDetails = () => <View style={verificationStyles.investmentDetailsGrid}>{form.businessItems.map((item) => {
+  const amountItems = form.businessItems.filter(item => clientBusinessDefinition(item.businessType).requiresAmount);
+  const selectedBusinessDetails = () => amountItems.length ? <View style={verificationStyles.investmentDetailsGrid}>{amountItems.map((item, index) => {
     const definition = clientBusinessDefinition(item.businessType);
     const invalid = amountError && (definition.requiresAmount || item.amount.trim()) && !isValidAmount(item.amount);
-    return <View key={item.businessType} style={[verificationStyles.investmentDetailCard, compact && { minWidth: 0, width: '100%' }]}><View style={verificationStyles.investmentDetailHeading}><View style={verificationStyles.investmentDetailIcon}><Icon source={definition.icon} size={14} color="#3156C8" /></View><View><Text style={verificationStyles.investmentDetailTitle}>{definition.label}</Text><Text style={verificationStyles.investmentDetailCaption}>{definition.requiresAmount ? 'Amount required — enter 0 if applicable.' : 'Amount optional — leave blank if it does not apply.'}</Text></View></View><View style={verificationStyles.investmentInputField}><Text style={styles.fieldLabel}>{definition.requiresAmount ? 'Amount *' : 'Amount (optional)'}</Text><TextInput value={item.amount} onChangeText={(amount) => updateBusinessAmount(item.businessType, amount)} placeholder="Enter amount" placeholderTextColor="#94A3B8" keyboardType="numeric" style={[styles.input, verificationStyles.input, invalid && verificationStyles.investmentInputInvalid]} />{invalid ? <Text style={verificationStyles.investmentInputError}>Enter 0 or a positive number.</Text> : null}</View></View>;
-  })}</View>;
+    return <View key={item.businessType} style={[verificationStyles.investmentDetailCard, workspace && { width: '15.8%' }, [verificationStyles.amountToneBlue, verificationStyles.amountToneTeal, verificationStyles.amountToneAmber][index % 3], compact && { minWidth: 0, width: '100%' }]}><View style={verificationStyles.investmentDetailHeading}><View style={verificationStyles.investmentDetailIcon}><Icon source={definition.icon} size={14} color="#3156C8" /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={verificationStyles.investmentDetailTitle}>{definition.label}</Text></View></View><View style={verificationStyles.investmentInputField}><TextInput value={item.amount} onChangeText={(amount) => updateBusinessAmount(item.businessType, amount)} accessibilityLabel={`${definition.label} amount (required)`} placeholder="Enter amount" placeholderTextColor="#94A3B8" keyboardType="numeric" style={[styles.input, verificationStyles.input, { height: 26, paddingVertical: 2 }, invalid && verificationStyles.investmentInputInvalid]} />{invalid ? <Text style={verificationStyles.investmentInputError}>Enter 0 or a positive number.</Text> : null}</View></View>;
+  })}</View> : null;
   const [selectedHour = ''] = form.meetingTime.split(':');
-  const meetingTime = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Meeting Time</Text><View style={[styles.pickerShell, verificationStyles.control]}><Picker selectedValue={selectedHour} onValueChange={(hour) => update('meetingTime', hour ? `${hour}:00:00` : '')} style={[styles.picker, verificationStyles.control]}><Picker.Item label="Hour" value="" color={pickerOptionColor} />{HOURS.map((hour) => <Picker.Item key={hour} label={hour} value={hour} color={pickerOptionColor} />)}</Picker></View></View>;
+  const meetingTime = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Meeting Time</Text><View style={[styles.pickerShell, verificationStyles.control, workspace && { height: 40 }]}><Picker selectedValue={selectedHour} onValueChange={(hour) => update('meetingTime', hour ? `${hour}:00:00` : '')} style={[styles.picker, verificationStyles.control, workspace && { height: 40 }]}><Picker.Item label="Hour" value="" color={pickerOptionColor} />{HOURS.map((hour) => <Picker.Item key={hour} label={hour} value={hour} color={pickerOptionColor} />)}</Picker></View></View>;
+  const categories = form.businessGenerated === 'YES' ? <View style={[verificationStyles.investmentPanel, workspace && { flex: 1, minHeight: 0, backgroundColor: '#F5F4FF', borderColor: '#DCD8F6' }]}>
+          <View style={verificationStyles.investmentPanelHeader}>
+            <View style={verificationStyles.investmentPanelIcon}><Icon source="briefcase-outline" size={18} color="#4F46E5" /></View>
+            <View style={verificationStyles.investmentPanelCopy}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text></View>
+            <View style={verificationStyles.businessCount}><Text style={verificationStyles.businessCountText}>{form.businessItems.length} selected</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear selected business categories" disabled={!form.businessItems.length} onPress={() => setForm(current => ({ ...current, businessItems: [] }))} style={({ pressed }) => ({ paddingVertical: 6, paddingHorizontal: 4, opacity: !form.businessItems.length ? 0.4 : pressed ? 0.6 : 1 })}><Text style={{ color: '#DC2626', fontSize: 10, fontWeight: '700' }}>Clear</Text></Pressable>
+          </View>
+          <View style={verificationStyles.businessSearch}><Icon source="magnify" size={17} color="#94A3B8" /><TextInput value={businessSearch} onChangeText={setBusinessSearch} placeholder="Search categories" placeholderTextColor="#94A3B8" accessibilityLabel="Search business categories" style={verificationStyles.businessSearchInput} />{businessSearch ? <Pressable accessibilityRole="button" accessibilityLabel="Clear category search" onPress={() => setBusinessSearch('')}><Icon source="close" size={15} color="#64748B" /></Pressable> : null}</View>
+          {businessOptionsLoading ? <Text style={styles.help}>Loading business options...</Text> : null}
+          {businessOptionsError ? <View><Text style={styles.error}>{businessOptionsError}</Text><Pressable accessibilityRole="button" onPress={() => setBusinessOptionsRetry(value => value + 1)}><Text style={styles.help}>Retry business options</Text></Pressable></View> : null}
+          <ScrollView nativeID="blueant-business-category-list" showsVerticalScrollIndicator={Platform.OS === 'web'} style={workspace ? (compact ? { maxHeight: 300 } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 }) : verificationStyles.businessOptionsScroll} nestedScrollEnabled contentContainerStyle={verificationStyles.referenceTypes}>
+            {businessOptions.filter(type => clientBusinessDefinition(type).label.toLowerCase().includes(businessSearch.trim().toLowerCase())).map((type) => {
+              const definition = clientBusinessDefinition(type);
+              const chosen = form.businessItems.some((item) => item.businessType === definition.type);
+              return <Pressable key={definition.type} accessibilityRole="checkbox" accessibilityState={{ checked: chosen }} accessibilityLabel={definition.label} onPress={() => toggleBusinessItem(definition.type)} style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [verificationStyles.referenceType, compact && { width: '48%', minWidth: 0 }, workspace && { width: '100%', minHeight: 34 }, hovered && verificationStyles.businessOptionHovered, chosen && verificationStyles.referenceTypeSelected, pressed && { opacity: 0.8 }]}>
+                <View style={[verificationStyles.businessCheckbox, chosen && verificationStyles.businessCheckboxSelected]}>{chosen ? <Icon source="check" size={12} color="#FFFFFF" /> : null}</View><Text style={[verificationStyles.referenceTypeText, chosen && verificationStyles.referenceTypeTextSelected]}>{definition.label}</Text>
+              </Pressable>;
+            })}
+          </ScrollView>
+          {!businessOptionsLoading && !businessOptionsError && businessOptions.length > 0 && !businessOptions.some(type => clientBusinessDefinition(type).label.toLowerCase().includes(businessSearch.trim().toLowerCase())) ? <Text style={styles.help}>No matching categories</Text> : null}
+          {!workspace ? selectedBusinessDetails() : null}
+        </View> : null;
+  if (onClose) {
+    const fields = <View style={styles.formGrid}>
+      {notConducted ? dateField('Meeting Date', 'meetingDate') : <>
+        {dateField('Meeting Date', 'newMeetingDate')}{meetingTime}{select('BlueAnt App Used', 'blueantAppUsed', ['YES', 'NO'])}
+        {select('Along With', 'aloneWith', ['SELF', 'SOMEONE'])}{select('Business/Service Request', 'businessGenerated', ['YES', 'NO'])}
+        {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><TextInput value={form.personName} onChangeText={value => update('personName', value)} placeholder="Person name" style={styles.input} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
+      </>}
+    </View>;
+    return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
+      categories={!notConducted ? categories ?? <View style={verificationStyles.investmentPanel}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={styles.help}>Select Yes under Business/Service Request to add categories.</Text></View> : null}
+      amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color="#4F46E5" /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
+      footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 3, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flex: compact ? undefined : 1.2, width: compact ? '100%' : undefined }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View></View>}
+    /></>;
+  }
   return <View style={[styles.formSection, verificationStyles.section]}>
     <Text style={styles.sectionTitle}>{notConducted ? 'Client Meeting Not Conducted' : 'Client PC Verification'}</Text>
     <Text style={styles.help}>{notConducted ? 'Confirm the meeting date, remarks and next follow-up plan.' : 'Complete the Client Meeting verification details.'}</Text>
@@ -123,7 +190,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
         {select('Along With', 'aloneWith', ['SELF', 'SOMEONE'])}
         {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><TextInput value={form.personName} onChangeText={(value) => update('personName', value)} placeholder="Person name" placeholderTextColor="#94A3B8" style={[styles.input, verificationStyles.input]} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
         {select('Business/Service Request', 'businessGenerated', ['YES', 'NO'])}
-        {form.businessGenerated === 'YES' ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><View style={verificationStyles.investmentPanelIcon}><Icon source="chart-box-outline" size={17} color="#3156C8" /></View><View style={verificationStyles.investmentPanelCopy}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={verificationStyles.investmentPanelSubtitle}>Choose every applicable business category. Amount is required only for monetary categories.</Text></View></View><View style={verificationStyles.referenceTypes}>{CLIENT_BUSINESS_TYPES.map((definition) => { const chosen = form.businessItems.some((item) => item.businessType === definition.type); return <Pressable key={definition.type} onPress={() => toggleBusinessItem(definition.type)} style={[verificationStyles.referenceType, chosen && verificationStyles.referenceTypeSelected]}><Text style={[verificationStyles.referenceTypeText, chosen && verificationStyles.referenceTypeTextSelected]}>{definition.label}</Text></Pressable>; })}</View>{selectedBusinessDetails()}</View> : null}
+        {categories}
         {remarksField}
       </>}
     </View>

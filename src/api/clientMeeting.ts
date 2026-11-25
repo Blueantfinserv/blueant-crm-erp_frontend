@@ -6,7 +6,7 @@ import type { ClientMeetingResponse, ClientMeetingUpdateRequest, ClientMeetingVe
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
 type ApiResponse<T> = { success?: boolean; message?: string; data?: T };
 
-const get = async <T>(path: string): Promise<T> => {
+const fetchGet = async <T>(path: string): Promise<T> => {
   const token = await SecureStorageService.getToken();
   if (!token) throw new Error('Authentication token is unavailable.');
   let response: Response;
@@ -22,10 +22,43 @@ const get = async <T>(path: string): Promise<T> => {
     const retryAfter = response.headers.get('Retry-After');
     const seconds = retryAfter === null ? NaN : Number(retryAfter);
     const delay = Number.isFinite(seconds) ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
-    throw Object.assign(new Error(body?.message ?? `Client meeting request failed (${response.status}).`),
+    if (response.status === 429) cooldownUntil = Math.max(cooldownUntil, Date.now() + Math.max(60_000, delay || 0));
+    throw Object.assign(new Error(response.status === 429 ? 'Meeting sync is temporarily paused. Retrying automatically.' : body?.message ?? `Client meeting request failed (${response.status}).`),
       { status: response.status, retryAfterMs: Number.isFinite(delay) ? Math.max(0, delay) : 0 });
   }
   return body.data;
+};
+
+// Keep reads parallel but bounded across all client meeting loaders.
+const MAX_ACTIVE_READS = 4;
+let activeReadCount = 0;
+const waitingReads: (() => void)[] = [];
+let cooldownUntil = 0;
+const acquireRead = () => new Promise<void>(resolve => {
+  if (activeReadCount < MAX_ACTIVE_READS) { activeReadCount++; resolve(); }
+  else waitingReads.push(resolve);
+});
+const releaseRead = () => {
+  const next = waitingReads.shift();
+  if (next) next();
+  else activeReadCount--;
+};
+const activeReads = new Map<string, Promise<unknown>>();
+const get = <T>(path: string): Promise<T> => {
+  // Include the session token in the key so reads cannot be reused across accounts.
+  return SecureStorageService.getToken().then(token => {
+    const key = `${token}:${path}`;
+    const existing = activeReads.get(key);
+    if (existing) return existing as Promise<T>;
+    const request = acquireRead().then(async () => {
+      try {
+        if (Date.now() < cooldownUntil) throw Object.assign(new Error('Meeting sync is temporarily paused. Retrying automatically.'), { status: 429, retryAfterMs: cooldownUntil - Date.now() });
+        return await fetchGet<T>(path);
+      } finally { releaseRead(); }
+    });
+    activeReads.set(key, request);
+    return request.finally(() => { if (activeReads.get(key) === request) activeReads.delete(key); });
+  });
 };
 
 const post = async <T>(path: string, payload: unknown): Promise<T> => {
@@ -51,6 +84,13 @@ const post = async <T>(path: string, payload: unknown): Promise<T> => {
 const meetingClients = new Map<string, string>();
 
 export const clientMeetingApi = {
+  async getBusinessOptions(): Promise<string[]> {
+    const values = await get<unknown>('/v1/client-meetings/verification/business-options');
+    if (!Array.isArray(values) || values.some(value => typeof value !== 'string')) throw new Error('Business options could not be loaded. Please retry.');
+    const options = [...new Set((values as string[]).filter(value => value.trim()))];
+    if (!options.length) throw new Error('No business options are currently available. Please retry.');
+    return options;
+  },
   getPendingVerification(page = 0, size = 100): Promise<ClientMeetingVerificationPage> {
     return get<ClientMeetingVerificationPage>(`/v1/client-meetings/verification/pending?page=${page}&size=${size}`);
   },

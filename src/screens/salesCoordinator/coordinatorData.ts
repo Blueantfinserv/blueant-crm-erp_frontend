@@ -8,18 +8,20 @@ import { clientMeetingTime,digitsOnly,employeeRole } from './coordinatorUtils';
 
 export type LoadingProgress = (progress: number) => void;
 
-const loadBatch = async <T,>(requests: Promise<T>[], onProgress: (progress: number) => void) => {
-  let completed = 0;
-  const total = requests.length;
-  if (total === 0) {
-    onProgress(1);
-    return [];
-  }
-  return Promise.all(requests.map((request) => request.then((result) => {
-    completed += 1;
-    onProgress(completed / total);
-    return result;
-  })));
+const loadBatch = async <T,>(requests: (() => Promise<T>)[], onProgress: (progress: number) => void) => {
+  let next = 0, completed = 0;
+  let failed = false;
+  const results: T[] = new Array(requests.length);
+  if (!requests.length) { onProgress(1); return results; }
+  await Promise.all(Array.from({ length: Math.min(3, requests.length) }, async () => {
+    while (!failed && next < requests.length) {
+      const index = next++;
+      try { results[index] = await requests[index](); }
+      catch (error) { failed = true; throw error; }
+      onProgress(++completed / requests.length);
+    }
+  }));
+  return results;
 };
 
 export const assignedSalesPersonForMobile = async (mobileNumber: string) => {
@@ -89,23 +91,28 @@ export const loadClientMeetings = async (
   let completedPages = 1;
   onProgress((completedPages / totalPages) / 3);
   const remainingPages = await loadBatch(
-    Array.from({ length: totalPages - 1 }, (_, index) => fetchPage(index + 1)),
+    Array.from({ length: totalPages - 1 }, (_, index) => () => fetchPage(index + 1)),
     (completed) => onProgress(((completedPages + completed * (totalPages - 1)) / totalPages) / 3),
   );
   completedPages = totalPages;
   onProgress((completedPages / totalPages) / 3);
   const verificationEntries = [firstPage, ...remainingPages].flatMap((page) => page.content ?? []);
   const verificationByCode = new Map(verificationEntries.map(item => [item.meetingCode?.trim(), item]));
-  const codes = verificationEntries
+  const codes = [...new Set(verificationEntries
     .filter((item) => !pendingOnly || !item.verificationStatus || item.verificationStatus === 'PENDING')
     .map((item) => item.meetingCode?.trim())
-    .filter((code): code is string => Boolean(code));
+    .filter((code): code is string => Boolean(code)))];
   const records = await loadBatch(
-    codes.map((meetingCode) => clientMeetingApi.getMeeting(meetingCode)),
+    codes.map((meetingCode) => () => clientMeetingApi.getMeeting(meetingCode)),
     (completed) => onProgress((1 + completed) / 3),
   );
+  const profileByCode = new Map<string, Promise<ClientProfileResponse | null>>();
   const profiles = await loadBatch(
-    records.map((meeting) => meeting.clientCode ? clientMeetingApi.getProfile(meeting.clientCode).catch(() => null) : Promise.resolve(null)),
+    records.map((meeting) => () => {
+      if (!meeting.clientCode) return Promise.resolve(null);
+      if (!profileByCode.has(meeting.clientCode)) profileByCode.set(meeting.clientCode, clientMeetingApi.getProfile(meeting.clientCode).catch(() => null));
+      return profileByCode.get(meeting.clientCode)!;
+    }),
     (completed) => onProgress((2 + completed) / 3),
   );
   return records.map((meeting, index) => {
@@ -127,13 +134,13 @@ export const loadClientMeetings = async (
 };
 
 export const loadPendingClientMeetings = (onProgress?: LoadingProgress) => loadClientMeetings(
-  (page) => clientMeetingApi.getPendingVerification(page),
+  (page) => clientMeetingApi.getPendingVerification(page, 50),
   { pendingOnly: true },
   onProgress,
 );
 
 export const loadVerifiedClientMeetings = (onProgress?: LoadingProgress) => loadClientMeetings(
-  (page) => clientMeetingApi.getVerifiedVerification(page),
+  (page) => clientMeetingApi.getVerifiedVerification(page, 50),
   { markVerified: true },
   onProgress,
 );

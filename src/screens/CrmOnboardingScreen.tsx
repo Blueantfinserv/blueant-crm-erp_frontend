@@ -19,7 +19,7 @@ import { clientMeetingApi } from '../api/clientMeeting';
 import { leadSearchApi } from '../api/leadSearch';
 import { SecureStorageService } from '../services/SecureStorageService';
 import type { LeadResponse } from '../types/lead';
-import type { ClientProfileResponse, ClientRegistrationRequest, CrmAssignmentTarget, CrmPhysicalLeadRequest, EligibleFamilyHeadResponse, FamilyDetailResponse, FamilyHeadHistoryResponse, FamilyRelationship } from '../types/crm';
+import type { ClientProfileResponse, ClientRegistrationRequest, CrmAssignmentTarget, CrmPhysicalLeadRequest } from '../types/crm';
 import { theme } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeProvider';
 
@@ -227,7 +227,6 @@ export function CrmOnboardingScreen() {
   const [assignedError, setAssignedError] = useState<string | null>(null);
   const [selectedLead, setSelectedLead] = useState<LeadResponse | null>(null);
   const [selectedClientDetails, setSelectedClientDetails] = useState<AssignedClient | null>(null);
-  const [familyClient, setFamilyClient] = useState<AssignedClient | null>(null);
   const [clientMessage, setClientMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const hasAssignedLeadsData = useRef(false);
   const assignedLeadsLoadInFlight = useRef(false);
@@ -560,8 +559,7 @@ export function CrmOnboardingScreen() {
         } : row;
       setAssignedClients(rows => rows.map(update));
       setSelectedClientDetails(row => row ? update(row) : row);
-    }} onManageFamily={(client) => { setSelectedClientDetails(null); setFamilyClient(client); }} />
-    <FamilyManagerModal client={familyClient} onClose={() => setFamilyClient(null)} />
+    }} />
   </View>;
 }
 
@@ -786,8 +784,7 @@ function NoFilteredResults() { return <View style={styles.emptyFiltered}><Icon s
 
 function Info({ label, value, dark = false }: { label: string; value?: string | null; dark?: boolean }) { return <View style={styles.info}><Text style={[styles.infoLabel, dark && styles.detailLabelDark]}>{label}</Text><Text style={[styles.infoValue, dark && styles.detailValueDark]}>{show(value)}</Text></View>; }
 
-const FAMILY_RELATIONSHIPS: readonly FamilyRelationship[] = ['SELF', 'MOTHER', 'FATHER', 'SPOUSE', 'CHILD', 'SIBLING', 'OTHER'];
-function CrmClientDetailsModal({ client, onClose, onManageFamily, onSaved }: { client: AssignedClient | null; onClose: () => void; onManageFamily: (client: AssignedClient) => void; onSaved: (profile: ClientProfileResponse) => void }) {
+function CrmClientDetailsModal({ client, onClose, onSaved }: { client: AssignedClient | null; onClose: () => void; onSaved: (profile: ClientProfileResponse) => void }) {
   if (!client) return null;
   const profile: ClientProfileResponse = {
     ...client.profile,
@@ -800,43 +797,7 @@ function CrmClientDetailsModal({ client, onClose, onManageFamily, onSaved }: { c
     assignedSalesPersonCode: client.salesPersonEmployeeCode,
     assignedSalesPersonName: client.assignedEmployeeName,
   };
-  return <CrmClientDetailsDialog key={client.clientCode ?? client.id} client={profile} onClose={onClose} onSaved={onSaved}
-    onManageFamily={() => onManageFamily(client)} />;
-}
-
-function FamilyManagerModal({ client, onClose }: { client: AssignedClient | null; onClose: () => void }) {
-  const { isDark } = useAppTheme();
-  const [profileId, setProfileId] = useState<number | undefined>(client?.clientId ?? (Number.isSafeInteger(Number(client?.id)) ? Number(client?.id) : undefined));
-  const [family, setFamily] = useState<FamilyDetailResponse | null>(null);
-  const [eligible, setEligible] = useState<EligibleFamilyHeadResponse[]>([]);
-  const [history, setHistory] = useState<FamilyHeadHistoryResponse[]>([]);
-  const [familyName, setFamilyName] = useState(''); const [memberId, setMemberId] = useState(''); const [relationship, setRelationship] = useState<FamilyRelationship>('OTHER');
-  const [newHeadId, setNewHeadId] = useState(''); const [reason, setReason] = useState(''); const [loading, setLoading] = useState(false); const [working, setWorking] = useState(false); const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async (familyCode?: string, knownId?: number) => {
-    if (!client) return; setLoading(true); setError(null);
-    try {
-      let clientId = knownId ?? client.clientId ?? (Number.isSafeInteger(Number(client.id)) ? Number(client.id) : undefined);
-      let code = familyCode;
-      if (!clientId || !code) {
-        const resolved = client.clientCode ? { clientCode: client.clientCode } : await crmAssignmentApi.findClientByMobile(client.mobileNumber);
-        if (!resolved?.clientCode) throw new Error('This client could not be matched in the backend by mobile number.');
-        const profile = await clientMeetingApi.getProfile(resolved.clientCode);
-        clientId = clientId ?? profile.id; code = code ?? profile.familyCode;
-      }
-      setProfileId(clientId);
-      if (!code) { setFamily(null); setEligible([]); setHistory([]); return; }
-      const [detail, heads, changes] = await Promise.all([crmAssignmentApi.getFamily(code), crmAssignmentApi.getEligibleFamilyHeads(code), crmAssignmentApi.getFamilyHeadHistory(code)]);
-      setFamily(detail); setEligible(heads); setHistory(changes);
-    } catch (loadError) { setError(messageFor(loadError)); } finally { setLoading(false); }
-  }, [client]);
-  useEffect(() => { setProfileId(client?.clientId ?? (Number.isSafeInteger(Number(client?.id)) ? Number(client?.id) : undefined)); setFamilyName(''); setMemberId(''); setRelationship('OTHER'); setNewHeadId(''); setReason(''); if (client) void load(); }, [client, load]);
-  if (!client) return null;
-  const run = async (task: () => Promise<unknown>) => { setWorking(true); setError(null); try { await task(); await load(family?.familyCode, profileId); } catch (runError) { setError(messageFor(runError)); } finally { setWorking(false); } };
-  const inputStyle = [styles.input, isDark && styles.familyInputDark];
-  const selectShellStyle = [styles.selectShell, isDark && styles.familySelectShellDark];
-  const selectStyle = [styles.select, isDark && styles.familySelectDark];
-  const formStyle = [styles.familyForm, isDark && styles.familyFormDark];
-  return <Modal transparent visible animationType="fade" onRequestClose={onClose}><Pressable style={styles.modalBackdrop} onPress={onClose}><Pressable style={[styles.modalCard, isDark && styles.modalCardDark]} onPress={(event) => event.stopPropagation()}><View style={[styles.modalHeader, isDark && styles.modalHeaderDark]}><View><Text style={styles.modalEyebrow}>CLIENT FAMILY</Text><Text style={[styles.modalTitle, isDark && styles.modalTitleDark]}>{show(client.clientName)}</Text></View><Pressable onPress={onClose} style={styles.modalClose}><Icon source="close" size={22} color="#3156C8" /></Pressable></View><ScrollView contentContainerStyle={styles.modalContent}>{loading ? <View style={styles.familyLoading}><ActivityIndicator color="#3156C8" /><Text style={[styles.stateText, isDark && styles.modalMutedTextDark]}>Loading family details...</Text></View> : family ? <><View style={[styles.familySummary, isDark && styles.familySummaryDark]}><Info dark={isDark} label="FAMILY" value={family.familyName} /><Info dark={isDark} label="FAMILY CODE" value={family.familyCode} /><Info dark={isDark} label="CURRENT HEAD" value={family.familyHeadClientName} /></View><DetailSection dark={isDark} title="Family Members" fields={(family.members ?? []).map((member) => [member.isFamilyHead ? `★ ${member.clientName ?? 'Member'}` : member.clientName ?? 'Member', `${member.relationshipToHead ?? 'OTHER'} · ${member.clientCode ?? '-'}`])} /><View style={formStyle}><Text style={[styles.detailSectionTitle, isDark && styles.detailSectionTitleDark]}>Add Existing Client</Text><TextInput value={memberId} onChangeText={setMemberId} keyboardType="numeric" placeholder="Existing client ID" placeholderTextColor="#94A3B8" style={inputStyle} /><View style={selectShellStyle}><Picker selectedValue={relationship} onValueChange={(value) => setRelationship(value as FamilyRelationship)} style={selectStyle}>{FAMILY_RELATIONSHIPS.map((item) => <Picker.Item key={item} label={item.replace(/_/g, ' ')} value={item} />)}</Picker></View><Pressable disabled={working || !memberId.trim()} onPress={() => void run(() => crmAssignmentApi.addFamilyMember(family.familyCode!, Number(memberId), relationship))} style={[styles.familyAction, (working || !memberId.trim()) && styles.disabled]}><Text style={styles.familyActionText}>Add Member</Text></Pressable></View><View style={formStyle}><Text style={[styles.detailSectionTitle, isDark && styles.detailSectionTitleDark]}>Change Family Head</Text><View style={selectShellStyle}><Picker selectedValue={newHeadId} onValueChange={(value) => setNewHeadId(String(value))} style={selectStyle}><Picker.Item label="Select eligible member" value="" />{eligible.filter((item) => item.eligible).map((item) => <Picker.Item key={item.clientId} label={`${item.clientName ?? 'Client'} (${item.clientCode ?? item.clientId})`} value={String(item.clientId)} />)}</Picker></View><TextInput value={reason} onChangeText={setReason} placeholder="Reason (optional)" placeholderTextColor="#94A3B8" style={inputStyle} /><Pressable disabled={working || !newHeadId} onPress={() => void run(() => crmAssignmentApi.changeFamilyHead(family.familyCode!, Number(newHeadId), reason))} style={[styles.familyAction, (working || !newHeadId) && styles.disabled]}><Text style={styles.familyActionText}>Change Family Head</Text></Pressable></View><DetailSection dark={isDark} title="Head Change History" fields={history.length ? history.map((item) => [`${item.previousHeadClientName ?? '-'} → ${item.newHeadClientName ?? '-'}`, `${item.changedAt ?? '-'}${item.reason ? ` · ${item.reason}` : ''}`]) : [['No changes yet', 'Current head has not been changed.']]} /></> : <View style={formStyle}><Text style={[styles.detailSectionTitle, isDark && styles.detailSectionTitleDark]}>Create Family</Text><Text style={[styles.familyHint, isDark && styles.modalMutedTextDark]}>This client will be added as the initial Family Head.</Text><TextInput value={familyName} onChangeText={setFamilyName} placeholder="Family name" placeholderTextColor="#94A3B8" style={inputStyle} /><Pressable disabled={working || !familyName.trim() || !profileId} onPress={() => void run(() => crmAssignmentApi.createFamily(familyName.trim(), profileId, 'SELF'))} style={[styles.familyAction, (working || !familyName.trim() || !profileId) && styles.disabled]}><Text style={styles.familyActionText}>Create Family</Text></Pressable></View>}{error ? <Text style={styles.familyError}>{error}</Text> : null}</ScrollView></Pressable></Pressable></Modal>;
+  return <CrmClientDetailsDialog key={client.clientCode ?? client.id} client={profile} onClose={onClose} onSaved={onSaved} />;
 }
 
 function CrmLeadDetailsModal({ lead, onClose }: { lead: LeadResponse | null; onClose: () => void }) {

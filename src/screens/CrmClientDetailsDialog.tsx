@@ -5,8 +5,9 @@ import { crmAssignmentApi } from '../api/crmAssignment';
 import type { ClientProfileResponse } from '../types/crm';
 import type { ClientHistorySnapshot } from '../services/ClientHistoryService';
 import { SalesManagerLeadDetailScreen } from '../modules/salesManager/tasks/SalesManagerLeadDetailScreen';
-import { crmClientDetailTask, mergeCrmClientProfile } from './crmClientDetailData';
+import { crmClientDetailTask, crmClientFamilyProfile, mergeCrmClientProfile } from './crmClientDetailData';
 import { crmClientEditPayload,saveCrmClientProfile } from './crmClientProfileEdit';
+import { CrmFamilyManager } from './CrmFamilyManager';
 
 type EditField = {
   key: string;
@@ -238,11 +239,13 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
   </Modal>;
 }
 
-export function CrmClientDetailsDialog({ client, onClose, onManageFamily, onSaved }: {
-  client: ClientProfileResponse; onClose: () => void; onManageFamily: () => void; onSaved?: (profile: ClientProfileResponse) => void;
+export function CrmClientDetailsDialog({ client, onClose, onSaved }: {
+  client: ClientProfileResponse; onClose: () => void; onSaved?: (profile: ClientProfileResponse) => void;
 }) {
   const { width, height } = useWindowDimensions();
   const [profile, setProfile] = useState(client);
+  const [familyOpen, setFamilyOpen] = useState(false);
+  const [familyBusy, setFamilyBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editDraft, setEditDraft] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
@@ -254,19 +257,36 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily, onSave
   const code = client.clientCode?.trim();
   useEffect(() => {
     let active = true;
+    if (familyOpen) return;
+    setProfileLoading(true);
+    setProfileError(null);
     if (!code) {
       const error = 'Client code is unavailable. Full details cannot be loaded.';
       setProfileLoading(false); setProfileError(error);
       return;
     }
     // CRM reads stay separate from the RM/SC-only shared history account/cache.
-    void crmAssignmentApi.getAssignedClientProfile(code).then(result => {
-      if (active) setProfile(current => mergeCrmClientProfile(current, result));
+    void crmAssignmentApi.getAssignedClientProfile(code).then(async result => {
+      if (!active) return;
+      setProfile(current => ({ ...mergeCrmClientProfile(current, result), ...(!result.familyCode ? {
+        familyCode: undefined, familyName: undefined, familyHeadName: undefined, relationshipToHead: undefined, isFamilyHead: false,
+      } : {}) }));
+      if (result.familyCode) {
+        try {
+          const family = await crmAssignmentApi.getAssignedClientFamily(result.familyCode);
+          if (active) {
+            const enriched = crmClientFamilyProfile(result, family);
+            setProfile(current => ({ ...current, ...enriched }));
+          }
+        } catch (error) {
+          if (active) setProfileError(`Family details could not be loaded: ${error instanceof Error ? error.message : 'Please retry.'}`);
+        }
+      }
     }).catch(error => {
       if (active) setProfileError(error instanceof Error ? error.message : 'Client profile could not be loaded.');
     }).finally(() => { if (active) setProfileLoading(false); });
     return () => { active = false; };
-  }, [code]);
+  }, [code, familyOpen]);
 
   useEffect(() => {
     if (!editOpen) return;
@@ -331,11 +351,11 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily, onSave
   };
 
   const lead = useMemo(() => crmClientDetailTask(profile, history.history ?? []), [profile, history.history]);
-  return <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+  return <Modal transparent visible animationType="fade" onRequestClose={() => { if (!familyBusy) { if (familyOpen) setFamilyOpen(false); else onClose(); } }}>
     <View style={styles.backdrop}>
-      <Pressable accessibilityLabel="Close client details backdrop" style={StyleSheet.absoluteFillObject} onPress={onClose} />
-      <View style={[styles.card, { width: Math.max(0, Math.min(width - 24, 1180)), height: Math.max(0, Math.min(height - 32, 900)) }]}>
-        <SalesManagerLeadDetailScreen lead={lead} embedded onBack={onClose}
+      <Pressable accessibilityLabel="Close client details backdrop" style={StyleSheet.absoluteFillObject} onPress={() => { if (!familyBusy) onClose(); }} />
+      <View style={[styles.card, { width: Math.max(0, Math.min(width - 24, 1180)), height: Math.max(0, Math.min(height - 32, familyOpen ? (width >= 850 ? 660 : 760) : 900)) }]}>
+        {familyOpen ? <CrmFamilyManager embedded clientCode={profile.clientCode} clientName={profile.clientName ?? ''} onClose={() => setFamilyOpen(false)} onDismiss={onClose} onBusyChange={setFamilyBusy} /> : <SalesManagerLeadDetailScreen lead={lead} embedded onBack={onClose}
           clientDetails={{ profile, profileLoading, profileError, history }}
           crmEdit={editOpen ? {
             draft: editDraft,
@@ -352,10 +372,10 @@ export function CrmClientDetailsDialog({ client, onClose, onManageFamily, onSave
             </> : <Pressable accessibilityRole="button" accessibilityLabel="Edit client profile" disabled={profileLoading} onPress={startEditing} style={styles.editButton}>
               <Icon source="pencil-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>Edit</Text>
             </Pressable>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Manage client family" onPress={onManageFamily} style={styles.familyButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Manage client family" onPress={() => setFamilyOpen(true)} style={styles.familyButton}>
               <Icon source="account-group-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>Manage Family</Text>
             </Pressable>
-          </View>} />
+          </View>} />}
       </View>
       {editError ? <Text accessibilityRole="alert" style={styles.editError}>{editError}</Text> : null}
     </View>
