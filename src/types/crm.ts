@@ -268,6 +268,8 @@ export type ClientMeetingResponse = {
 };
 
 export type ClientMeetingVerificationResponse = {
+  newMeetingDate?: string;
+  meetingTime?: string | { hour?: number; minute?: number; second?: number };
   clientMobileNumber?: string;
   clientMeetingStatus?: string;
   nextFollowupDate?: string;

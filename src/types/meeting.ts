@@ -31,6 +31,8 @@ export type MeetingResponse = MeetingSummary & {
   lastModifiedDate?: string; createdDate?: string; workflowUpdatedAt?: string; googleMapsUrl?: string;
   verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
   meetingVerificationDate?: string; verifiedBy?: string; verificationRemarks?: string;
+  /** PC-entered client verification date, separate from the RM/SC meeting date. */
+  verificationMeetingDate?: string | null;
   meetingTiming?: string; ageGroup?: string; existingSip?: string; profession?: string;
   professionDetail?: string; bestTimeForMeeting?: string; meetingWith?: string;
   clinicAddress?: string; speciality?: string; email?: string; alternateMobileNumber?: string;

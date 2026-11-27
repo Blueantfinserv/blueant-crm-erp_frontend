@@ -2,6 +2,8 @@ import { clientMeetingApi } from '../../api/clientMeeting';
 import { meetingApi } from '../../api/meeting';
 import { leadApi } from '../../api/lead';
 import { leadSearchApi } from '../../api/leadSearch';
+import { isPcOnlyAssignedLead, normalizePcAssignedLead } from '../assignedLeadWorkspace';
+import { clientVerificationAnswers } from './clientVerificationAnswers';
 import type { ClientProfileResponse,ClientMeetingResponse,ClientMeetingVerificationResponse } from '../../types/crm';
 import type { MeetingResponse } from '../../types/meeting';
 import type { VerificationPage } from './coordinatorTypes';
@@ -35,7 +37,7 @@ export const assignedSalesPersonForMobile = async (mobileNumber: string) => {
   return (await leadApi.getLeadDetails(uniqueLeadId)).data?.assignedEmployeeName?.trim() || null;
 };
 
-export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typeof clientMeetingApi.getMeeting>>, profile?: ClientProfileResponse | null): MeetingResponse => ({
+export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typeof clientMeetingApi.getMeeting>> & Pick<MeetingResponse, 'meetingTiming' | 'verificationMeetingDate'>, profile?: ClientProfileResponse | null): MeetingResponse => ({
   clientId: (meeting as ClientMeetingResponse & { clientId?: number }).clientId,
   nextFollowupDate: (meeting as ClientMeetingResponse & { nextFollowupDate?: string }).nextFollowupDate,
   clientCode: meeting.clientCode ?? profile?.clientCode,
@@ -43,6 +45,8 @@ export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typ
   panNumber: meeting.panNumber?.trim() || profile?.panNumber,
   meetingRemarks: meeting.meetingRemarks,
   verificationRemarks: meeting.verificationRemarks,
+  meetingTiming: meeting.meetingTiming,
+  verificationMeetingDate: meeting.verificationMeetingDate,
   verifiedBy: meeting.verifiedBy,
   meetingVerificationDate: meeting.verifiedAt,
   currentCity: meeting.currentCity,
@@ -92,6 +96,7 @@ type VerificationEntry = ClientMeetingVerificationResponse & Partial<ClientMeeti
 // Normalize list aliases before deciding whether a detail request is necessary.
 export const normalizeClientVerification = (entry: ClientMeetingVerificationResponse): VerificationEntry => ({
   ...entry,
+  ...clientVerificationAnswers(entry),
   ...('clientMobileNumber' in entry ? { mobileNumber: entry.clientMobileNumber } : {}),
   ...('clientMeetingStatus' in entry ? { meetingStatus: entry.clientMeetingStatus as ClientMeetingResponse['meetingStatus'] } : {}),
   ...('nextFollowupDate' in entry ? { nextPlanDate: entry.nextFollowupDate } : {}),
@@ -173,7 +178,7 @@ export const loadClientMeetings = async (
       nextPlanDate: Object.prototype.hasOwnProperty.call(entry, 'nextFollowupDate') ? entry.nextFollowupDate : meeting.nextPlanDate,
       remarks: canRenderClientMeeting(entry) && markVerified ? entry.meetingRemarks : meeting.remarks,
       meetingRemarks: meeting.meetingRemarks ?? (canRenderClientMeeting(entry) && markVerified ? undefined : meeting.remarks),
-      verificationRemarks: [entry.verificationRemarks, markVerified ? entry.remarks : undefined, meeting.verificationRemarks].find(value => Boolean(value?.trim())),
+      verificationRemarks: entry.verificationRemarks ?? (markVerified ? entry.remarks : undefined) ?? meeting.verificationRemarks,
       verificationStatus: markVerified ? 'VERIFIED' : meeting.verificationStatus,
     } as ClientMeetingResponse, profiles[index]);
     return markVerified ? { ...record, verificationStatus: 'VERIFIED' as const } : record;
@@ -188,6 +193,7 @@ const hasVerifiedSearchFields = (entry: ClientMeetingVerificationResponse) => Bo
   && (hasOwn(entry, 'employeeRole') || hasOwn(entry, 'assignedEmployeeCode'));
 
 const clientVerificationSearchSummary = (entry: ClientMeetingVerificationResponse): MeetingResponse => ({
+  ...clientVerificationAnswers(entry),
   id: entry.clientId,
   meetingCode: entry.meetingCode,
   meetingNumber: entry.meetingNumber,
@@ -373,12 +379,12 @@ export const loadCoordinatorAssignedLeads = async (onProgress?: LoadingProgress,
     completedPages += 1;
     onProgress?.(completedPages / totalPages);
   }
-  // Coordinator ownership is determined by the backend assignment flow. Do not include
-  // direct/historical assignments here, otherwise one sales person appears under coordinators
-  // who do not own that assignment.
+  // Keep backend ownership for other employees. TS1208 belongs to the current
+  // PC team even when historical rows still carry CRM/direct assignment flags.
   const assignedLeads = leads
+    .map(normalizePcAssignedLead)
     .map((lead) => ({ ...lead, assignedAt: lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt }))
-    .filter((lead) => lead.assignmentSource === 'SALES_COORDINATOR' || lead.assignedByCoordinator);
+    .filter((lead) => isPcOnlyAssignedLead(lead) || lead.assignmentSource === 'SALES_COORDINATOR' || lead.assignedByCoordinator);
   onProgress?.(1);
   return assignedLeads;
 };
@@ -409,5 +415,6 @@ export const searchedClientVerificationRecord = (meeting: ClientMeetingResponse,
   clientCode: meeting.clientCode, clientName: meeting.clientName, mobileNumber: meeting.mobileNumber,
   remarks: meeting.remarks, meetingRemarks: meeting.meetingRemarks ?? meeting.remarks,
   verificationRemarks: entry.verificationRemarks || entry.remarks || meeting.verificationRemarks,
+  ...clientVerificationAnswers(entry),
   verificationStatus: 'VERIFIED',
 });

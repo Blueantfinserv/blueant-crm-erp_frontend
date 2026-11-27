@@ -3,8 +3,7 @@ import { createVerifiedLeadSearch, loadVerifiedLeadDetails, normalizeLeadMeeting
 import { matchesVerifiedMeetingSearch } from './salesCoordinator/verifiedMeetingSearch';
 import { crmAssignmentApi } from '../api/crmAssignment';
 import { createVerifiedMeetingPager } from './salesCoordinator/verifiedMeetingPaging';
-import { ASSIGNED_LEAD_EXPORT_HEADERS,assignedLeadExportRows } from './salesCoordinator/assignedLeadExport';
-import { loadAssignedLeadMeetingSummaries,MEETING_SUMMARY_HEADERS } from './salesCoordinator/assignedLeadMeetingSummary';
+import { loadAssignedLeadHistoryExport } from './salesCoordinator/assignedLeadHistoryExport';
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
 import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
 import { memo,useCallback,useEffect,useMemo,useRef,useState } from 'react';
@@ -124,12 +123,13 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       const names = targets.map(target => target.fullName.trim()).filter(Boolean);
       onDirectoryNames?.(names);
     });
-    const [targets, records] = await Promise.all([directory, verifiedPager.getFilterCatalog()]);
+    const targets = await directory;
+    const records = verifiedMeetingsRef.current;
     const names = targets.map(target => target.fullName.trim()).filter(Boolean);
     return [...new Set([...names, ...records
       .map(record => (record.employeeName ?? record.assignedEmployeeName)?.trim())
       .filter((name): name is string => Boolean(name))])];
-  }, [verifiedPager]);
+  }, []);
   const invalidateVerifiedSnapshot = useCallback(() => {
     verifiedPager.clear();
   }, [verifiedPager]);
@@ -287,19 +287,17 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     setAssignedExportError(null);
     setAssignedExportProgress('Preparing export...');
     try {
-      const allMeetings = meetings.length ? meetings : await meetingService.getAllMeetingRecords(controller.signal);
-      const verifiedForExport = await verifiedPager.loadAll(controller.signal);
-      if (!verifiedForExport) throw new Error('Verified meeting history is unavailable. Please retry the export.');
-      const rows = assignedLeadExportRows(visibleAssignedLeads, allMeetings, pending, verifiedForExport);
-      const summaries = await loadAssignedLeadMeetingSummaries(visibleAssignedLeads, { getHistory: id => meetingApi.getHistory(id, controller.signal), getMeeting: code => meetingApi.getMeeting(code, controller.signal) },
+      const exported = await loadAssignedLeadHistoryExport(visibleAssignedLeads, {
+        getHistory: (id, signal) => meetingApi.getHistory(id, signal),
+        getMeeting: (code, signal) => meetingApi.getMeeting(code, signal),
+        scope: () => SecureStorageService.getSessionScope(),
+      }, controller.signal,
         (done, total) => setAssignedExportProgress(`Loading meeting history ${done}/${total}`));
       const from = exportDatePart(assignedDateRange.from);
       const to = exportDatePart(assignedDateRange.to);
       const dateRangeName = from && to ? `${from}-to-${to}` : from ? `from-${from}` : to ? `to-${to}` : 'all-dates';
       if (controller.signal.aborted || !mounted.current) return;
-      downloadCsv([...ASSIGNED_LEAD_EXPORT_HEADERS, ...MEETING_SUMMARY_HEADERS], rows.map((row, index) => [...row, ...summaries[index]]), `assigned-leads-${exportNamePart(assignedSalesPersonFilter)}-${dateRangeName}`);
-      const unknownCount = summaries.filter(summary => summary.includes('Unknown')).length;
-      if (unknownCount) setAssignedExportError(`Export downloaded. Meeting summaries for ${unknownCount} lead(s) contain Unknown because history or meeting details could not be confirmed. Retry the export to refresh them.`);
+      downloadCsv(exported.headers, exported.rows, `assigned-leads-${exportNamePart(assignedSalesPersonFilter)}-${dateRangeName}`);
     } catch (e) { if (mounted.current && !controller.signal.aborted) setAssignedExportError(e instanceof Error ? e.message : 'Assigned lead export failed.'); }
     finally { backgroundControllers.current.delete(controller); assignedExportInFlight.current = false; if (mounted.current) { setExportingAssignedLeads(false); setAssignedExportProgress(''); } }
   };
@@ -806,6 +804,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         nextMeetingDate: verifiedClientMeeting.nextPlanDate ?? meeting.nextMeetingDate,
         meetingDate: clientForm.newMeetingDate,
         meetingTime: clientMeetingTime(clientForm.meetingTime),
+        meetingTiming: isNotConducted ? '' : clientForm.meetingTime,
+        verificationMeetingDate: isNotConducted ? clientForm.meetingDate : clientForm.newMeetingDate,
         aloneWith: clientForm.aloneWith,
         personName: clientForm.aloneWith === 'SOMEONE' ? clientForm.personName.trim() : undefined,
         position: clientForm.aloneWith === 'SOMEONE' ? clientForm.position.replace(/_/g, ' ') : undefined,

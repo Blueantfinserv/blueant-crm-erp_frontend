@@ -1,4 +1,5 @@
 import { CrmClientDetailsDialog } from './CrmClientDetailsDialog';
+import { isPcOnlyAssignedLead } from './assignedLeadWorkspace';
 import { CrmAssignedClientPages, assignedClientPageRows, CRM_ASSIGNED_CLIENT_PAGE_SIZE } from './crmAssignedClientPages';
 import { CrmAssignedToDropdown } from './CrmAssignedToDropdown';
 import { buildCrmAssignedLeadExport } from './crmAssignedLeadExport';
@@ -184,6 +185,7 @@ const loadCrmAssignedLeads = async (targets: readonly CrmAssignmentTarget[]): Pr
   return all
     .map((lead) => ({ ...lead, assignedAt: lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt }))
     .filter((lead) => {
+      if (isPcOnlyAssignedLead(lead)) return false;
       const source = String(lead.assignmentSource ?? '').toUpperCase();
       const isRmOrSc = ['RELATIONSHIP_MANAGER', 'SALES_COORDINATOR'].includes(roleCode(lead.assignedEmployeeRole));
       const isKnownCrmTarget = targets.some((target) => target.employeeCode === lead.assignedEmployeeCode);
@@ -499,7 +501,9 @@ export function CrmOnboardingScreen() {
         ...(form.bestTimeToMeet ? { bestTimeToMeet: form.bestTimeToMeet as CrmPhysicalLeadRequest['bestTimeToMeet'] } : {}),
       };
       const lead = await crmAssignmentApi.createPhysicalLead(payload);
-      setAssignedLeads((current) => [{ ...lead, assignedEmployeeRole: selectedTarget?.role, leadStatus: 'ASSIGNED', assignedAt: lead.assignedAt ?? lead.assignmentDate }, ...current]);
+      if (!isPcOnlyAssignedLead({ assignedEmployeeCode: form.salesPersonEmployeeCode })) {
+        setAssignedLeads((current) => [{ ...lead, assignedEmployeeRole: selectedTarget?.role, leadStatus: 'ASSIGNED', assignedAt: lead.assignedAt ?? lead.assignmentDate }, ...current]);
+      }
       setMessage({ type: 'success', text: lead.statusMessage ?? `${lead.clientName ?? 'Lead'} assigned successfully${lead.assignedEmployeeName ? ` to ${lead.assignedEmployeeName}` : ''}.` });
       setForm(emptyForm());
     } catch (error) { setMessage({ type: 'error', text: messageFor(error) }); }

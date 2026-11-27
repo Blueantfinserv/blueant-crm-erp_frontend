@@ -2,7 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), ts = require('typescript');
 const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/verifiedMeetingPaging.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const exportsObject = {}; new Function('exports', output)(exportsObject);
+const answers = {};
+new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationAnswers.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(answers);
+const exportsObject = {}; new Function('require', 'exports', output)(name => { assert.equal(name, './clientVerificationAnswers'); return answers; }, exportsObject);
 const create = exportsObject.createVerifiedMeetingPager;
 const searchOutput = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/verifiedMeetingSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const searchExports = {}; new Function('exports', searchOutput)(searchExports);
@@ -27,13 +29,14 @@ test('fast client failure while leads are slow produces no unhandled rejection',
   } finally { process.removeListener('unhandledRejection', observe); }
 });
 
-test('assignment filters use the verified list snapshot and retain global keyword matches across pages', async () => {
+test('Assigned To uses backend matching results and retains global employee keyword matches across pages', async () => {
   for (const keyword of ['Vikram', 'VA0607', 'RM']) {
     const entries = Array.from({ length: 105 }, (_, i) => ({ meetingCode: 'C' + i, clientId: i, clientName: 'Alice ' + i,
       assignedEmployeeCode: 'VA0607', assignedEmployeeName: 'Vikram', employeeRole: 'RM', verificationStatus: 'VERIFIED' }));
     const pager = create({ scope: () => 'A', fetchLeads: async () => [], hydrate: async rows => rows,
-      fetchClients: async () => ({ content: entries, totalPages: 1, totalElements: entries.length }),
-      searchClients: async () => { throw Error('Assignment filters must use the shared verified list snapshot'); } });
+      fetchClients: async () => { throw Error('Assigned To must not read the client catalog'); },
+      searchLeads: async query => { assert.deepEqual(query.salesPersonNames, ['Vikram']); assert.equal(query.keyword, keyword); return []; },
+      searchClients: async (query, filters) => { assert.equal(query, keyword); assert.equal(filters.employeeName, 'Vikram'); return entries.map(entry => ({...entry, employeeName: entry.assignedEmployeeName})); } });
     const filter = { key: keyword, search: keyword, clientFilters: { employeeName: 'Vikram' }, matches: rows => filterExports.filterMeetingRecords(rows.filter(row => searchExports.matchesVerifiedMeetingSearch(row, keyword)), { employeeName: 'Vikram' }) };
     assert.equal((await pager.getPage(0, undefined, undefined, filter)).records.length, 100);
     assert.equal((await pager.getPage(1, undefined, undefined, filter)).records.length, 5);
@@ -41,7 +44,7 @@ test('assignment filters use the verified list snapshot and retain global keywor
   }
 });
 
-test('SC role and Assigned To filters include matching verified list rows and share the lightweight catalog', async () => {
+test('SC role retains its catalog path while Assigned To uses matching source searches', async () => {
   const requests = [], leads = [{
     meetingCode: 'SC-LEAD', clientName: 'Lead record', employeeName: 'Divya Gupta',
     employeeRole: 'SALES_COORDINATOR', verificationStatus: 'VERIFIED',
@@ -66,7 +69,8 @@ test('SC role and Assigned To filters include matching verified list rows and sh
       requests.push([page, size]);
       return { content: pages[page], totalPages: pages.length, totalElements: 3 };
     },
-    searchClients: async () => { searchReads++; return []; },
+    searchLeads: async query => { assert.deepEqual(query.salesPersonNames, ['Divya Gupta']); return leads; },
+    searchClients: async () => { searchReads++; return [{ ...pages[0][0], employeeName: 'Divya Gupta', isClientMeeting: true }]; },
     hydrate: async () => { detailReads++; throw Error('Filter catalog must not hydrate meeting details'); },
   });
   const roleFilter = {
@@ -91,7 +95,7 @@ test('SC role and Assigned To filters include matching verified list rows and sh
   assert.ok(catalog.some(record => record.employeeName === 'Divya Gupta'));
   assert.deepEqual(requests, [[0, 500], [1, 500]]);
   assert.equal(leadReads, 1);
-  assert.equal(searchReads, 0);
+  assert.equal(searchReads, 1);
   assert.equal(detailReads, 0);
 });
 

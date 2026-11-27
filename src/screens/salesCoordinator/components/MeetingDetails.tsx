@@ -4,7 +4,7 @@ import { Icon } from 'react-native-paper';
 import type { MeetingResponse } from '../../../types/meeting';
 import { popupStyles,styles } from '../../salesCoordinatorStyles';
 import { FIELDS } from '../coordinatorConstants';
-import { employeeRoleLabels,mapUrlFor,maskedMobile,show,timeText } from '../coordinatorUtils';
+import { employeeRoleLabels,mapUrlFor,maskedMobile,show } from '../coordinatorUtils';
 
 function ExpandableRemarks({ text, summary = false }: { text: string; summary?: boolean }) {
   const [expanded, setExpanded] = useState(false);
@@ -80,7 +80,7 @@ export function VerificationDetails({ meeting: m }: { meeting: MeetingResponse }
 }
 
 export function ClientVerificationDetails({ meeting: m }: { meeting: MeetingResponse }) {
-  const fields = ([['Verified By', m.verifiedBy], ['Verification Date', m.meetingVerificationDate], ['Meeting Date', m.meetingDate], ['Meeting Time', timeText(m.meetingTime)], ['BlueAnt App Used', m.blueantAppUsed], ['Along With', m.aloneWith], ['Person Name', m.personName], ['Person Designation', m.position], ['Business/Service Request', m.businessGenerated], ['Investment Types', m.businessTypes?.join(', ') ?? m.investmentType], ['Total Investment Amount', m.investmentAmount], ['Remarks by PC', m.verificationRemarks ?? m.remarks]] as const).filter(([, value]) => value !== undefined && value !== null && value !== '');
+  const fields = ([['Verified By', m.verifiedBy], ['Verification Date', m.meetingVerificationDate], ['Meeting Date', show(m.verificationMeetingDate)], ['Meeting Time', show(m.meetingTiming)], ['BlueAnt App Used', m.blueantAppUsed], ['Along With', m.aloneWith], ['Person Name', m.personName], ['Person Designation', m.position], ['Business/Service Request', m.businessGenerated], ['Investment Types', m.businessTypes?.join(', ') ?? m.investmentType], ['Total Investment Amount', m.investmentAmount], ['Remarks by PC', show(m.verificationRemarks)]] as const).filter(([, value]) => value !== undefined && value !== null && value !== '');
   const businessFields = (m.businessItems ?? []).map(item => [item.displayName || item.businessType.replace(/_/g, ' '), item.amount == null ? 'Amount not provided' : String(item.amount)] as const);
   return <View style={styles.formSection}><Text style={styles.sectionTitle}>Client PC Verification Response</Text><DetailGrid fields={[...fields, ...businessFields]} /></View>;
 }

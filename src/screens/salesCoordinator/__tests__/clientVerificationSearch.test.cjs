@@ -61,7 +61,9 @@ test('SC filter includes displayed SCs whose historical backend role is RM, with
   const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorUtils.ts'))(utils, () => constants);
   new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorFilters.ts'))(filters, () => utils);
-  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorData.ts'))(data, name => name.endsWith('/coordinatorUtils') ? utils : { clientMeetingApi: {} });
+  const answers = {};
+  new Function('exports', compile('src/screens/salesCoordinator/clientVerificationAnswers.ts'))(answers);
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorData.ts'))(data, name => name.endsWith('/coordinatorUtils') ? utils : name.endsWith('/clientVerificationAnswers') ? answers : { clientMeetingApi: {} });
   const entries = [
     ['Monika Soni', 'RM', 'MS1202'], ['Divya Gupta', 'RM', 'DG1906'], ['Rahul Kumar', 'RM', 'RK'], ['Atul', 'SM', 'AK'],
   ].map(([name, role, code], index) => ({ meetingCode: 'M' + index, clientCode: 'C' + index, clientId: index,
