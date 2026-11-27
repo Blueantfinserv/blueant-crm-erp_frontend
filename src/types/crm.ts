@@ -249,6 +249,7 @@ export type ClientMeetingResponse = {
   meetingMode?: string;
   meetingConducted?: 'CONDUCTED' | 'NOT_CONDUCTED';
   aloneWith?: string;
+  meetingWith?: string;
   personName?: string;
   position?: string;
   businessGenerated?: string;
@@ -258,6 +259,7 @@ export type ClientMeetingResponse = {
   investmentAmount?: number;
   remarks?: string;
   nextPlanDate?: string;
+  nextFollowupDate?: string;
   latitude?: number;
   longitude?: number;
   locationAccuracy?: number;
@@ -266,6 +268,26 @@ export type ClientMeetingResponse = {
 };
 
 export type ClientMeetingVerificationResponse = {
+  clientMobileNumber?: string;
+  clientMeetingStatus?: string;
+  nextFollowupDate?: string;
+  employeeRole?: string;
+  meetingTimeOfDay?: string | { hour?: number; minute?: number; second?: number };
+  meetingNumber?: number;
+  meetingLocation?: string;
+  clientCode?: string;
+  clientId?: number;
+  clientName?: string;
+  mobileNumber?: string;
+  assignedEmployeeCode?: string;
+  assignedEmployeeName?: string;
+  meetingDate?: string;
+  nextPlanDate?: string;
+  meetingConducted?: 'CONDUCTED' | 'NOT_CONDUCTED';
+  aloneWith?: string;
+  meetingWith?: string;
+  meetingMode?: string;
+  verifiedByPc?: boolean;
   businessGenerated?: string;
   businessItems?: ClientBusinessItemDto[];
   businessTypes?: string[];
@@ -282,6 +304,7 @@ export type ClientMeetingVerificationResponse = {
 export type ClientMeetingVerificationPage = {
   content?: ClientMeetingVerificationResponse[];
   totalPages?: number;
+  totalElements?: number;
 };
 
 export type ClientProfileResponse = {

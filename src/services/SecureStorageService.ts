@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 import { AuthTokens, AuthUser } from '../types/auth';
 
 const memoryStore = new Map<string, string>();
+let sessionScope = `pc-${Date.now()}-${Math.random()}`;
+const sessionListeners = new Set<() => void>();
 const isWeb = Platform.OS === 'web';
 
 type WebStorageLike = {
@@ -68,10 +70,25 @@ const USER_KEY = 'blueant.user';
 const REMEMBER_ME_KEY = 'blueant.rememberMe';
 const AUTH_KIND_KEY = 'blueant.storageKind';
 const DEVICE_ID_KEY = 'blueant.deviceId';
+const SESSION_SCOPE_KEY = 'blueant.sessionScope';
 
 const createDeviceId = () => `blueant-${Platform.OS}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 export const SecureStorageService = {
+  getSessionScope: () => isWeb ? getWebItem('localStorage', SESSION_SCOPE_KEY) ?? getWebItem('sessionStorage', SESSION_SCOPE_KEY) ?? sessionScope : sessionScope,
+  subscribeSessionChanges: (listener: () => void) => { sessionListeners.add(listener); return () => { sessionListeners.delete(listener); }; },
+  clearPcVerifiedCache: async () => {
+    const user = await SecureStorageService.getUserData();
+    const prefix = 'blueant.pc.verifiedClientMeetings';
+    const keys = new Set([`${prefix}.all`, `${prefix}.current`, `${prefix}.session`, `${prefix}.${user?.employeeId ?? 'current'}`]);
+    if (isWeb) {
+      for (const kind of ['localStorage', 'sessionStorage'] as const) {
+        const store = getWebStorage(kind);
+        if (store) Object.keys(store).filter(key => key.startsWith(prefix)).forEach(key => keys.add(key));
+        keys.forEach(key => removeWebItem(kind, key));
+      }
+    } else await Promise.all([...keys].map(removeItem));
+  },
   setPersistentItem: async (key: string, value: string) => {
     if (isWeb) {
       setWebItem('localStorage', key, value);
@@ -105,9 +122,10 @@ export const SecureStorageService = {
     }
     return deviceId;
   },
-  saveToken: async (tokens: AuthTokens, user: AuthUser, remember = true) => {
+  saveToken: async (tokens: AuthTokens, user: AuthUser, remember = true, preserveSession = false) => {
+    const previousScope = SecureStorageService.getSessionScope();
     const rememberValue = remember ? 'true' : 'false';
-    await SecureStorageService.removeToken();
+    await SecureStorageService.removeToken(preserveSession);
 
     if (!isWeb && remember) {
       await Promise.all([
@@ -131,6 +149,7 @@ export const SecureStorageService = {
 
     const kind = remember ? 'localStorage' : 'sessionStorage';
     await Promise.resolve();
+    setWebItem(kind, SESSION_SCOPE_KEY, preserveSession ? previousScope : sessionScope);
     setWebItem(kind, TOKEN_KEY, tokens.accessToken);
     setWebItem(kind, REFRESH_KEY, tokens.refreshToken);
     setWebItem(kind, USER_KEY, JSON.stringify(user));
@@ -155,7 +174,14 @@ export const SecureStorageService = {
     const localValue = getWebItem('localStorage', REMEMBER_ME_KEY) ?? getWebItem('sessionStorage', REMEMBER_ME_KEY);
     return localValue === 'true';
   },
-  removeToken: async () => {
+  removeToken: async (preserveSession = false) => {
+    if (!preserveSession) {
+      sessionScope = `pc-${Date.now()}-${Math.random()}`;
+      sessionListeners.forEach(listener => { try { listener(); } catch { /* Cache cleanup must not block sign-out. */ } });
+      removeWebItem('localStorage', SESSION_SCOPE_KEY);
+      removeWebItem('sessionStorage', SESSION_SCOPE_KEY);
+      await SecureStorageService.clearPcVerifiedCache();
+    }
     if (!isWeb) {
       await Promise.all([
         removeItem(TOKEN_KEY),

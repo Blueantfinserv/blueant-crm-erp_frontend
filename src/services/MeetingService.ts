@@ -110,12 +110,12 @@ export class MeetingService {
     return response.data?.meetingCode?.trim() || null;
   }
 
-  async getVerificationMeetings(status: 'PENDING' | 'VERIFIED') {
-    return (await meetingApi.getByVerificationStatus(status)).data ?? [];
+  async getVerificationMeetings(status: 'PENDING' | 'VERIFIED', signal?: AbortSignal) {
+    return (await meetingApi.getByVerificationStatus(status, signal)).data ?? [];
   }
 
-  async getAllMeetingRecords() {
-    return (await meetingApi.getMeetings()).data ?? [];
+  async getAllMeetingRecords(signal?: AbortSignal) {
+    return (await meetingApi.getMeetings('', signal)).data ?? [];
   }
 
   async verifyMeeting(meetingCode: string, request: MeetingVerificationRequest) {

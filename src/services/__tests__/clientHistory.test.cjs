@@ -398,15 +398,16 @@ test('configured concurrency applies across batch loading and individual Details
 });
 
 test('client history API exposes retry metadata without changing endpoint, response or error messages', async () => {
-  let mode='429';const paths=[];
+  let mode='429';const paths=[];let now=Date.now();
   const api=compile('src/api/clientMeeting.ts',name=>name.includes('clientMeetingChanges') ? {publishClientMeetingChange:()=>{}} : name.includes('SecureStorageService')
     ? {SecureStorageService:{getToken:async()=> 'synthetic-token'}}
     : {requestWithSessionRefresh:async(token,request)=>request(token)},
-    {fetch:async url=>{paths.push(url);if(mode==='network')throw new Error('transport');return{
+    {Date:class extends Date { static now() { return now; } },fetch:async url=>{paths.push(url);if(mode==='network')throw new Error('transport');return{
       ok:mode==='ok',status:mode==='ok'?200:429,
       headers:{get:()=> '2'},json:async()=>mode==='ok'?{success:true,data:[]}:{success:false,message:'rate limited'}
     };}}).clientMeetingApi;
   await assert.rejects(api.getByClientCode('C 1'),error=>error.message==='rate limited'&&error.status===429&&error.retryAfterMs===2000);
+  now += 60_001; // The shared reader respects its existing 429 cooldown before another transport read.
   mode='network';await assert.rejects(api.getByClientCode('C 1'),error=>error.transientNetwork===true&&error.message==='Network unavailable. Please check your internet connection.');
   mode='ok';assert.deepEqual(await api.getByClientCode('C 1'),[]);
   assert.ok(paths.every(value=>value.endsWith('/v1/client-meetings/client/C%201')));

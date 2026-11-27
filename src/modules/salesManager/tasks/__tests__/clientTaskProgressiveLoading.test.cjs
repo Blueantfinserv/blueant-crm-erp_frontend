@@ -42,8 +42,94 @@ function taskLoader(queueApi, store) {
     if (name.endsWith('/ClientHistoryService')) return { clientHistoryService: store };
     return local(name);
   }, exports);
-  return exports.loadClientTaskQueue;
+  const loader = exports.loadClientTaskQueue;
+  loader.getCachedClients = exports.getCachedClientTaskClients;
+  return loader;
 }
+
+test('history-only dashboard reads publish ready pages without waiting for a slow earlier page', async () => {
+  const slowPage = deferred();
+  const store = historyStore(async code => [{ meetingCode: code + '-meeting' }]);
+  const histories = [], pages = [];
+  const load = taskLoader(async ({ page }) => page === 0
+    ? { content: [], totalPages: 3 }
+    : page === 1 ? slowPage.promise : { content: [client('FAST', 2)] }, store);
+  const loading = load({ historyOnly: true, onClients: rows => pages.push(...rows), onHistory: row => histories.push(row.clientCode) });
+  await flush(); await flush();
+  assert.deepEqual(histories, ['FAST']);
+  slowPage.resolve({ content: [client('SLOW', 1)] });
+  assert.deepEqual(await loading, [], 'the dashboard does not build unused task cards');
+  await flush();
+  assert.deepEqual(pages.map(row => row.clientCode), ['FAST', 'SLOW']);
+  assert.deepEqual(histories, ['FAST', 'SLOW']);
+});
+
+test('dashboard publishes cached histories immediately even when all history workers are busy', async () => {
+  const slow = deferred();
+  const store = historyStore(code => code === 'CACHED' ? Promise.resolve([{ meetingCode: 'saved' }]) : slow.promise);
+  await store.refresh('CACHED');
+  const received = [];
+  const load = taskLoader(async () => ({ content: [...Array.from({ length: 6 }, (_, index) => client('SLOW' + index, index)), client('CACHED', 7)], totalPages: 1 }), store);
+  await load({ historyOnly: true, onHistory: row => received.push(row.clientCode) });
+  assert.deepEqual(received, ['CACHED']);
+  slow.resolve([]); await flush();
+  assert.equal(received.length, 7);
+});
+
+test('dashboard prioritizes clients with known meetings without excluding clients with missing metadata', async () => {
+  const slow = deferred(), started = [];
+  const store = historyStore(code => { started.push(code); return slow.promise; }, { concurrency: 50 });
+  const clients = Array.from({ length: 14 }, (_, index) => ({ ...client('C' + index, index), totalMeetings: undefined }));
+  clients[13].totalMeetings = 1;
+  const load = taskLoader(async () => ({ content: clients, totalPages: 1 }), store);
+  await load({ historyOnly: true }); await flush();
+  assert.equal(started[0], 'C13');
+  assert.equal(started.length, 12);
+  slow.resolve([]); await flush(); await flush();
+  assert.equal(started.length, 14);
+});
+
+test('dashboard avoids empty-history requests: 150 clients with three meetings need three reads instead of 150', async () => {
+  const rows = Array.from({ length: 150 }, (_, index) => ({ clientCode: 'C' + index, clientId: index, totalMeetings: index < 3 ? 1 : 0 }));
+  async function measure(historyOnly) {
+    let reads = 0;
+    const complete = deferred();
+    const store = historyStore(async () => { reads++; return []; });
+    const load = taskLoader(async ({ page }) => ({ content: rows.slice(page * 100, (page + 1) * 100), totalPages: 2 }), store);
+    await load({ historyOnly, onProgress: progress => { if (progress.queueComplete && progress.historyPending === 0) complete.resolve(); } });
+    await complete.promise;
+    return reads;
+  }
+  assert.equal(await measure(false), 150);
+  assert.equal(await measure(true), 3);
+});
+
+test('zero-count optimization never hides unknown, active, stale cached or explicitly refreshed histories', async () => {
+  const requested = [];
+  const store = historyStore(async code => { requested.push(code); return [{ meetingCode: code }]; });
+  await store.refresh('CACHED');
+  store.invalidateAndRefresh('CACHED');
+  await flush(); requested.length = 0;
+  const rows = [{ clientCode: 'UNKNOWN' }, { clientCode: 'ACTIVE', totalMeetings: 0, activeMeetingCode: 'M1' }, { clientCode: 'DATED', totalMeetings: 0, activeMeetingDate: '2026-11-17' }, { clientCode: 'CACHED', totalMeetings: 0 }, { clientCode: 'EMPTY', totalMeetings: 0 }];
+  const received = new Map();
+  const load = taskLoader(async () => ({ content: rows, totalPages: 1 }), store);
+  await load({ historyOnly: true, onHistory: (row, index, history) => received.set(row.clientCode, history) });
+  await flush(); await flush();
+  assert.ok(requested.includes('UNKNOWN') && requested.includes('ACTIVE') && requested.includes('DATED'));
+  assert.equal(requested.includes('EMPTY'), false);
+  assert.equal(received.get('CACHED')[0].meetingCode, 'CACHED');
+  await load({ historyOnly: true, forceRefresh: true }); await flush(); await flush();
+  assert.ok(requested.includes('EMPTY'), 'explicit refresh bypasses zero-count optimization');
+});
+
+test('warm dashboard can read cached client directory synchronously and account changes clear it', async () => {
+  const store = historyStore(async () => []);
+  const load = taskLoader(async () => ({ content: [client('CACHED', 1)], totalPages: 1 }), store);
+  await load({ historyOnly: true });
+  assert.deepEqual(load.getCachedClients().map(row => row.clientCode), ['CACHED']);
+  store.setAccount('SC:2:DV0101');
+  assert.deepEqual(load.getCachedClients(), []);
+});
 
 const client = (clientCode, clientId) => ({
   clientCode, clientId, clientName: `Client ${clientCode}`, assignmentDate: '2026-11-01',

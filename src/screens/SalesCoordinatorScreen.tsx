@@ -1,8 +1,13 @@
+import { searchClientVerifications } from './salesCoordinator/clientVerificationSearch';
+import { createVerifiedLeadSearch, loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
+import { matchesVerifiedMeetingSearch } from './salesCoordinator/verifiedMeetingSearch';
+import { crmAssignmentApi } from '../api/crmAssignment';
+import { createVerifiedMeetingPager } from './salesCoordinator/verifiedMeetingPaging';
 import { ASSIGNED_LEAD_EXPORT_HEADERS,assignedLeadExportRows } from './salesCoordinator/assignedLeadExport';
 import { loadAssignedLeadMeetingSummaries,MEETING_SUMMARY_HEADERS } from './salesCoordinator/assignedLeadMeetingSummary';
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
 import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
-import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
+import { memo,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { ActivityIndicator,Alert,Modal,Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { clientMeetingApi } from '../api/clientMeeting';
@@ -11,10 +16,12 @@ import { meetingApi } from '../api/meeting';
 import { leadService } from '../services/LeadService';
 import { meetingService } from '../services/MeetingService';
 import { SecureStorageService } from '../services/SecureStorageService';
+import { subscribeClientMeetingChanges } from '../utils/clientMeetingChanges';
 import { useAppTheme } from '../theme/ThemeProvider';
+import type { ClientMeetingVerificationResponse } from '../types/crm';
 import type { AssignLeadRequest,LeadResponse } from '../types/lead';
 import type { MeetingResponse,MeetingVerificationRequest } from '../types/meeting';
-import { createMeetingVerificationForm } from './meetingVerificationForm';
+import { createMeetingVerificationForm,mergeMissingMeetingVerificationForm } from './meetingVerificationForm';
 import { AssignedLeadCards,AssignLeadForm,HeaderLeadFilters } from './salesCoordinator/components/AssignedLeads';
 import { AutoRefreshBadge,Metric,Pagination,State,TaskToolbar } from './salesCoordinator/components/CoordinatorControls';
 import { LeadHistoryContent } from './salesCoordinator/components/LeadHistory';
@@ -22,17 +29,45 @@ import { ClientVerificationDetails,Details,VerificationDetails } from './salesCo
 import { Cards,MeetingTableHeader } from './salesCoordinator/components/MeetingTable';
 import { ClientVerificationFields,LeadVerificationPopup } from './salesCoordinator/components/VerificationForms';
 import { clientBusinessDefinition,EXCLUDED_TASK_LEAD_STATUSES,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
-import { assignedSalesPersonForMobile,clientMeetingAsCoordinatorRecord,loadCoordinatorAssignedLeads,loadPendingClientMeetings,loadVerifiedClientMeetings } from './salesCoordinator/coordinatorData';
+import { normalizeClientVerification,searchedClientVerificationRecord,loadClientMeetings,loadVerifiedClientSearchRecords,canRenderClientMeeting,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
 import { downloadCsv,exportDatePart,exportNamePart } from './salesCoordinator/coordinatorExport';
-import { resolveVerifiedExportPans,VERIFIED_MEETING_EXPORT_HEADERS,verifiedMeetingExportRows } from './salesCoordinator/verifiedMeetingExport';
+import { loadVerifiedSummaryExport,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
 import { clientBusinessTypes,clientInvestmentTotal,emptyAssignForm,emptyClientVerificationForm,emptyForm } from './salesCoordinator/coordinatorForms';
 import type { AssignedDateRange,ClientVerificationForm,MeetingColumnFilter,Tab } from './salesCoordinator/coordinatorTypes';
 import { matchesCoordinatorAssignment,clientMeetingTime,digitsOnly,isAlreadyAssignedError,isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday,matchesAssignedDate,matchesSearch,timeText } from './salesCoordinator/coordinatorUtils';
-import { loadStoredVerifiedClientMeetings,mergeVerifiedMeetings,saveStoredVerifiedClientMeetings } from './salesCoordinator/verifiedMeetingStorage';
+import { mergeVerifiedMeetings,saveStoredVerifiedClientMeetings } from './salesCoordinator/verifiedMeetingStorage';
 import { popupStyles,styles } from './salesCoordinatorStyles';
 
 type DeferredLoadingTab = 'tasks' | 'assignedLeads';
+
+const VerifiedMeetingSearchControls = memo(function VerifiedMeetingSearchControls({
+  value, compact, busy, disabled, onSearch, onTyping, onExport,
+}: {
+  value: string;
+  compact: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onSearch: (value: string) => void;
+  onTyping: () => void;
+  onExport: () => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    if (draft === value || !draft.trim()) return;
+    const timer = setTimeout(() => onSearch(draft), 280);
+    return () => clearTimeout(timer);
+  }, [draft, onSearch, value]);
+  const changeDraft = (next: string) => {
+    onTyping();
+    setDraft(next);
+    if (!next.trim()) onSearch('');
+  };
+  return <View style={[styles.verifiedSearchControls, compact && styles.verifiedSearchControlsCompact]}>
+    <TextInput value={draft} onChangeText={changeDraft} onSubmitEditing={() => onSearch(draft)} returnKeyType="search" autoCapitalize="none" autoCorrect={false} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, styles.verifiedSearchInput, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
+    <VerifiedMeetingsExportButton compact={compact} busy={busy} disabled={disabled || draft !== value} onExport={onExport} />
+  </View>;
+});
 
 export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: { permissions?: readonly string[] | null; activeTab?: Tab; onTabChange?: (tab: Tab) => void }) {
   const { isDark } = useAppTheme();
@@ -46,7 +81,58 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   activeTabRef.current = tab;
   const setTab = (value: Tab) => { setLocalTab(value); onTabChange?.(value); };
   const [pending, setPending] = useState<MeetingResponse[]>([]);
+  const pendingSources = useRef<{ leads: MeetingResponse[] | null; clients: MeetingResponse[] | null; partialClients: MeetingResponse[] }>({ leads: null, clients: null, partialClients: [] });
   const [verified, setVerified] = useState<MeetingResponse[]>([]);
+  const [verifiedTotal, setVerifiedTotal] = useState(0);
+  const verifiedRequestKey = useRef('');
+  const verifiedView = useRef({ page: 0, search: '', filters: {} as MeetingColumnFilter });
+  const verifiedLeadSearch = useMemo(() => createVerifiedLeadSearch({
+    search: async (body, page, size, signal) => {
+      const response = await meetingApi.search(body, page, size, signal);
+      if (!response.data) throw new Error('Lead meeting search is unavailable.');
+      return response.data;
+    },
+    detail: async (code, signal) => (await meetingApi.getMeeting(code, signal)).data,
+    scope: () => SecureStorageService.getSessionScope(),
+  }), []);
+  const verifiedPager = useMemo(() => createVerifiedMeetingPager({
+    fetchLeads: signal => meetingService.getVerificationMeetings('VERIFIED', signal),
+    fetchLeadPage: async (page, size, signal) => {
+      const response = await meetingApi.search({ verificationStatus: 'VERIFIED' }, page, size, signal);
+      if (!response.data || !Array.isArray(response.data.content)) throw new Error('Verified lead page is unavailable.');
+      return {
+        ...response.data,
+        content: response.data.content.map(record => {
+          const normalized = normalizeVerifiedLeadRecord(record);
+          return { ...normalized, verificationStatus: normalized.verificationStatus ?? 'VERIFIED' };
+        }),
+      };
+    },
+    fetchClients: (page, size, signal) => clientMeetingApi.getVerifiedVerification(page, size, signal),
+    hydrate: (entries, signal, profileRequests) => loadClientMeetings(async () => ({ content: entries, totalPages: 1 }), { markVerified: true, fullProfiles: false, signal, profileRequests }),
+    canRenderPreview: entry => canRenderClientMeeting(normalizeClientVerification(entry)),
+    scope: () => SecureStorageService.getSessionScope(),
+    searchClients: async (query, filters, signal) => {
+      const entries = await searchClientVerifications(clientMeetingApi.searchVerifications, query, filters, signal);
+      return loadVerifiedClientSearchRecords(entries, signal);
+    },
+    searchLeads: (query, signal, known) => verifiedLeadSearch.search(query, signal, known),
+    onClear: () => { verifiedLeadSearch.clear(); },
+  }), []);
+  const loadVerifiedAssignedEmployeeNames = useCallback(async (onDirectoryNames?: (names: string[]) => void) => {
+    const directory = crmAssignmentApi.getTargets(targets => {
+      const names = targets.map(target => target.fullName.trim()).filter(Boolean);
+      onDirectoryNames?.(names);
+    });
+    const [targets, records] = await Promise.all([directory, verifiedPager.getFilterCatalog()]);
+    const names = targets.map(target => target.fullName.trim()).filter(Boolean);
+    return [...new Set([...names, ...records
+      .map(record => (record.employeeName ?? record.assignedEmployeeName)?.trim())
+      .filter((name): name is string => Boolean(name))])];
+  }, [verifiedPager]);
+  const invalidateVerifiedSnapshot = useCallback(() => {
+    verifiedPager.clear();
+  }, [verifiedPager]);
   const verifiedMeetingsRef = useRef<MeetingResponse[]>([]);
   const [meetings, setMeetings] = useState<MeetingResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +141,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [pendingLoadingProgress, setPendingLoadingProgress] = useState(0);
   const [pendingLoadError, setPendingLoadError] = useState<string | null>(null);
   const [verifiedLoading, setVerifiedLoading] = useState(true);
+  const [verifiedSearching, setVerifiedSearching] = useState(false);
   const [verifiedLoadingProgress, setVerifiedLoadingProgress] = useState(0);
   const [verifiedLoadError, setVerifiedLoadError] = useState<string | null>(null);
   const [tabLoading, setTabLoading] = useState<Partial<Record<DeferredLoadingTab, boolean>>>({});
@@ -76,6 +163,19 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const assignedLeadsRefreshInFlight = useRef(false);
   const dataGeneration = useRef(0);
   const hasLoaded = useRef(false);
+  const hasVerifiedData = useRef(false);
+  const mounted = useRef(true);
+  const backgroundControllers = useRef(new Set<AbortController>());
+  const pendingController = useRef<AbortController | null>(null);
+  const verifiedController = useRef<AbortController | null>(null);
+  const selectionController = useRef<AbortController | null>(null);
+  const pendingRun = useRef<Promise<MeetingResponse[] | null> | null>(null);
+  const verifiedRun = useRef<Promise<MeetingResponse[] | null> | null>(null);
+  const verifiedRefreshQueued = useRef(false);
+  const [openingMeeting, setOpeningMeeting] = useState(false);
+  const [openingError, setOpeningError] = useState<string | null>(null);
+  const [autofillWarning, setAutofillWarning] = useState<string | null>(null);
+
   const hasTaskData = useRef(false);
   const hasAssignedLeadsData = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +190,15 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [todayColumnFilters, setTodayColumnFilters] = useState<MeetingColumnFilter>({});
   const [responseColumnFilters, setResponseColumnFilters] = useState<MeetingColumnFilter>({});
   const [taskColumnFilters, setTaskColumnFilters] = useState<MeetingColumnFilter>({});
-  const [responseSearch, setResponseSearch] = useState('');
+  const [debouncedResponseSearch, setDebouncedResponseSearch] = useState('');
+  verifiedView.current = { page: mobileMeetingPage, search: debouncedResponseSearch, filters: responseColumnFilters };
+  const cancelVerifiedSearch = useCallback(() => {
+    verifiedController.current?.abort();
+  }, []);
+  const applyVerifiedSearch = useCallback((value: string) => {
+    setMobileMeetingPage(0);
+    setDebouncedResponseSearch(value);
+  }, []);
   const [assignedSearch, setAssignedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'TODAY' | 'PENDING'>('ALL');
   const [assignForm, setAssignForm] = useState(emptyAssignForm);
@@ -124,21 +232,40 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (verifiedExportInFlight.current) return;
     if (Platform.OS !== 'web') { Alert.alert('Excel export', 'Excel export is currently available on the web version.'); return; }
     verifiedExportInFlight.current = true;
+    const controller = new AbortController(); backgroundControllers.current.add(controller);
     setExportingVerified(true);
     setVerifiedExportError(null);
     try {
-      const resolved = await resolveVerifiedExportPans(visibleVerifiedMeetings, clientMeetingApi,
-        (done, total) => setVerifiedExportProgress(`Checking PAN and meeting business details ${done}/${total}`));
-      downloadCsv(VERIFIED_MEETING_EXPORT_HEADERS, verifiedMeetingExportRows(resolved.meetings), `verified-meetings-${localToday()}`);
-      if (resolved.unresolved) setVerifiedExportError(`Export downloaded. PAN could not be resolved for ${resolved.unresolved} client meeting(s). Their PAN cells remain blank; the client profile may be missing PAN or unavailable. Retry after checking the profiles.`);
+      const view = verifiedView.current;
+      const records = await loadVerifiedSummaryExport({
+        leads: async signal => {
+          const result = await meetingApi.getByVerificationStatus('VERIFIED', signal);
+          if (!Array.isArray(result.data)) throw new Error('Verified lead list is incomplete.');
+          return result.data;
+        },
+        leadSearch: async (keyword, page, size, signal) => {
+          const result = await meetingApi.search({ verificationStatus: 'VERIFIED', keyword }, page, size, signal);
+          if (!result.data) throw new Error('Lead search is unavailable.');
+          return result.data;
+        },
+        clients: (keyword, filters, signal) => searchClientVerifications(clientMeetingApi.searchVerifications, keyword, filters, signal),
+        scope: () => SecureStorageService.getSessionScope(),
+      }, { search: view.search, filters: { ...view.filters } }, controller.signal, setVerifiedExportProgress);
+      if (controller.signal.aborted || !mounted.current) return;
+      downloadCsv(VERIFIED_SUMMARY_EXPORT_HEADERS, verifiedSummaryExportRows(records), `verified-meetings-${localToday()}`);
     } catch (cause) {
-      setVerifiedExportError(cause instanceof Error ? cause.message : 'Verified meeting export failed. Please try again.');
+      const cancelled = controller.signal.aborted;
+      controller.abort();
+      if (mounted.current && !cancelled) setVerifiedExportError(`Export not downloaded: ${cause instanceof Error ? cause.message : 'Verified meetings could not be loaded.'}`);
     } finally {
+      backgroundControllers.current.delete(controller);
       verifiedExportInFlight.current = false;
-      setExportingVerified(false);
-      setVerifiedExportProgress('');
+      if (mounted.current) { setExportingVerified(false); setVerifiedExportProgress(''); }
     }
   };
+  const verifiedExportHandler = useRef(exportVerifiedMeetings);
+  verifiedExportHandler.current = exportVerifiedMeetings;
+  const startVerifiedExport = useCallback(() => { void verifiedExportHandler.current(); }, []);
 
   const salesPersonNamesByCode = useMemo(() => {
     const values = new Map<string, string>(SALES_PERSONS.map((employee) => [employee.code, employee.name]));
@@ -155,223 +282,243 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (assignedExportInFlight.current) return;
     if (Platform.OS !== 'web') { Alert.alert('Excel export', 'Excel export is currently available on the web version.'); return; }
     assignedExportInFlight.current = true;
+    const controller = new AbortController(); backgroundControllers.current.add(controller);
     setExportingAssignedLeads(true);
     setAssignedExportError(null);
     setAssignedExportProgress('Preparing export...');
     try {
-      const allMeetings = meetings.length ? meetings : await meetingService.getAllMeetingRecords();
-      const rows = assignedLeadExportRows(visibleAssignedLeads, allMeetings, pending, verified);
-      const summaries = await loadAssignedLeadMeetingSummaries(visibleAssignedLeads, meetingApi,
+      const allMeetings = meetings.length ? meetings : await meetingService.getAllMeetingRecords(controller.signal);
+      const verifiedForExport = await verifiedPager.loadAll(controller.signal);
+      if (!verifiedForExport) throw new Error('Verified meeting history is unavailable. Please retry the export.');
+      const rows = assignedLeadExportRows(visibleAssignedLeads, allMeetings, pending, verifiedForExport);
+      const summaries = await loadAssignedLeadMeetingSummaries(visibleAssignedLeads, { getHistory: id => meetingApi.getHistory(id, controller.signal), getMeeting: code => meetingApi.getMeeting(code, controller.signal) },
         (done, total) => setAssignedExportProgress(`Loading meeting history ${done}/${total}`));
       const from = exportDatePart(assignedDateRange.from);
       const to = exportDatePart(assignedDateRange.to);
       const dateRangeName = from && to ? `${from}-to-${to}` : from ? `from-${from}` : to ? `to-${to}` : 'all-dates';
+      if (controller.signal.aborted || !mounted.current) return;
       downloadCsv([...ASSIGNED_LEAD_EXPORT_HEADERS, ...MEETING_SUMMARY_HEADERS], rows.map((row, index) => [...row, ...summaries[index]]), `assigned-leads-${exportNamePart(assignedSalesPersonFilter)}-${dateRangeName}`);
       const unknownCount = summaries.filter(summary => summary.includes('Unknown')).length;
       if (unknownCount) setAssignedExportError(`Export downloaded. Meeting summaries for ${unknownCount} lead(s) contain Unknown because history or meeting details could not be confirmed. Retry the export to refresh them.`);
-    } catch (e) { setAssignedExportError(e instanceof Error ? e.message : 'Assigned lead export failed.'); }
-    finally { assignedExportInFlight.current = false; setExportingAssignedLeads(false); setAssignedExportProgress(''); }
+    } catch (e) { if (mounted.current && !controller.signal.aborted) setAssignedExportError(e instanceof Error ? e.message : 'Assigned lead export failed.'); }
+    finally { backgroundControllers.current.delete(controller); assignedExportInFlight.current = false; if (mounted.current) { setExportingAssignedLeads(false); setAssignedExportProgress(''); } }
   };
 
-  const load = useCallback(async (includeDeferredData = false) => {
+  const refreshPendingMeetings = useCallback((initial = false): Promise<MeetingResponse[] | null> => {
+    if (pendingRun.current) return pendingRun.current;
+    if (submittingRef.current) return Promise.resolve(null);
+    const controller = new AbortController(); pendingController.current = controller;
+    pendingRefreshInFlight.current = true;
+    const current = () => mounted.current && pendingController.current === controller && !controller.signal.aborted;
+    const previous = pendingSources.current;
+    const hadRows = hasLoaded.current || Boolean(previous.leads?.length || previous.clients?.length || previous.partialClients.length);
+    if (initial) { setPendingLoading(!hadRows); setPendingLoadingProgress(0); setPendingLoadError(null); }
+    const rows = () => [...(pendingSources.current.leads ?? []), ...(pendingSources.current.clients ?? pendingSources.current.partialClients)];
+    const publish = () => {
+      if (!current()) return;
+      const records = rows();
+      if (records.length) { setPending(records); setPendingLoading(false); setPendingLoadError(null); }
+    };
+    const request = (async () => {
+      try {
+        const leadRequest = Promise.resolve().then(() => meetingService.getVerificationMeetings('PENDING', controller.signal)).then(records => {
+          const normalized = records.map(normalizeLeadMeetingFields);
+          if (current()) { pendingSources.current.leads = normalized; publish(); }
+          return normalized;
+        });
+        const clientRequest = Promise.resolve().then(() => loadPendingClientMeetings(progress => {
+          if (current()) setPendingLoadingProgress(Math.min(90, Math.floor(progress * 90)));
+        }, controller.signal, records => {
+          if (!current() || pendingSources.current.clients !== null) return;
+          pendingSources.current.partialClients = mergeVerifiedMeetings(pendingSources.current.partialClients, records);
+          publish();
+        })).then(records => {
+          if (current()) { pendingSources.current.clients = records; pendingSources.current.partialClients = []; publish(); }
+          return records;
+        });
+        // A slower/failed source must not hide rows already ready from the other source.
+        const results = await Promise.allSettled([leadRequest, clientRequest]);
+        if (!current()) return null;
+        const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+        if (failure) {
+          const message = failure.reason instanceof Error ? failure.reason.message : 'Pending meetings could not be loaded.';
+          if (!rows().length && !hasLoaded.current) setPendingLoadError(message); else setRefreshError('today', message);
+          setPendingLoading(false); return null;
+        }
+        const records = rows(); setPending(records); hasLoaded.current = true;
+        setError(null); setPendingLoadError(null); setRefreshError('today', null);
+        setPendingLoadingProgress(100); setPendingLoading(false); return records;
+      } catch (cause) {
+        if (current()) {
+          const message = cause instanceof Error ? cause.message : 'Pending meetings could not be loaded.';
+          if (!rows().length && !hasLoaded.current) setPendingLoadError(message); else setRefreshError('today', message);
+          setPendingLoading(false);
+        }
+        controller.abort(); return null;
+      } finally {
+        if (pendingController.current === controller) {
+          pendingRefreshInFlight.current = false; pendingRun.current = null;
+          nextRefreshAt.current = Date.now() + 60_000;
+        }
+      }
+    })();
+    pendingRun.current = request; return request;
+  }, []);
+  const refreshVerifiedMeetings = useCallback((initial = false, forceRefresh = false): Promise<MeetingResponse[] | null> => {
+    const view = verifiedView.current;
+    const key = JSON.stringify(view);
+    if (verifiedRun.current && verifiedRequestKey.current === key && verifiedController.current && !verifiedController.current.signal.aborted) {
+      if (forceRefresh) verifiedRefreshQueued.current = true;
+      return verifiedRun.current;
+    }
+    if (submittingRef.current) return Promise.resolve(null);
+    verifiedRefreshQueued.current = false;
+    if (forceRefresh) invalidateVerifiedSnapshot();
+    verifiedController.current?.abort();
+    const controller = new AbortController();
+    verifiedController.current = controller; verifiedRequestKey.current = key;
+    verifiedRefreshInFlight.current = true;
+    const current = () => mounted.current && verifiedController.current === controller && !controller.signal.aborted;
+    const hadRows = hasVerifiedData.current || verifiedMeetingsRef.current.length > 0;
+    setVerifiedSearching(true);
+    if (initial) { setVerifiedLoading(!hadRows); setVerifiedLoadingProgress(0); setVerifiedLoadError(null); }
+    let hasPublished = false;
+    const publish = (result: { records: MeetingResponse[]; total: number }) => {
+      if (!initial || !current()) return;
+      commitVerifiedMeetings(result.records); setVerifiedTotal(result.total);
+      hasPublished = result.records.length > 0;
+      setVerifiedLoading(false); setVerifiedLoadError(null);
+    };
+    const request = (async () => {
+      try {
+        const filtered = Boolean(view.search.trim() || Object.values(view.filters).some(Boolean));
+        const result = await verifiedPager.getPage(view.page, controller.signal, publish, filtered ? {
+          key: JSON.stringify([view.search, view.filters]), search: view.search, clientFilters: view.filters,
+          leadQuery: view.search.trim() ? { keyword: view.search.trim(), salesPersonNames: view.filters.employeeName?.split('|').filter(Boolean) } : undefined,
+          requiresFullRecords: Object.values(view.filters).some(Boolean),
+          matches: records => filterMeetingRecords(records.filter(meeting => matchesVerifiedMeetingSearch(meeting, view.search)), view.filters),
+        } : undefined);
+        if (!current()) return null;
+        const lastPage = Math.max(0, Math.ceil(result.total / 100) - 1);
+        if (view.page > lastPage) { setMobileMeetingPage(lastPage); return null; }
+        commitVerifiedMeetings(result.records); setVerifiedTotal(result.total); hasVerifiedData.current = true;
+        setVerifiedLoadError(null); setRefreshError('responses', null);
+        setVerifiedLoadingProgress(100); setVerifiedLoading(false);
+        return result.records;
+      } catch (cause) {
+        if (current()) {
+          const message = cause instanceof Error ? cause.message : 'Verified meetings could not be loaded.';
+          if (initial && !hasPublished && !hadRows) setVerifiedLoadError(message); else setRefreshError('responses', message);
+          setVerifiedLoading(false);
+        }
+        controller.abort(); return null;
+      } finally {
+        if (verifiedController.current === controller) {
+          const refreshAgain = verifiedRefreshQueued.current;
+          verifiedRefreshQueued.current = false;
+          verifiedRefreshInFlight.current = false; verifiedRun.current = null;
+          setVerifiedSearching(false);
+          nextVerifiedRefreshAt.current = Date.now() + 5 * 60_000;
+          if (refreshAgain) {
+            setTimeout(() => {
+              if (mounted.current && activeTabRef.current === 'responses' && verifiedRequestKey.current === key) {
+                void refreshVerifiedMeetings(true, true);
+              }
+            }, 0);
+          }
+        }
+      }
+    })();
+    verifiedRun.current = request; return request;
+  }, [invalidateVerifiedSnapshot]);
+  const refreshTaskMeetings = useCallback(async (fromLoad = false) => {
+    if (!hasTaskData.current || (loadInFlight.current && !fromLoad) || taskRefreshInFlight.current || tabLoadInFlight.current.has('tasks') || submittingRef.current) return;
+    taskRefreshInFlight.current = true;
+    const controller = new AbortController(); backgroundControllers.current.add(controller);
+    try { const records = await meetingService.getAllMeetingRecords(controller.signal); if (mounted.current && !controller.signal.aborted) { setMeetings(records); setRefreshError('tasks', null); } }
+    catch (e) { if (mounted.current && !controller.signal.aborted) setRefreshError('tasks', e instanceof Error ? e.message : 'Sales person tasks could not be refreshed.'); }
+    finally { backgroundControllers.current.delete(controller); taskRefreshInFlight.current = false; nextTaskRefreshAt.current = Date.now() + 60 * 60_000; }
+  }, []);
+  const refreshAssignedLeads = useCallback(async (fromLoad = false) => {
+    if (!hasAssignedLeadsData.current || (loadInFlight.current && !fromLoad) || assignedLeadsRefreshInFlight.current || tabLoadInFlight.current.has('assignedLeads') || submittingRef.current) return;
+    assignedLeadsRefreshInFlight.current = true;
+    const controller = new AbortController(); backgroundControllers.current.add(controller);
+    try { const records = await loadCoordinatorAssignedLeads(undefined, controller.signal); if (mounted.current && !controller.signal.aborted) { setAssignedLeads(records); setRefreshError('assignedLeads', null); } }
+    catch (e) { if (mounted.current && !controller.signal.aborted) setRefreshError('assignedLeads', e instanceof Error ? e.message : 'Assigned leads could not be refreshed.'); }
+    finally { backgroundControllers.current.delete(controller); assignedLeadsRefreshInFlight.current = false; nextAssignedLeadsRefreshAt.current = Date.now() + 30 * 60_000; }
+  }, []);
+
+  const load = useCallback(async (manual = false) => {
     if (loadInFlight.current || submittingRef.current) return;
     loadInFlight.current = true;
-    const generation = dataGeneration.current;
-    const operationCount = includeDeferredData ? 7 : 5;
-    const operationProgress = Array.from({ length: operationCount }, () => 0);
-    let progressActive = true;
-    let succeeded = false;
-    const updateProgress = (index: number, progress: number) => {
-      if (!progressActive || generation !== dataGeneration.current) return;
-      operationProgress[index] = Math.max(operationProgress[index], Math.min(1, Math.max(0, progress)));
-      const completedFraction = operationProgress.reduce((total, value) => total + value, 0) / operationCount;
-      setLoadingProgress(Math.floor(completedFraction * 100));
-    };
-    const toTenPercentStep = (fraction: number) => fraction >= 1 ? 100 : Math.floor(fraction * 10) * 10;
-    const createTabProgress = (
-      stages: number,
-      setProgress: (progress: number) => void,
-      onProgress?: (progress: number) => void,
-    ) => {
-      const completedStages = Array.from({ length: stages }, () => 0);
-      return (index: number, progress: number) => {
-        if (!progressActive || generation !== dataGeneration.current) return;
-        const safeProgress = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
-        completedStages[index] = Math.max(completedStages[index], safeProgress);
-        const completedFraction = completedStages.reduce((total, value) => total + value, 0) / stages;
-        setProgress(toTenPercentStep(completedFraction));
-        onProgress?.(completedFraction);
-      };
-    };
-    const updateTodayProgress = createTabProgress(2, (value) => setPendingLoadingProgress(Math.min(90, value)));
-    const updateVerifiedProgress = createTabProgress(4, (value) => setVerifiedLoadingProgress(Math.min(90, value)));
-    setLoadingProgress(0);
-    setLoading(true);
-    setPendingLoading(true);
-    setPendingLoadingProgress(0);
-    setPendingLoadError(null);
-    setVerifiedLoading(true);
-    setVerifiedLoadingProgress(0);
-    setVerifiedLoadError(null);
     setRefreshing(true);
     try {
-      const todayLoad = Promise.all([
-        meetingService.getVerificationMeetings('PENDING').then((result) => {
-          updateProgress(0, 1);
-          updateTodayProgress(0, 1);
-          return result;
-        }),
-        loadPendingClientMeetings((progress) => {
-          updateProgress(1, progress);
-          updateTodayProgress(1, progress);
-        }),
-      ]).then(([leadPending, clientPending]) => {
-        if (generation !== dataGeneration.current) return null;
-        const loaded = [...leadPending, ...clientPending];
-        return loaded;
-      }).catch((e: unknown) => {
-        if (generation !== dataGeneration.current) return null;
-        setPendingLoadError(e instanceof Error ? e.message : 'Pending meetings could not be loaded.');
-        setPendingLoading(false);
-        return null;
-      });
-      const verifiedLoad = Promise.all([
-        meetingService.getVerificationMeetings('VERIFIED').then((result) => {
-          updateProgress(2, 1);
-          updateVerifiedProgress(0, 1);
-          return result;
-        }),
-        loadVerifiedClientMeetings((progress) => {
-          updateProgress(3, progress);
-          updateVerifiedProgress(1, progress);
-        }),
-        SecureStorageService.getUserData().then((currentUser) => {
-          updateVerifiedProgress(2, 1);
-          return loadStoredVerifiedClientMeetings(currentUser?.employeeId);
-        }).then((locallyVerifiedClients) => {
-          updateProgress(4, 1);
-          updateVerifiedProgress(3, 1);
-          return locallyVerifiedClients;
-        }),
-      ]).then(([leadVerified, clientVerified, locallyVerifiedClients]): MeetingResponse[] | null => {
-        if (generation !== dataGeneration.current) return null;
-        const loadedVerifiedMeetings = mergeVerifiedMeetings(leadVerified, clientVerified, locallyVerifiedClients);
-        return loadedVerifiedMeetings;
-      }).catch((e: unknown) => {
-        if (generation !== dataGeneration.current) return null;
-        setVerifiedLoadError(e instanceof Error ? e.message : 'Verified meetings could not be loaded.');
-        setVerifiedLoading(false);
-        return null;
-      });
-      // Today autofill uses verified history: publish both as one complete snapshot.
-      const meetingLoads = Promise.all([todayLoad, verifiedLoad]).then(([pendingRecords, verifiedRecords]) => {
-        if (generation !== dataGeneration.current) return false;
-        if (pendingRecords === null || verifiedRecords === null) {
-          setPendingLoading(false);
-          setVerifiedLoading(false);
-          return false;
-        }
-        commitVerifiedMeetings(verifiedRecords);
-        setPending(pendingRecords);
-        setPendingLoadingProgress(100);
-        setVerifiedLoadingProgress(100);
-        return true;
-      });
-      const deferredLoad = includeDeferredData ? Promise.all([
-          meetingService.getAllMeetingRecords().then((result) => { updateProgress(5, 1); return result; }),
-          loadCoordinatorAssignedLeads((progress) => updateProgress(6, progress)),
-        ]) : Promise.resolve(null);
-      const [meetingsReady, deferred] = await Promise.all([meetingLoads, deferredLoad]);
-      if (generation !== dataGeneration.current) return;
-      if (deferred) { setMeetings(deferred[0]); setAssignedLeads(deferred[1]); hasTaskData.current = true; hasAssignedLeadsData.current = true; }
-      if (meetingsReady) {
-        hasLoaded.current = true;
-        setError(null); setRefreshErrors({});
-        succeeded = true;
-      }
-    } catch (e) {
-      if (generation !== dataGeneration.current) return;
-      const message = e instanceof Error ? e.message : 'Coordinator data could not be loaded.';
-      if (hasLoaded.current) setRefreshError(activeTabRef.current, message);
-      else setError(message);
-    }
-    finally {
-      progressActive = false;
+      if (manual && activeTabRef.current === 'responses' && verifiedRun.current) { await verifiedRun.current; return; }
+      if (manual) { clientMeetingApi.clearCoordinatorCache(); invalidateVerifiedSnapshot(); }
+      const target = activeTabRef.current;
+      if (target === 'responses') await refreshVerifiedMeetings(!hasVerifiedData.current);
+      else if (target === 'tasks') await refreshTaskMeetings(true);
+      else if (target === 'assignedLeads') await refreshAssignedLeads(true);
+      else await refreshPendingMeetings(!hasLoaded.current);
+    } finally {
       loadInFlight.current = false;
-      if (generation === dataGeneration.current) {
-        // Request completion must clear global loading even if the user switched tabs.
-        setLoading(false);
-        setRefreshing(false);
-        nextRefreshAt.current = Date.now() + 60_000;
-        nextVerifiedRefreshAt.current = Date.now() + 5 * 60_000;
-        nextTaskRefreshAt.current = Date.now() + 60 * 60_000;
-        nextAssignedLeadsRefreshAt.current = Date.now() + 30 * 60_000;
-      }
+      if (mounted.current) { setLoading(false); setRefreshing(false); }
     }
-  }, []);
-  const refreshPendingMeetings = useCallback(async () => {
-    if (loadInFlight.current || pendingRefreshInFlight.current || submittingRef.current) return;
-    pendingRefreshInFlight.current = true;
-    try {
-      const [leadPending, clientPending] = await Promise.all([meetingService.getVerificationMeetings('PENDING'), loadPendingClientMeetings()]);
-      setPending([...leadPending, ...clientPending]);
-      setRefreshError('today', null);
-      setPendingLoadError(null);
-      setPendingLoading(false);
-    } catch (e) {
-      setRefreshError('today', e instanceof Error ? e.message : 'Pending meetings could not be refreshed.');
-    } finally { pendingRefreshInFlight.current = false; nextRefreshAt.current = Date.now() + 60_000; }
-  }, []);
-  const refreshVerifiedMeetings = useCallback(async () => {
-    if (loadInFlight.current || verifiedRefreshInFlight.current || submittingRef.current) return;
-    verifiedRefreshInFlight.current = true;
-    const refresh = Promise.all([
-      meetingService.getVerificationMeetings('VERIFIED'),
-      loadVerifiedClientMeetings(),
-      SecureStorageService.getUserData(),
-    ]).then(async ([leadVerified, clientVerified, currentUser]) => {
-      const locallyVerifiedClients = await loadStoredVerifiedClientMeetings(currentUser?.employeeId);
-      const loadedVerifiedMeetings = mergeVerifiedMeetings(leadVerified, clientVerified, locallyVerifiedClients);
-      commitVerifiedMeetings(loadedVerifiedMeetings);
-      setRefreshError('responses', null);
-      setVerifiedLoadError(null);
-      setVerifiedLoading(false);
-      return loadedVerifiedMeetings;
-    }).catch((e: unknown) => {
-      setRefreshError('responses', e instanceof Error ? e.message : 'Verified meetings could not be refreshed.');
-      return null;
-    });
-    try { await refresh; }
-    finally { verifiedRefreshInFlight.current = false; nextVerifiedRefreshAt.current = Date.now() + 5 * 60_000; }
-  }, []);
-  const refreshTaskMeetings = useCallback(async () => {
-    if (!hasTaskData.current || loadInFlight.current || taskRefreshInFlight.current || submittingRef.current) return;
-    taskRefreshInFlight.current = true;
-    try { setMeetings(await meetingService.getAllMeetingRecords()); setRefreshError('tasks', null); }
-    catch (e) { setRefreshError('tasks', e instanceof Error ? e.message : 'Sales person tasks could not be refreshed.'); }
-    finally { taskRefreshInFlight.current = false; nextTaskRefreshAt.current = Date.now() + 60 * 60_000; }
-  }, []);
-  const refreshAssignedLeads = useCallback(async () => {
-    if (!hasAssignedLeadsData.current || loadInFlight.current || assignedLeadsRefreshInFlight.current || submittingRef.current) return;
-    assignedLeadsRefreshInFlight.current = true;
-    try { setAssignedLeads(await loadCoordinatorAssignedLeads()); setRefreshError('assignedLeads', null); }
-    catch (e) { setRefreshError('assignedLeads', e instanceof Error ? e.message : 'Assigned leads could not be refreshed.'); }
-    finally { assignedLeadsRefreshInFlight.current = false; nextAssignedLeadsRefreshAt.current = Date.now() + 30 * 60_000; }
-  }, []);
+  }, [invalidateVerifiedSnapshot, refreshPendingMeetings, refreshVerifiedMeetings, refreshTaskMeetings, refreshAssignedLeads]);
   useEffect(() => {
+    mounted.current = true;
     void load();
-    const todayTimer = setInterval(() => { if (Date.now() >= nextRefreshAt.current) void refreshPendingMeetings(); }, 1000);
-    const verifiedTimer = setInterval(() => void refreshVerifiedMeetings(), 5 * 60_000);
+    const todayTimer = setInterval(() => { if (Date.now() >= nextRefreshAt.current) void refreshPendingMeetings(!hasLoaded.current); }, 1000);
+    const verifiedTimer = setInterval(() => { if (activeTabRef.current === 'responses' && Date.now() >= nextVerifiedRefreshAt.current) void refreshVerifiedMeetings(!hasVerifiedData.current, true); }, 1000);
     const taskTimer = setInterval(() => void refreshTaskMeetings(), 60 * 60_000);
     const assignedTimer = setInterval(() => void refreshAssignedLeads(), 30 * 60_000);
-    return () => { clearInterval(todayTimer); clearInterval(verifiedTimer); clearInterval(taskTimer); clearInterval(assignedTimer); dataGeneration.current += 1; };
+    return () => {
+      mounted.current = false;
+      verifiedPager.clear();
+      clearInterval(todayTimer); clearInterval(verifiedTimer); clearInterval(taskTimer); clearInterval(assignedTimer);
+      pendingController.current?.abort(); verifiedController.current?.abort(); selectionController.current?.abort();
+      pendingController.current = null; verifiedController.current = null; selectionController.current = null;
+      pendingRun.current = null; verifiedRun.current = null; verifiedRefreshQueued.current = false;
+      backgroundControllers.current.forEach(controller => controller.abort()); backgroundControllers.current.clear();
+      dataGeneration.current += 1;
+    };
   }, [load, refreshAssignedLeads, refreshPendingMeetings, refreshTaskMeetings, refreshVerifiedMeetings]);
+  useEffect(() => subscribeClientMeetingChanges(() => {
+    if (activeTabRef.current === 'responses' && !submittingRef.current) void refreshVerifiedMeetings(true, true);
+    else { hasVerifiedData.current = false; invalidateVerifiedSnapshot(); }
+  }), [invalidateVerifiedSnapshot, refreshVerifiedMeetings]);
+  useEffect(() => SecureStorageService.subscribeSessionChanges(() => {
+    pendingController.current?.abort();
+    verifiedController.current?.abort();
+    selectionController.current?.abort();
+    backgroundControllers.current.forEach(controller => controller.abort()); backgroundControllers.current.clear();
+    verifiedController.current = null; verifiedRun.current = null; verifiedRequestKey.current = '';
+    verifiedRefreshQueued.current = false;
+    verifiedRefreshInFlight.current = false;
+    hasVerifiedData.current = false; verifiedMeetingsRef.current = [];
+    setVerified([]); setVerifiedTotal(0); setVerifiedLoading(true); setVerifiedSearching(false);
+    invalidateVerifiedSnapshot();
+    if (activeTabRef.current === 'responses') void refreshVerifiedMeetings(true);
+  }), [invalidateVerifiedSnapshot, refreshVerifiedMeetings]);
+  useEffect(() => {
+    if (tab === 'today' && !hasLoaded.current) void refreshPendingMeetings(true);
+    if (tab === 'responses' && (!hasVerifiedData.current || Date.now() >= nextVerifiedRefreshAt.current)) {
+      void refreshVerifiedMeetings(!hasVerifiedData.current, hasVerifiedData.current);
+    }
+    return () => {
+      if (tab === 'responses' && verifiedRun.current) {
+        verifiedController.current?.abort(); verifiedController.current = null;
+        verifiedRun.current = null; verifiedRefreshInFlight.current = false;
+      }
+    };
+  }, [tab, refreshPendingMeetings, refreshVerifiedMeetings]);
   useEffect(() => {
     const generation = dataGeneration.current;
     const startTabLoad = (target: DeferredLoadingTab) => {
       const alreadyLoaded = target === 'tasks' ? hasTaskData.current : hasAssignedLeadsData.current;
       if (alreadyLoaded || tabLoadInFlight.current.has(target)) return;
       tabLoadInFlight.current.add(target);
+      const controller = new AbortController(); backgroundControllers.current.add(controller);
       const operationProgress = target === 'tasks' ? [0, 0] : [0];
       let progressActive = true;
       let succeeded = false;
@@ -388,10 +535,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         try {
           if (target === 'tasks') {
             const [taskMeetings, leads] = await Promise.all([
-              meetingService.getAllMeetingRecords().then((result) => { updateProgress(0, 1); return result; }),
+              meetingService.getAllMeetingRecords(controller.signal).then((result) => { updateProgress(0, 1); return result; }),
               hasAssignedLeadsData.current
                 ? Promise.resolve(assignedLeads).then((result) => { updateProgress(1, 1); return result; })
-                : loadCoordinatorAssignedLeads((progress) => updateProgress(1, progress)),
+                : loadCoordinatorAssignedLeads((progress) => updateProgress(1, progress), controller.signal),
             ]);
             if (generation !== dataGeneration.current) return;
             setMeetings(taskMeetings);
@@ -401,7 +548,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
             }
             hasTaskData.current = true;
           } else {
-            const leads = await loadCoordinatorAssignedLeads((progress) => updateProgress(0, progress));
+            const leads = await loadCoordinatorAssignedLeads((progress) => updateProgress(0, progress), controller.signal);
             if (generation !== dataGeneration.current) return;
             setAssignedLeads(leads);
             hasAssignedLeadsData.current = true;
@@ -415,7 +562,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
             }));
           }
         } finally {
-          progressActive = false;
+          progressActive = false; backgroundControllers.current.delete(controller);
           tabLoadInFlight.current.delete(target);
           // Deferred data is already committed (or an error is set); no animation gate.
           if (generation === dataGeneration.current) {
@@ -427,6 +574,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (tab === 'tasks') startTabLoad('tasks');
     if (tab === 'assignedLeads') startTabLoad('assignedLeads');
   }, [assignedLeads, tab]);
+
+  useEffect(() => {
+    if (tab === 'responses') void refreshVerifiedMeetings(true);
+  }, [tab, mobileMeetingPage, debouncedResponseSearch, responseColumnFilters, refreshVerifiedMeetings]);
 
   const taskStatus = (m: MeetingResponse): 'TODAY' | 'PENDING' | 'OTHER' => {
     const taskDate = String(m.nextMeetingDate ?? m.meetingDate ?? '').slice(0, 10);
@@ -489,7 +640,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   }, [statusFilter, tab, taskColumnFilters, taskRecords, taskSearch]);
   const pagedTasks = useMemo(() => filteredTasks.slice(taskPage * pageSize, (taskPage + 1) * pageSize), [filteredTasks, taskPage, pageSize]);
   const visibleTodayMeetings = useMemo(() => filterMeetingRecords(pending, todayColumnFilters), [pending, todayColumnFilters]);
-  const visibleVerifiedMeetings = useMemo(() => filterMeetingRecords(verified.filter((meeting) => matchesSearch(meeting.clientName, responseSearch) || matchesSearch(meeting.mobileNumber, responseSearch)), responseColumnFilters), [responseColumnFilters, responseSearch, verified]);
+  const visibleVerifiedMeetings = verified; // The pager commits complete query results; keep prior rows visible while the next query resolves.
   const visibleAssignedLeads = useMemo(() => assignedLeads.filter((lead) => (
     (matchesSearch(lead.clientName, assignedSearch) || matchesSearch(lead.mobileNumber, assignedSearch))
     && matchesCoordinatorAssignment(coordinatorFilter, lead)
@@ -527,29 +678,77 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     }
     finally { setAssigning(false); }
   };
-
-  const getPriorClientVerification = (meeting: MeetingResponse, records: readonly MeetingResponse[]) => records.find((item) => {
-      if (!item.isClientMeeting || !item.blueantAppUsed) return false;
-      const currentMobile = digitsOnly(meeting.mobileNumber);
-      const priorMobile = digitsOnly(item.mobileNumber);
-      if (currentMobile && priorMobile) return currentMobile === priorMobile;
-      return Boolean(meeting.clientName && item.clientName && meeting.clientName.trim().toLowerCase() === item.clientName.trim().toLowerCase());
-    });
+  const getPriorClientVerification = priorClientVerification;
   const closeVerification = () => {
-    setSelected(null);
+    selectionController.current?.abort(); selectionController.current = null;
+    setSelected(null); setOpeningMeeting(false); setOpeningError(null); setAutofillWarning(null);
   };
-  const openVerify = (meeting: MeetingResponse) => {
-    const records = verifiedMeetingsRef.current;
-    setForm(createMeetingVerificationForm(meeting, records));
-    const priorClientVerification = getPriorClientVerification(meeting, records);
-    const nextClientForm = emptyClientVerificationForm(meeting);
-    if (priorClientVerification?.blueantAppUsed) {
-      nextClientForm.blueantAppUsed = priorClientVerification.blueantAppUsed;
-      nextClientForm.blueantAppLocked = true;
-    }
-    setClientForm(nextClientForm);
-    setSubmitError(null);
-    setSelected(meeting);
+  const openVerify = useCallback(async (meeting: MeetingResponse) => {
+    selectionController.current?.abort();
+    const controller = new AbortController();
+    selectionController.current = controller;
+    const current = () => mounted.current && selectionController.current === controller && !controller.signal.aborted;
+    setSelected(meeting); setOpeningMeeting(true); setOpeningError(null); setAutofillWarning(null); setSubmitError(null);
+    try {
+      const hydrated = activeTabRef.current === 'responses' && !meeting.isClientMeeting
+        ? await loadVerifiedLeadDetails(meeting, async (code, signal) => (await meetingApi.getMeeting(code, signal)).data, controller.signal)
+        : await hydrateCoordinatorClientMeeting(meeting, controller.signal, undefined, activeTabRef.current === 'responses' ? 'verified-popup' : 'popup');
+      if (!current()) return;
+      if (activeTabRef.current === 'responses') { setSelected(hydrated); return; }
+      if (hydrated.isClientMeeting) {
+        const existing = getPriorClientVerification(hydrated, verifiedMeetingsRef.current);
+        const initialForm = emptyClientVerificationForm(hydrated);
+        if (existing?.blueantAppUsed) {
+          initialForm.blueantAppUsed = existing.blueantAppUsed;
+          initialForm.blueantAppLocked = true;
+        }
+        setClientForm(initialForm); setSelected(hydrated);
+        void loadClientVerificationAutofill(hydrated, controller.signal).then(records => {
+          if (!current()) return;
+          const prior = getPriorClientVerification(hydrated, records);
+          if (prior?.blueantAppUsed) {
+            setClientForm(currentForm => currentForm.blueantAppUsed
+              ? currentForm
+              : { ...currentForm, blueantAppUsed: prior.blueantAppUsed!, blueantAppLocked: true });
+          }
+        }).catch(cause => {
+          if (current() && !(cause instanceof Error && cause.name === 'AbortError')) {
+            setAutofillWarning('Previous meeting answers could not be loaded. You can still complete verification.');
+          }
+        });
+      } else {
+        const records = verifiedMeetingsRef.current;
+        setForm(createMeetingVerificationForm(hydrated, records)); setSelected(hydrated);
+        void loadLeadVerificationAutofill(hydrated, controller.signal).then(previousRecords => {
+          if (!current() || !previousRecords.length) return;
+          const autofilled = createMeetingVerificationForm(hydrated, mergeVerifiedMeetings(records, previousRecords));
+          setForm(currentForm => mergeMissingMeetingVerificationForm(currentForm, autofilled));
+        }).catch(cause => {
+          if (current() && !(cause instanceof Error && cause.name === 'AbortError')) {
+            setAutofillWarning('Previous meeting answers could not be loaded. You can still complete verification.');
+          }
+        });
+        return;
+      }
+    } catch (cause) {
+      if (current()) setOpeningError(cause instanceof Error ? cause.message : 'Meeting details and autofill could not be loaded.');
+    } finally { if (current()) setOpeningMeeting(false); }
+  }, [getPriorClientVerification]);
+  const abortMeetingLoads = () => {
+    pendingController.current?.abort(); verifiedController.current?.abort();
+    invalidateVerifiedSnapshot(); hasVerifiedData.current = false;
+    pendingController.current = null; verifiedController.current = null;
+    pendingRun.current = null; verifiedRun.current = null;
+    pendingRefreshInFlight.current = false; verifiedRefreshInFlight.current = false;
+    nextRefreshAt.current = Date.now() + 60_000;
+    nextVerifiedRefreshAt.current = Date.now() + 5 * 60_000;
+  };
+  const removePendingMeeting = (code: string) => {
+    const source = pendingSources.current;
+    source.leads = source.leads?.filter(row => row.meetingCode !== code) ?? null;
+    source.clients = source.clients?.filter(row => row.meetingCode !== code) ?? null;
+    source.partialClients = source.partialClients.filter(row => row.meetingCode !== code);
+    setPending(items => items.filter(row => row.meetingCode !== code));
   };
   const verifyClientMeeting = async (meeting: MeetingResponse & { meetingCode: string }) => {
     const isNotConducted = isNotConductedMeeting(meeting);
@@ -566,6 +765,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       return requiresAmount && !isValidAmount(item.amount);
     });
     if (invalidBusinessItem) { setSubmitError(`Enter a valid amount (0 or more) for ${clientBusinessDefinition(invalidBusinessItem.businessType).label}.`); return; }
+    abortMeetingLoads();
     submittingRef.current = true; setSubmitting(true); setSubmitError(null); dataGeneration.current += 1;
     try {
       const remarks = clientForm.remarks.trim() || undefined;
@@ -622,13 +822,17 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         verificationRemarks: [verifiedClientMeeting.verificationRemarks, verifiedClientMeeting.remarks, remarks].find(value => Boolean(value?.trim())),
         verificationStatus: 'VERIFIED',
       };
-      setPending((items) => items.filter((item) => item.meetingCode !== meeting.meetingCode));
-      const locallyVerifiedClients = await loadStoredVerifiedClientMeetings(currentUser?.employeeId);
-      await saveStoredVerifiedClientMeetings(mergeVerifiedMeetings([verifiedClientRecord], locallyVerifiedClients), currentUser?.employeeId);
-      commitVerifiedMeetings(mergeVerifiedMeetings([verifiedClientRecord], verifiedMeetingsRef.current));
+      removePendingMeeting(meeting.meetingCode);
+      const locallyVerifiedClients = verifiedMeetingsRef.current.filter(item => item.isClientMeeting);
+      await saveStoredVerifiedClientMeetings(mergeVerifiedMeetings(locallyVerifiedClients, [verifiedClientRecord]), currentUser?.employeeId).catch(() => undefined);
+      commitVerifiedMeetings(mergeVerifiedMeetings(verifiedMeetingsRef.current, [verifiedClientRecord]));
       closeVerification();
     } catch (e) { setSubmitError(e instanceof Error ? e.message : 'Client meeting verification failed.'); }
-    finally { submittingRef.current = false; setSubmitting(false); }
+    finally {
+      submittingRef.current = false; setSubmitting(false);
+      if (mounted.current && !hasLoaded.current) void refreshPendingMeetings(true);
+      if (mounted.current && activeTabRef.current === 'responses' && !hasVerifiedData.current) void refreshVerifiedMeetings(true);
+    }
   };
   const verify = async () => {
     if (!selected?.meetingCode || submittingRef.current) return;
@@ -645,15 +849,21 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         .map((field) => [field.key, form[field.key].trim()]).filter(([, fieldValue]) => Boolean(fieldValue)),
     ) as MeetingVerificationRequest;
     const payload: MeetingVerificationRequest = notConducted ? visibleValues : { ...visibleValues, aloneWith: form.meetingWith === 'SELF' ? 'SELF' : 'SOMEONE', meetingWith: form.meetingWith };
+    abortMeetingLoads();
     submittingRef.current = true; setSubmitting(true); setSubmitError(null);
     dataGeneration.current += 1;
     try {
       await meetingService.verifyMeeting(selected.meetingCode, payload);
-      setPending((items) => items.filter((m) => m.meetingCode !== selected.meetingCode));
+      removePendingMeeting(selected.meetingCode);
       closeVerification();
-      void meetingService.getVerificationMeetings('VERIFIED').then(commitVerifiedMeetings).catch(() => undefined);
+      hasVerifiedData.current = false;
+      if (activeTabRef.current === 'responses') void refreshVerifiedMeetings();
     } catch (e) { setSubmitError(e instanceof Error ? e.message : 'Meeting verification failed.'); }
-    finally { submittingRef.current = false; setSubmitting(false); }
+    finally {
+      submittingRef.current = false; setSubmitting(false);
+      if (mounted.current && !hasLoaded.current) void refreshPendingMeetings(true);
+      if (mounted.current && activeTabRef.current === 'responses' && !hasVerifiedData.current) void refreshVerifiedMeetings(true);
+    }
   };
 
   const openLeadHistory = async (lead: LeadResponse) => {
@@ -719,25 +929,27 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const metricsBlock = <View style={styles.metrics}><Metric icon="clock-outline" value={pending.length} label="To review" tone="blue" /><Metric icon="account-outline" value={taskSalesPeople} label="Sales people" tone="orange" /></View>;
   const syncBlock = <View style={[styles.syncControls, compact && styles.syncControlsCompact]}><Pressable disabled={refreshing || submitting} onPress={() => void load(true)} style={({ pressed }) => [styles.syncButton, (refreshing || submitting) && styles.disabled, pressed && styles.pressed]}><Icon source="refresh" size={17} color="#3156C8" /><Text style={styles.refreshText}>Sync data</Text></Pressable><AutoRefreshBadge tab={tab} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /></View>;
   const subtitle = tab === 'today' ? `Showing ${visibleTodayMeetings.length} of ${pending.length} meetings`
-    : tab === 'responses' ? `Showing ${visibleVerifiedMeetings.length} of ${verified.length} verified meetings`
+    : tab === 'responses' ? `Showing ${visibleVerifiedMeetings.length} of ${verifiedTotal} verified meetings | 100 per page`
     : tab === 'tasks' ? `Showing ${filteredTasks.length} of ${taskRecords.length} active tasks`
     : tab === 'assignedLeads' ? `Showing ${visibleAssignedLeads.length} of ${assignedLeads.length} assigned leads`
     : 'Create a physical lead and assign it to a sales person';
   const mobileMeetings = tab === 'responses' ? visibleVerifiedMeetings : visibleTodayMeetings;
-  const mobileMeetingPages = Math.max(1, Math.ceil(mobileMeetings.length / 25));
+  const meetingPageSize = tab === 'responses' ? 100 : 25;
+  const mobileMeetingPages = Math.max(1, Math.ceil((tab === 'responses' ? verifiedTotal : mobileMeetings.length) / meetingPageSize));
   const safeMobilePage = Math.min(mobileMeetingPage, mobileMeetingPages - 1);
-  useEffect(() => { setMobileMeetingPage(0); }, [tab, responseSearch, responseColumnFilters, todayColumnFilters]);
-  const mobilePageItems = mobileMeetings.slice(safeMobilePage * 25, (safeMobilePage + 1) * 25);
+  useEffect(() => { setMobileMeetingPage(0); }, [tab, debouncedResponseSearch, responseColumnFilters, todayColumnFilters]);
+  const mobilePageItems = tab === 'responses' ? visibleVerifiedMeetings : mobileMeetings.slice(safeMobilePage * meetingPageSize, (safeMobilePage + 1) * meetingPageSize);
   const hasAssignedFilters = Boolean(assignedSearch || coordinatorFilter || assignedSalesPersonFilter || assignedDateRange.from || assignedDateRange.to);
   const clearAssignedFilters = () => { setAssignedSearch(''); setCoordinatorFilter(''); setAssignedSalesPersonFilter(''); setAssignedDateRange({ from: '', to: '' }); };
   const contentLoading = tab === 'assign' ? false : tab === 'today' ? pendingLoading : tab === 'responses' ? verifiedLoading : loading;
   const contentLoadingProgress = tab === 'today' ? pendingLoadingProgress : tab === 'responses' ? verifiedLoadingProgress : loadingProgress;
   const contentError = tab === 'assign' ? null : tab === 'today' ? pendingLoadError : tab === 'responses' ? verifiedLoadError : error;
+  const verifiedListBusy = tab === 'responses' && !verifiedLoading && !contentError && verifiedSearching;
 
   return <View style={[styles.page, compact && styles.pageCompact]}>
     <View style={styles.topSection}>
       {compact ? <MobileWorkspaceHeader hideTabs pendingCount={pending.length} salesPeopleCount={taskSalesPeople} tab={tab} onTabChange={setTab} onSync={() => void load(true)} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /> : <View style={styles.workspaceHeader}>{metricsBlock}<View style={[styles.tabs, styles.workspaceTabs]}>{TABS.map(renderTab)}</View>{syncBlock}</View>}
-      {refreshError ? <Text style={styles.error}>Sync failed. Retrying automatically.</Text> : null}
+      {refreshError ? <Text style={styles.error}>{tab === 'responses' ? refreshError : 'Sync failed. Retrying automatically.'}</Text> : null}
     </View>
     <View style={styles.contentPanel}>
       <View style={[styles.contentHeading, compact && { paddingHorizontal: 10, paddingVertical: 7 }]}>
@@ -746,10 +958,15 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
             <Text style={[styles.contentTitle, compact && { fontSize: 16, lineHeight: 20 }]}>{TABS.find((item) => item.key === tab)?.label}</Text>
             <Text style={[styles.contentSubtitle, compact && { fontSize: 11, lineHeight: 15 }]}>{subtitle}</Text>
           </View>
-          {tab === 'responses' ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, ...(compact ? { width: '100%' } : { flex: 1 }) }}>
-            <TextInput value={responseSearch} onChangeText={setResponseSearch} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
-            <VerifiedMeetingsExportButton compact={compact} busy={exportingVerified} disabled={exportingVerified || contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length} onExport={() => void exportVerifiedMeetings()} />
-          </View> : null}
+          {tab === 'responses' ? <VerifiedMeetingSearchControls
+            value={debouncedResponseSearch}
+            compact={compact}
+            busy={exportingVerified}
+            disabled={exportingVerified || verifiedSearching || verifiedRefreshInFlight.current || !hasVerifiedData.current || contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length}
+            onSearch={applyVerifiedSearch}
+            onTyping={cancelVerifiedSearch}
+            onExport={startVerifiedExport}
+          /> : null}
           {tab === 'tasks' && !loading && !error ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
           {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
             <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
@@ -763,6 +980,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {tab === 'assignedLeads' && exportingAssignedLeads ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{assignedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && assignedExportError ? <Text accessibilityRole="alert" style={styles.error}>{assignedExportError}</Text> : null}
       {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
+      <View style={styles.verifiedResultsViewport}>
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
         <View style={styles.taskStickyHeader}>{!compact && !loading && !error && !tabLoading.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
         <View>
@@ -771,25 +989,28 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           {!loading && !tabLoading.tasks && !tabLoadingError.tasks && !error ? <><Cards taskOnly items={pagedTasks} empty="No meeting tasks match these filters." />{!compact ? <Pagination page={taskPage} total={filteredTasks.length} onPageChange={setTaskPage} /> : null}</> : null}
         </View>
       </ScrollView> : <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={tab === 'responses'} stickyHeaderIndices={tab === 'responses' ? [0] : undefined}>
-        <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} filters={responseColumnFilters} onFiltersChange={setResponseColumnFilters} /> : null}</View>
+        <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
         {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
-        {contentLoading ? <State key={tab} loading progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message={tab === 'today' ? '' : tab === 'responses' ? 'Loading verified meetings...' : ''} onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading progress={tabLoadingProgress.assignedLeads ?? 0} message="Loading assigned leads..." onProgressComplete={() => setTabLoading((current) => ({ ...current, assignedLeads: false }))} /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
-        {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate items={compact ? mobilePageItems : visibleTodayMeetings} empty="No meetings are pending Process Coordinator verification." action="Verify Details" onOpen={openVerify} /> : null}
-        {!contentLoading && !contentError && tab === 'responses' ? <Cards items={compact ? mobilePageItems : visibleVerifiedMeetings} empty="No meetings have been verified by the Sales Coordinator yet." action="Details" onOpen={setSelected} verified /> : null}
+        {contentLoading ? <State key={tab} loading simple={tab === 'today' || tab === 'responses'} progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message="" onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading progress={tabLoadingProgress.assignedLeads ?? 0} message="Loading assigned leads..." onProgressComplete={() => setTabLoading((current) => ({ ...current, assignedLeads: false }))} /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
+        {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate items={compact ? mobilePageItems : visibleTodayMeetings} empty={pendingRefreshInFlight.current && !hasLoaded.current ? 'Loading remaining pending meetings...' : 'No meetings are pending Process Coordinator verification.'} action="Verify Details" onOpen={openVerify} /> : null}
+        {!contentLoading && !contentError && tab === 'responses' ? <View pointerEvents={verifiedListBusy ? 'none' : 'auto'} accessibilityElementsHidden={verifiedListBusy} style={verifiedListBusy ? styles.verifiedRowsLoading : undefined}><Cards items={mobilePageItems} empty="No meetings have been verified by the Sales Coordinator yet." action="Details" onOpen={openVerify} verified /></View> : null}
         {!contentLoading && !contentError && tab === 'assign' ? <AssignLeadForm compact={compact} form={assignForm} setForm={setAssignForm} assigning={assigning} message={assignMessage} salesPersonNamesByCode={salesPersonNamesByCode} onSubmit={() => void assignLead()} /> : null}
         {!loading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !error && tab === 'assignedLeads' ? <><AssignedLeadCards leads={pagedAssignedLeads} onOpen={openLeadHistory} />{!compact ? <Pagination page={assignedLeadsPage} total={visibleAssignedLeads.length} onPageChange={setAssignedLeadsPage} /> : null}</> : null}
       </ScrollView>}
-      {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
+      {verifiedListBusy ? <View style={[styles.verifiedListOverlay, !compact && { top: 44 }]} accessibilityLiveRegion="polite"><View style={styles.verifiedListLoader}><ActivityIndicator accessibilityLabel="Loading verified meetings" size="large" color="#3156C8" /></View></View> : null}
+      </View>
+      {!compact && tab === 'responses' && !contentLoading && !contentError ? <Pagination pageSize={100} page={safeMobilePage} total={verifiedTotal} onPageChange={setMobileMeetingPage} /> : null}
+      {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={tab === 'responses' ? 100 : 25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : tab === 'responses' ? verifiedTotal : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
     </View>
     <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
-      {selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
-        <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} />
+      {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color="#334155" /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
+        <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onClose={closeVerification} />
       ) : <>
       <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>
       <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>
         {selected ? <Details meeting={selected} visitOnly={isNotConductedMeeting(selected)} hideMeetingDate={tab === 'today'} /> : null}
         {tab === 'responses' && selected ? selected.isClientMeeting ? <ClientVerificationDetails meeting={selected} /> : <VerificationDetails meeting={selected} />
-          : selected?.isClientMeeting ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} submitting={submitting} onSubmit={() => void verify()} />
+          : selected?.isClientMeeting ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} />
           : null}
       </ScrollView>
       </>}

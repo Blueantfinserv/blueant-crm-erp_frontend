@@ -1,29 +1,39 @@
-import { publishClientMeetingChange } from '../utils/clientMeetingChanges';
+import { publishClientMeetingChange,subscribeClientMeetingChanges } from '../utils/clientMeetingChanges';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
 import type { ClientMeetingResponse, ClientMeetingUpdateRequest, ClientMeetingVerificationPage, ClientMeetingVerificationRequest, ClientProfileResponse } from '../types/crm';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
 type ApiResponse<T> = { success?: boolean; message?: string; data?: T };
+export type ClientVerificationSearchRequest = {
+  keyword?: string; employeeRole?: string; employeeName?: string; employeeCode?: string;
+  meetingCode?: string; clientName?: string; mobileNumber?: string;
+  fromDate?: string; toDate?: string; verificationStatus?: string;
+  businessGenerated?: string; businessType?: string;
+};
 
-const fetchGet = async <T>(path: string): Promise<T> => {
+const fetchGet = async <T>(path: string, signal?: AbortSignal, expectedScope?: string | null, payload?: unknown): Promise<T> => {
   const token = await SecureStorageService.getToken();
   if (!token) throw new Error('Authentication token is unavailable.');
+  if (expectedScope !== undefined && (SecureStorageService.getSessionScope?.() ?? token) !== expectedScope) throw Object.assign(new Error('Authentication session changed.'), { status: 401 });
   let response: Response;
   try {
     response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}${path}`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+      signal, ...(payload === undefined ? {} : { method: 'POST', body: JSON.stringify(payload) }),
+      headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}`, ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
     }));
-  } catch {
+  } catch (error) {
+    if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw abortError();
     throw Object.assign(new Error('Network unavailable. Please check your internet connection.'), { transientNetwork: true });
   }
   const body = await response.json().catch(() => null) as ApiResponse<T> | null;
+  checkAbort(signal);
   if (!response.ok || body?.success !== true || body.data === undefined) {
     const retryAfter = response.headers.get('Retry-After');
     const seconds = retryAfter === null ? NaN : Number(retryAfter);
     const delay = Number.isFinite(seconds) ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
     if (response.status === 429) cooldownUntil = Math.max(cooldownUntil, Date.now() + Math.max(60_000, delay || 0));
-    throw Object.assign(new Error(response.status === 429 ? 'Meeting sync is temporarily paused. Retrying automatically.' : body?.message ?? `Client meeting request failed (${response.status}).`),
+    throw Object.assign(new Error(body?.message ?? (response.status === 429 ? 'Meeting sync is temporarily paused. Retrying automatically.' : `Client meeting request failed (${response.status}).`)),
       { status: response.status, retryAfterMs: Number.isFinite(delay) ? Math.max(0, delay) : 0 });
   }
   return body.data;
@@ -34,30 +44,65 @@ const MAX_ACTIVE_READS = 4;
 let activeReadCount = 0;
 const waitingReads: (() => void)[] = [];
 let cooldownUntil = 0;
-const acquireRead = () => new Promise<void>(resolve => {
-  if (activeReadCount < MAX_ACTIVE_READS) { activeReadCount++; resolve(); }
-  else waitingReads.push(resolve);
+const abortError = () => Object.assign(new Error('Request cancelled.'), { name: 'AbortError' });
+const checkAbort = (signal?: AbortSignal) => { if (signal?.aborted) throw abortError(); };
+const acquireRead = (signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) { reject(abortError()); return; }
+  if (activeReadCount < MAX_ACTIVE_READS) { activeReadCount++; resolve(); return; }
+  const start = () => { signal?.removeEventListener('abort', cancel); resolve(); };
+  const cancel = () => { const index = waitingReads.indexOf(start); if (index >= 0) waitingReads.splice(index, 1); reject(abortError()); };
+  waitingReads.push(start);
+  signal?.addEventListener('abort', cancel, { once: true });
 });
-const releaseRead = () => {
-  const next = waitingReads.shift();
-  if (next) next();
-  else activeReadCount--;
-};
-const activeReads = new Map<string, Promise<unknown>>();
-const get = <T>(path: string): Promise<T> => {
-  // Include the session token in the key so reads cannot be reused across accounts.
+const releaseRead = () => { const next = waitingReads.shift(); if (next) next(); else activeReadCount--; };
+type ReadFlight = { controller: AbortController; consumers: Set<symbol>; promise: Promise<unknown> };
+const activeReads = new Map<string, ReadFlight>();
+const cache = new Map<string, { value: unknown; expires: number }>();
+let cacheScope: string | null = null;
+let cacheGeneration = 0;
+const clearCoordinatorCache = () => { cache.clear(); cacheGeneration++; };
+subscribeClientMeetingChanges?.(clearCoordinatorCache);
+SecureStorageService.subscribeSessionChanges?.(() => { clearCoordinatorCache(); cooldownUntil = 0; });
+const get = <T>(path: string, signal?: AbortSignal, revision?: string, payload?: unknown): Promise<T> => {
   return SecureStorageService.getToken().then(token => {
-    const key = `${token}:${path}`;
-    const existing = activeReads.get(key);
-    if (existing) return existing as Promise<T>;
-    const request = acquireRead().then(async () => {
+    checkAbort(signal);
+    const scope = SecureStorageService.getSessionScope?.() ?? token;
+    if (cacheScope !== scope) { clearCoordinatorCache(); cacheScope = scope; cooldownUntil = 0; }
+    const cacheKey = JSON.stringify([scope, path, payload, revision]);
+    const cacheable = revision !== undefined && revision !== 'pc-profile' && revision !== 'pc-autofill';
+    const cached = cacheable ? cache.get(cacheKey) : undefined;
+    if (cached && cached.expires > Date.now()) return cached.value as T;
+    const key = JSON.stringify([scope, cacheGeneration, path, payload]);
+    let flight = activeReads.get(key);
+    const generation = cacheGeneration;
+    if (!flight || flight.controller.signal.aborted) {
+    const controller = new AbortController();
+    const owned = { controller, consumers: new Set<symbol>(), promise: Promise.resolve(undefined as unknown) };
+    const sharedSignal = controller.signal;
+    owned.promise = acquireRead(sharedSignal).then(async () => {
       try {
+        checkAbort(sharedSignal);
         if (Date.now() < cooldownUntil) throw Object.assign(new Error('Meeting sync is temporarily paused. Retrying automatically.'), { status: 429, retryAfterMs: cooldownUntil - Date.now() });
-        return await fetchGet<T>(path);
+        const value = await fetchGet<T>(path, sharedSignal, scope, payload);
+        checkAbort(sharedSignal);
+        if ((SecureStorageService.getSessionScope?.() ?? await SecureStorageService.getToken()) !== scope) throw Object.assign(new Error('Authentication session changed.'), { status: 401 });
+        if (cacheable && cacheScope === scope && generation === cacheGeneration) {
+          if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
+          cache.set(cacheKey, { value, expires: Date.now() + 5 * 60_000 });
+        }
+        return value;
       } finally { releaseRead(); }
     });
-    activeReads.set(key, request);
-    return request.finally(() => { if (activeReads.get(key) === request) activeReads.delete(key); });
+    owned.promise = owned.promise.finally(() => { if (activeReads.get(key) === owned) activeReads.delete(key); });
+    activeReads.set(key, owned); flight = owned;
+    }
+    const shared = flight, consumer = Symbol(); shared.consumers.add(consumer);
+    return new Promise<T>((resolve, reject) => {
+      const cleanup = () => { signal?.removeEventListener('abort', cancel); shared.consumers.delete(consumer); };
+      const cancel = () => { cleanup(); if (!shared.consumers.size) shared.controller.abort(); reject(abortError()); };
+      signal?.addEventListener('abort', cancel, { once: true });
+      shared.promise.then(value => { cleanup(); try { checkAbort(signal); resolve(value as T); } catch (error) { reject(error); } }, error => { cleanup(); reject(error); });
+    });
   });
 };
 
@@ -84,6 +129,10 @@ const post = async <T>(path: string, payload: unknown): Promise<T> => {
 const meetingClients = new Map<string, string>();
 
 export const clientMeetingApi = {
+  clearCoordinatorCache,
+  searchVerifications(criteria: ClientVerificationSearchRequest, page = 0, size = 100, signal?: AbortSignal): Promise<ClientMeetingVerificationPage> {
+    return get(`/v1/client-meetings/verification/search?page=${page}&size=${size}`, signal, undefined, criteria);
+  },
   async getBusinessOptions(): Promise<string[]> {
     const values = await get<unknown>('/v1/client-meetings/verification/business-options');
     if (!Array.isArray(values) || values.some(value => typeof value !== 'string')) throw new Error('Business options could not be loaded. Please retry.');
@@ -91,26 +140,27 @@ export const clientMeetingApi = {
     if (!options.length) throw new Error('No business options are currently available. Please retry.');
     return options;
   },
-  getPendingVerification(page = 0, size = 100): Promise<ClientMeetingVerificationPage> {
-    return get<ClientMeetingVerificationPage>(`/v1/client-meetings/verification/pending?page=${page}&size=${size}`);
+  getPendingVerification(page = 0, size = 100, signal?: AbortSignal): Promise<ClientMeetingVerificationPage> {
+    return get<ClientMeetingVerificationPage>(`/v1/client-meetings/verification/pending?page=${page}&size=${size}`, signal);
   },
-  getVerifiedVerification(page = 0, size = 100): Promise<ClientMeetingVerificationPage> {
-    return get<ClientMeetingVerificationPage>(`/v1/client-meetings/verification/verified?page=${page}&size=${size}`);
+  getVerifiedVerification(page = 0, size = 100, signal?: AbortSignal, revision?: string): Promise<ClientMeetingVerificationPage> {
+    return get<ClientMeetingVerificationPage>(`/v1/client-meetings/verification/verified?page=${page}&size=${size}`, signal, revision);
   },
-  getMeeting(meetingCode: string): Promise<ClientMeetingResponse> {
-    return get<ClientMeetingResponse>(`/v1/client-meetings/${encodeURIComponent(meetingCode)}`).then(meeting => {
+  getMeeting(meetingCode: string, signal?: AbortSignal, revision?: string): Promise<ClientMeetingResponse> {
+    return get<ClientMeetingResponse>(`/v1/client-meetings/${encodeURIComponent(meetingCode)}`, signal, revision).then(meeting => {
       if (meeting.clientCode) meetingClients.set(meetingCode, meeting.clientCode);
       return meeting;
     });
   },
-  getByClientCode(clientCode: string): Promise<ClientMeetingResponse[]> {
-    return get<ClientMeetingResponse[]>(`/v1/client-meetings/client/${encodeURIComponent(clientCode)}`);
+  getByClientCode(clientCode: string, signal?: AbortSignal, revision?: string): Promise<ClientMeetingResponse[]> {
+    return get<ClientMeetingResponse[]>(`/v1/client-meetings/client/${encodeURIComponent(clientCode)}`, signal, revision);
   },
-  getProfile(clientCode: string): Promise<ClientProfileResponse> {
-    return get<ClientProfileResponse>(`/v1/clients/${encodeURIComponent(clientCode)}/profile`);
+  getProfile(clientCode: string, signal?: AbortSignal, revision?: string): Promise<ClientProfileResponse> {
+    return get<ClientProfileResponse>(`/v1/clients/${encodeURIComponent(clientCode)}/profile`, signal, revision);
   },
   verify(meetingCode: string, payload: ClientMeetingVerificationRequest): Promise<ClientMeetingResponse> {
     return post<ClientMeetingResponse>(`/v1/client-meetings/verification/${encodeURIComponent(meetingCode)}/verify`, payload).then(meeting => {
+      clearCoordinatorCache();
       publishClientMeetingChange(meeting.clientCode ?? meetingClients.get(meetingCode));
       return meeting;
     });
@@ -118,6 +168,6 @@ export const clientMeetingApi = {
   async update(clientCode: string, payload: ClientMeetingUpdateRequest): Promise<ClientMeetingResponse> {
     const token = await SecureStorageService.getToken(); if (!token) throw new Error('Authentication token is unavailable.');
     let response: Response; try { response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}/v1/clients/${encodeURIComponent(clientCode)}/meetings/update`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(payload) })); } catch { throw new Error('Network unavailable. Please check your internet connection.'); }
-    const body = await response.json().catch(() => null) as ApiResponse<ClientMeetingResponse> | null; if (!response.ok || body?.success !== true || !body.data) throw new Error(body?.message ?? `Client meeting update failed (${response.status}).`); publishClientMeetingChange(body.data.clientCode ?? clientCode); return body.data;
+    const body = await response.json().catch(() => null) as ApiResponse<ClientMeetingResponse> | null; if (!response.ok || body?.success !== true || !body.data) throw new Error(body?.message ?? `Client meeting update failed (${response.status}).`); clearCoordinatorCache(); publishClientMeetingChange(body.data.clientCode ?? clientCode); return body.data;
   },
 };

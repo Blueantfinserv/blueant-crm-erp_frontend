@@ -21,13 +21,13 @@ export function MobileMeetingCards({ items, action, verified, onOpen, hideMobile
             {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={`${verified ? 'Details' : 'Verify'} for ${show(meeting.clientName)}`} onPress={() => onOpen(meeting)} style={[mobile.verify, verified && mobile.detailsButton]}><Text style={[mobile.verifyText, verified && mobile.detailsText]}>{verified ? 'Details' : 'Verify'}</Text><Icon source="chevron-right" size={15} color={verified ? '#0F766E' : '#4338CA'} /></Pressable> : null}
           </View>
         </View>
-        {verified ? <View style={mobile.dateRow}><View style={mobile.dateCell}><Text style={mobile.dateLabel}>Meeting date</Text><Text style={mobile.meta}>{show(meeting.meetingDate)}</Text></View><View style={mobile.dateCell}><Text style={mobile.dateLabel}>Next plan date</Text><Text style={mobile.meta}>{show(meeting.nextMeetingDate)}</Text></View></View> : null}
+        {verified ? <View style={mobile.dateRow}><View style={mobile.dateCell}><Text style={mobile.dateLabel}>Meeting date</Text><Text style={mobile.meta}>{show(meeting.meetingDate)}</Text></View><View style={mobile.dateCell}><Text style={mobile.dateLabel}>Next plan date</Text><Text style={mobile.meta}>{show(meeting.nextMeetingDate ?? meeting.nextFollowupDate)}</Text></View></View> : null}
       </View>
     </View>;
     const content = <><View style={mobile.copy}>
       <View style={mobile.top}><Text numberOfLines={1} style={mobile.name}>{show(meeting.clientName)}</Text><Text numberOfLines={1} style={mobile.type}>{show(meeting.meetingTitle ?? meeting.meetingType)}</Text></View>
       <Text numberOfLines={1} style={mobile.meta}>{show(meeting.employeeName)}{!hideMobileNumber ? `  |  ${show(maskedMobile(meeting.mobileNumber))}` : ''}</Text>
-      <Text numberOfLines={1} style={mobile.dates}>{verified ? `Verified: ${show(meeting.verifiedBy)}  |  ` : ''}{show(meeting.meetingDate)}{meeting.nextMeetingDate ? `  >  ${meeting.nextMeetingDate}` : ''}</Text>
+      <Text numberOfLines={1} style={mobile.dates}>{verified ? `Verified: ${show(meeting.verifiedBy)}  |  ` : ''}{show(meeting.meetingDate)}{(meeting.nextMeetingDate ?? meeting.nextFollowupDate) ? `  >  ${meeting.nextMeetingDate ?? meeting.nextFollowupDate}` : ''}</Text>
     </View>{onOpen ? <View style={mobile.chevron}><Icon source="chevron-right" size={19} color="#4F46E5" /></View> : null}</>;
     const key = meeting.meetingCode ?? meeting.id ?? index;
     const rowStyle = [mobile.row, index % 2 === 1 && mobile.alternate];

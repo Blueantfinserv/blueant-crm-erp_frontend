@@ -28,7 +28,7 @@ const getBackendMessage = (payload: unknown): string | null => {
 };
 
 export const leadSearchApi = {
-  search: async (requestBody: LeadSearchRequest): Promise<ApiResponsePageResponseLeadResponse> => {
+  search: async (requestBody: LeadSearchRequest, signal?: AbortSignal): Promise<ApiResponsePageResponseLeadResponse> => {
     const accessToken = await SecureStorageService.getToken();
     if (!accessToken) {
       throw new LeadSearchApiError('Authentication token is unavailable.', 'UNAUTHENTICATED');
@@ -39,7 +39,7 @@ export const leadSearchApi = {
     let response: Response;
     try {
       response = await requestWithSessionRefresh(accessToken, (token) => fetch(`${API_BASE_URL}/v1/leads/search?page=${page}&size=${size}`, {
-        method: 'POST',
+        signal, method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -47,7 +47,8 @@ export const leadSearchApi = {
         },
         body: JSON.stringify(requestBody),
       }));
-    } catch {
+    } catch (cause) {
+      if (signal?.aborted || cause instanceof Error && cause.name === 'AbortError') throw Object.assign(new Error('Request cancelled.'), { name: 'AbortError' });
       throw new LeadSearchApiError(
         'Network unavailable. Please check your internet connection.',
         'NETWORK_ERROR',

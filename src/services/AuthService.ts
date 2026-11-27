@@ -168,8 +168,9 @@ export class AuthService {
   }
 
   private async performRefresh(generation: number) {
+    const session = SecureStorageService.getSessionScope();
     const refreshToken = await SecureStorageService.getRefreshToken();
-    if (!refreshToken || generation !== this.operationGeneration) {
+    if (!refreshToken || generation !== this.operationGeneration || session !== SecureStorageService.getSessionScope()) {
       if (generation === this.operationGeneration) {
         this.setState({ isInitialized: true, isLoading: false, isRefreshing: false });
       }
@@ -179,7 +180,7 @@ export class AuthService {
     this.setState({ isRefreshing: true, error: null });
     try {
       const response = await authApi.refreshToken(refreshToken);
-      if (generation !== this.operationGeneration) return;
+      if (generation !== this.operationGeneration || session !== SecureStorageService.getSessionScope()) return;
       const rememberMe = await SecureStorageService.getRememberMe();
       const tokens: AuthTokens = {
         accessToken: response.accessToken,
@@ -192,7 +193,9 @@ export class AuthService {
       // A stored profile can become stale when an employee's role or permissions change.
       // Always resolve the current identity from the freshly refreshed access token.
       const user = await authApi.getCurrentUser(tokens.accessToken);
-      await SecureStorageService.saveToken(tokens, user, rememberMe);
+      if (generation !== this.operationGeneration || session !== SecureStorageService.getSessionScope()) return;
+      await SecureStorageService.saveToken(tokens, user, rememberMe, true);
+      if (session !== SecureStorageService.getSessionScope()) return;
       if (generation !== this.operationGeneration) {
         await SecureStorageService.removeToken();
         return;
@@ -208,7 +211,7 @@ export class AuthService {
         error: null,
       });
     } catch (error) {
-      if (generation !== this.operationGeneration) return;
+      if (generation !== this.operationGeneration || session !== SecureStorageService.getSessionScope()) return;
       await SecureStorageService.removeToken();
       this.setState({
         ...initialState,

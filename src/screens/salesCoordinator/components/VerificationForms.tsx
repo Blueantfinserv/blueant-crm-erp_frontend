@@ -48,9 +48,9 @@ export const verificationPopupCss = `
 #blueant-verification-fields input { min-width: 0; height: 40px !important; box-sizing: border-box; }
 `;
 
-export function LeadVerificationPopup({ meeting, form, setForm, submitError, submitting, onSubmit, onClose }: {
+export function LeadVerificationPopup({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose }: {
   meeting: MeetingResponse; form: VerificationForm; setForm: React.Dispatch<React.SetStateAction<VerificationForm>>;
-  submitError: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void;
+  submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   // Browser zoom viewport ko chhota karta hai. Isliye layout sirf real mobile width par stack hota hai.
@@ -66,7 +66,7 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, sub
       {Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}
       <MobileDetailSection title="Client information and location"><Details meeting={meeting} visitOnly={visitOnly} presentation="sidebar" /></MobileDetailSection>
       <Details meeting={meeting} visitOnly={visitOnly} presentation="summary" hideMeetingDate />
-      <View style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: 14, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text><View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</View>
+      <View style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: 14, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</View>
     </ScrollView>
     <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View>
   </View>;
@@ -88,6 +88,7 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, sub
         <View style={popupStyles.formCard}>
           <View style={popupStyles.formHeading}><Icon source="file-document-outline" size={20} color="#2563EB" /><Text style={popupStyles.formTitle}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text></View>
           {visitOnly ? <Text style={styles.help}>Confirm only the date and time of this visited-but-not-met record.</Text> : null}
+          {autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}
           <View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map((field) => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>
           {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
         </View>
@@ -99,7 +100,7 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, sub
   </Container>;
 }
 
-export function ClientVerificationFields({ meeting, form, setForm, submitError, submitting, onSubmit, onClose }: { onClose?: () => void; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; submitting: boolean; onSubmit: () => void }) {
+export function ClientVerificationFields({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose }: { onClose?: () => void; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void }) {
   const { isDark } = useAppTheme();
   const compact = useWindowDimensions().width < (onClose ? 1000 : POPUP_STACK_WIDTH);
   const notConducted = isNotConductedMeeting(meeting);
@@ -168,13 +169,13 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
           {!workspace ? selectedBusinessDetails() : null}
         </View> : null;
   if (onClose) {
-    const fields = <View style={styles.formGrid}>
+    const fields = <>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View style={styles.formGrid}>
       {notConducted ? dateField('Meeting Date', 'meetingDate') : <>
         {dateField('Meeting Date', 'newMeetingDate')}{meetingTime}{select('BlueAnt App Used', 'blueantAppUsed', ['YES', 'NO'])}
         {select('Along With', 'aloneWith', ['SELF', 'SOMEONE'])}{select('Business/Service Request', 'businessGenerated', ['YES', 'NO'])}
         {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><TextInput value={form.personName} onChangeText={value => update('personName', value)} placeholder="Person name" style={styles.input} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
       </>}
-    </View>;
+    </View></>;
     return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
       categories={!notConducted ? categories ?? <View style={verificationStyles.investmentPanel}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={styles.help}>Select Yes under Business/Service Request to add categories.</Text></View> : null}
       amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color="#4F46E5" /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
@@ -184,6 +185,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
   return <View style={[styles.formSection, verificationStyles.section]}>
     <Text style={styles.sectionTitle}>{notConducted ? 'Client Meeting Not Conducted' : 'Client PC Verification'}</Text>
     <Text style={styles.help}>{notConducted ? 'Confirm the meeting date, remarks and next follow-up plan.' : 'Complete the Client Meeting verification details.'}</Text>
+    {autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}
     <View style={styles.formGrid}>
       {notConducted ? <>{dateField('Meeting Date', 'meetingDate')}{remarksField}</> : <>
         {dateField('Meeting Date', 'newMeetingDate')}{meetingTime}{select('BlueAnt App Used', 'blueantAppUsed', ['YES', 'NO'])}

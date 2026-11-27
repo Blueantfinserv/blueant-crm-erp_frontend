@@ -96,15 +96,26 @@ const request = async <T>(
   return payload.data;
 };
 
-const loadRoleTargets = async (role: 'RELATIONSHIP_MANAGER' | 'SALES_COORDINATOR', roleId: number, baseUrl: string) => {
+const loadRoleTargets = async (
+  role: 'RELATIONSHIP_MANAGER' | 'SALES_COORDINATOR',
+  roleId: number,
+  baseUrl: string,
+  onTargets?: (targets: CrmAssignmentTarget[]) => void,
+) => {
   const body = { keyword: '', departmentId: null, designationId: null, teamId: null, roleId, reportingManagerId: null, status: 'ACTIVE', page: 0, size: 100 };
   const firstPage = await request<UserPage>('/v1/users/search', { method: 'POST', body: JSON.stringify(body) }, baseUrl);
-  const rest = await Promise.all(Array.from({ length: Math.max(0, (firstPage.totalPages ?? 1) - 1) }, (_, index) => (
-    request<UserPage>('/v1/users/search', { method: 'POST', body: JSON.stringify({ ...body, page: index + 1 }) }, baseUrl)
-  )));
-  return [firstPage, ...rest].flatMap((page) => page.content ?? [])
+  const targetsFor = (page: UserPage) => (page.content ?? [])
     .filter((user): user is Required<Pick<UserSummary, 'id' | 'employeeCode' | 'fullName'>> & UserSummary => Boolean(user.id && user.employeeCode && user.fullName))
     .map((user) => ({ id: user.id, employeeCode: user.employeeCode, fullName: user.fullName, role }));
+  const firstTargets = targetsFor(firstPage);
+  onTargets?.(firstTargets);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, (firstPage.totalPages ?? 1) - 1) }, async (_, index) => {
+    const page = await request<UserPage>('/v1/users/search', { method: 'POST', body: JSON.stringify({ ...body, page: index + 1 }) }, baseUrl);
+    const targets = targetsFor(page);
+    onTargets?.(targets);
+    return targets;
+  }));
+  return [firstTargets, ...rest].flat();
 };
 
 export const crmAssignmentApi = {
@@ -210,12 +221,12 @@ export const crmAssignmentApi = {
     const pages = [first, ...await Promise.all(Array.from({ length: Math.max(0, Math.min((first.totalPages ?? 1) - 1, 19)) }, (_, index) => request<ClientPage>(`/v1/clients?page=${index + 1}&size=100`)))];
     return pages.flatMap((page) => page.content ?? []).find((client) => client.mobileNumber?.replace(/\D/g, '') === digits) ?? null;
   },
-  getTargets: async (): Promise<CrmAssignmentTarget[]> => {
+  getTargets: async (onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => {
     const roles = await request<RoleSummary[]>('/v1/roles', {}, CRM_CLIENT_LIST_BASE_URL);
     const targetRoles = roles
       .filter((role): role is RoleSummary & { id: number } => Boolean(role.id) && ['RELATIONSHIP_MANAGER', 'SALES_COORDINATOR'].includes(roleCode(role.roleCode ?? role.roleName)))
       .map((role) => ({ id: role.id, code: roleCode(role.roleCode ?? role.roleName) as CrmAssignmentTarget['role'] }));
-    const groups = await Promise.all(targetRoles.map(({ id, code }) => loadRoleTargets(code, id, CRM_CLIENT_LIST_BASE_URL)));
+    const groups = await Promise.all(targetRoles.map(({ id, code }) => loadRoleTargets(code, id, CRM_CLIENT_LIST_BASE_URL, onTargets)));
     return groups.flat();
   },
   assign: (leadCode: string, salesPersonEmployeeCode: string) => request<CrmAssignmentResponse>(`/v1/Leads_assign/${encodeURIComponent(leadCode)}/assign`, {
@@ -231,6 +242,7 @@ export const crmAssignmentApi = {
     return request<ClientDocumentUploadResponse>(`/v1/clients/documents/upload?documentType=${encodeURIComponent(documentType)}`, { method: 'POST', body });
   },
   getFamily: (familyCode: string) => request<FamilyDetailResponse>(`/v1/client-families/${encodeURIComponent(familyCode)}`),
+  getVerifiedSearchClientsPage: (page = 0, size = 500, signal?: AbortSignal) => request<CrmClientPage>(`/v1/clients?page=${page}&size=${size}`, { signal }, API_BASE_URL, parseCrmClientPage),
   getFamilyClientsPage: (page = 0) => request<CrmClientPage>(`/v1/clients?page=${page}&size=100`, {}, API_BASE_URL, parseCrmClientPage),
   getFamilyClientProfile: (clientCode: string) => request<ClientProfileResponse>(`/v1/clients/${encodeURIComponent(clientCode)}/profile`),
   createFamily: (familyName: string, initialHeadClientId?: number, initialHeadRelationship: FamilyRelationship = 'SELF') => request<FamilyDetailResponse>('/v1/client-families', { method: 'POST', body: JSON.stringify({ familyName, ...(initialHeadClientId ? { initialHeadClientId, initialHeadRelationship } : {}) }) }),

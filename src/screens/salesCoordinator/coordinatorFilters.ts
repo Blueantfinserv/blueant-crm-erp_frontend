@@ -12,7 +12,11 @@ export const filterMeetingRecords = (items: readonly MeetingResponse[], filters:
     return (!from || date >= from) && (!to || date <= to);
   }
   const choices = filter?.split('|').filter(Boolean) ?? [];
-  const current = String(key === 'meetingTitle' ? meeting.meetingTitle ?? meeting.meetingType ?? '' : key === 'employeeRole' ? meetingRole(meeting) : meeting[key as keyof MeetingResponse] ?? '').toLowerCase();
+  const current = String(key === 'meetingTitle' ? meeting.meetingTitle ?? meeting.meetingType ?? ''
+    : key === 'employeeRole' ? meetingRole(meeting)
+      : key === 'aloneWith' ? meeting.aloneWith ?? meeting.meetingWith
+        : key === 'nextMeetingDate' ? meeting.nextMeetingDate ?? meeting.nextFollowupDate
+          : meeting[key as keyof MeetingResponse] ?? '').toLowerCase();
   return !choices.length || choices.some((choice) => {
     const selected = choice.toLowerCase();
     if (key === 'meetingConducted') return current === selected;

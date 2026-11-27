@@ -84,9 +84,9 @@ export function TaskToolbar({ search, onSearch, status, onStatus }: { search: st
   return <View style={[styles.taskToolbar, styles.taskToolbarHeader, compact && { width: '100%', alignItems: 'stretch', flexDirection: 'column', gap: 8 }]}><TextInput value={search} onChangeText={onSearch} placeholder="Search lead name or number" placeholderTextColor="#94A3B8" style={[styles.filterInput, compact && { width: '100%', minHeight: 40, fontSize: 13 }]} /><View style={[styles.chips, compact && { width: '100%' }]}>{(['ALL', 'TODAY', 'PENDING'] as const).map((value) => <Pressable key={value} onPress={() => onStatus(value)} style={[styles.chip, compact && { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' }, status === value && styles.chipActive]}><Text style={[styles.chipText, status === value && styles.chipTextActive]}>{value === 'ALL' ? 'ALL TASKS' : `${value} TASKS`}</Text></Pressable>)}</View></View>;
 }
 
-export function State({ message, loading = false, progress = 0, percentageStep = 1, onProgressComplete }: { message: string; loading?: boolean; progress?: number; percentageStep?: number; onProgressComplete?: () => void }) {
+export function State({ message, loading = false, progress = 0, percentageStep = 1, onProgressComplete, simple = false }: { simple?: boolean; message: string; loading?: boolean; progress?: number; percentageStep?: number; onProgressComplete?: () => void }) {
   return <View style={styles.state}>
-    {loading ? <><LoadingProgressBar progress={progress} percentageStep={percentageStep} onComplete={onProgressComplete} /></> : <Icon source="clipboard-text-outline" size={34} color="#94A3B8" />}
+    {loading ? simple ? <ActivityIndicator accessibilityLabel="Loading meetings" size="large" color="#3156C8" /> : <><LoadingProgressBar progress={progress} percentageStep={percentageStep} onComplete={onProgressComplete} /></> : <Icon source="clipboard-text-outline" size={34} color="#94A3B8" />}
     {message ? <Text style={styles.stateText}>{message}</Text> : null}
   </View>;
 }

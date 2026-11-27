@@ -177,6 +177,47 @@ test('CRM employee directory returns RM and SC names with their roles', async ()
   assert.ok(requestedUrls.every(url => url.startsWith('https://blueant-crm-erp.up.railway.app/api/')));
 });
 
+test('CRM employee directory publishes first-page RM names before other roles and RM pages finish', async () => {
+  let releaseRmPage, releaseScPage;
+  const rmPage = new Promise(resolve => { releaseRmPage = resolve; });
+  const scPage = new Promise(resolve => { releaseScPage = resolve; });
+  const service = api(async (url, init) => {
+    if (url.endsWith('/v1/roles')) return {
+      ok: true, status: 200,
+      json: async () => ({ success: true, data: [
+        { id: 11, roleCode: 'RELATIONSHIP_MANAGER' },
+        { id: 12, roleCode: 'SALES_COORDINATOR' },
+      ] }),
+    };
+    const body = JSON.parse(init.body);
+    const isManager = body.roleId === 11;
+    if (isManager && body.page === 0) return {
+      ok: true, status: 200,
+      json: async () => ({ success: true, data: {
+        content: [{ id: 101, employeeCode: 'RM101', fullName: 'Riya Manager' }],
+        totalPages: 2,
+      } }),
+    };
+    return isManager ? rmPage : scPage;
+  });
+  const published = [];
+  let settled = false;
+  const pending = service.getTargets(targets => published.push(...targets)).finally(() => { settled = true; });
+  for (let attempt = 0; attempt < 10 && !published.length; attempt++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(published.map(target => target.fullName), ['Riya Manager']);
+  assert.equal(settled, false, 'RM names are published before SC and later RM pages finish');
+  const response = (employeeCode, fullName) => ({
+    ok: true, status: 200,
+    json: async () => ({ success: true, data: { content: [{ id: 202, employeeCode, fullName }], totalPages: 1 } }),
+  });
+  releaseRmPage(response('RM102', 'Raman Manager'));
+  releaseScPage(response('SC202', 'Sam Coordinator'));
+  const targets = await pending;
+  assert.deepEqual(targets.map(target => target.fullName), ['Riya Manager', 'Raman Manager', 'Sam Coordinator']);
+});
+
 test('CRM Assigned Clients reports genuine HTTP errors', async () => {
   const clientApi = api(async () => ({
     ok: false,
@@ -265,4 +306,16 @@ test('CRM client detail reads use the CRM host and preserve genuine permission e
  assert.ok(calls.every(url=>url.startsWith('https://blueant-crm-erp.up.railway.app/api/')));
  const denied=api(async()=>({ok:false,status:403,json:async()=>({success:false,message:'Access Denied'})}));
  await assert.rejects(denied.getAssignedClientProfile('C1'),/Access Denied/);
+});
+
+
+test('Verified name-search directory uses existing authenticated clients pagination and accepts raw/wrapped pages', async () => {
+  const controller=new AbortController(),calls=[];
+  const service=api(async(url,init)=>{calls.push([url,init]);const data={content:[{id:1,clientCode:'C1',clientName:'Arpit'}],totalPages:1};return{ok:true,status:200,json:async()=>calls.length===1?data:{success:true,data}};});
+  assert.equal((await service.getVerifiedSearchClientsPage(0,500,controller.signal)).content[0].clientCode,'C1');
+  assert.equal((await service.getVerifiedSearchClientsPage(1,500,controller.signal)).content.length,1);
+  assert.equal(calls[0][0],`${process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api'}/v1/clients?page=0&size=500`);
+  assert.equal(calls[0][1].signal,controller.signal);assert.equal(calls[0][1].headers.Authorization,'Bearer test-session');
+  const denied=api(async()=>({ok:false,status:403,json:async()=>({message:'Access Denied'})}));
+  await assert.rejects(denied.getVerifiedSearchClientsPage(),/Access Denied/);
 });

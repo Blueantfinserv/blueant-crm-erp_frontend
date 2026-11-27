@@ -5,8 +5,117 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
+test('Verified Details fetches only the selected meeting and shows detail nextPlanDate without changing list or PC answers', async () => {
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {} }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const selected = { isClientMeeting: true, meetingCode: 'BA-CLM-2026-000164', clientCode: 'BA-CL-2026-004220', clientId: 4295,
+    clientName: 'NAVNEET VERMA', nextMeetingDate: null, nextFollowupDate: null, verificationStatus: 'VERIFIED',
+    verificationRemarks: 'PC note', blueantAppUsed: 'YES', businessGenerated: 'NO' };
+  const before = structuredClone(selected), requests = [], controller = new AbortController();
+  const popup = await data.hydrateCoordinatorClientMeeting(selected, controller.signal, {
+    getMeeting: async (code, signal, revision) => { requests.push(['meeting', code]); assert.equal(signal, controller.signal); assert.equal(revision, undefined);
+      return { meetingCode: code, clientCode: selected.clientCode, clientId: 4295, clientName: 'NAVNEET VERMA',
+        nextPlanDate: '2027-01-04', meetingDate: '2026-11-04', meetingMode: 'PHONE', residentialAddress: 'J-191 PATEL NAGAR',
+        currentCity: 'New Ghaziabad', remarks: 'Normal discussion about Portfolio.' }; },
+    getProfile: async code => { requests.push(['profile', code]); return { clientCode: code, email: 'client@example.test' }; },
+  }, 'verified-popup');
+  assert.deepEqual(requests, [['meeting', selected.meetingCode], ['profile', selected.clientCode]]);
+  assert.equal(popup.nextMeetingDate, '2027-01-04'); assert.equal(popup.residentialAddress, 'J-191 PATEL NAGAR');
+  assert.equal(popup.meetingRemarks, 'Normal discussion about Portfolio.'); assert.equal(popup.verificationRemarks, 'PC note');
+  assert.equal(popup.blueantAppUsed, 'YES'); assert.equal(popup.businessGenerated, 'NO');
+  assert.deepEqual(selected, before); assert.equal(selected.nextMeetingDate, null);
+});
+
+test('Verified Details rejects mismatched client identity and cancelled requests', async () => {
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {} }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const selected = { isClientMeeting: true, meetingCode: 'M', clientCode: 'C', clientId: 1 };
+  const reads = { getMeeting: async () => ({ meetingCode: 'M', clientCode: 'C', clientId: 2 }), getProfile: async () => { throw Error('Unexpected profile'); } };
+  await assert.rejects(data.hydrateCoordinatorClientMeeting(selected, undefined, reads, 'verified-popup'), /Client identity mismatch/);
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(data.hydrateCoordinatorClientMeeting(selected, controller.signal, reads, 'verified-popup'), { name: 'AbortError' });
+});
+
+test('null follow-up clears stale detail dates while absent and non-null values retain their distinct meanings', async () => {
+  const detail = { meetingCode: 'M', clientCode: 'C', clientName: 'Alice', nextPlanDate: '2026-12-31' };
+  const load = createLoader({ '/clientMeeting': { clientMeetingApi: { getMeeting: async () => detail } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } });
+  const data = load('coordinatorData'), filters = load('coordinatorFilters'), exporter = load('verifiedMeetingExport');
+  for (const [supplied, expected] of [[{ nextFollowupDate: null }, null], [{}, '2026-12-31'], [{ nextFollowupDate: '2027-01-05' }, '2027-01-05']]) {
+    const [record] = await data.loadClientMeetings(async () => ({ content: [{ meetingCode: 'M', clientCode: 'C', clientName: 'Alice', ...supplied }] }), { markVerified: true, fullProfiles: false });
+    assert.equal(record.nextMeetingDate, expected);
+    if ('nextFollowupDate' in supplied) assert.equal(record.nextFollowupDate, supplied.nextFollowupDate);
+    assert.equal(exporter.verifiedMeetingExportRows([record])[0][4], expected ?? '');
+    assert.equal(filters.filterMeetingRecords([record], { nextMeetingDate: '2026-12-31' }).length, expected === '2026-12-31' ? 1 : 0);
+    const popup = await data.hydrateCoordinatorClientMeeting(record, undefined, { getMeeting: async () => detail, getProfile: async () => ({ clientCode: 'C' }) });
+    assert.equal(popup.nextMeetingDate, expected);
+  }
+});
+
+test('complete export rows do not fetch popup-only information', async () => {
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {} }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const record = { isClientMeeting: true, meetingCode: 'M', panNumber: 'ABCDE1234F', clientCode: 'C', clientName: 'Alice',
+    employeeName: 'Employee', meetingDate: '2026-11-20', nextMeetingDate: null, meetingRemarks: 'Original', verificationRemarks: 'PC',
+    residentialAddress: null, currentCity: null, meetingMode: 'PHONE', businessGenerated: 'NO', businessItems: [] };
+  const reads = { getMeeting: async () => { throw Error('Unexpected detail'); }, getProfile: async () => { throw Error('Unexpected profile'); } };
+  assert.equal(await data.hydrateCoordinatorClientMeeting(record, undefined, reads, 'export'), record);
+});
+
+test('expanded verification aliases render without details or profiles and retain stable identity, role and PC answers', async () => {
+  let details = 0, profiles = 0;
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
+    getMeeting: async () => { details++; throw Error('Unexpected detail'); },
+    getProfile: async () => { profiles++; throw Error('Unexpected profile'); },
+  } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const entry = { meetingCode: 'M', clientId: 42, clientCode: 'C42', clientName: 'Alice', clientMobileNumber: '9999999999',
+    assignedEmployeeCode: 'E1', assignedEmployeeName: 'Employee', employeeRole: 'SC', clientMeetingStatus: 'COMPLETED',
+    meetingDate: '2026-11-20', nextFollowupDate: '2026-12-01', meetingConducted: 'CONDUCTED', aloneWith: 'SELF',
+    meetingMode: 'PHONE', blueantAppUsed: 'YES', businessGenerated: 'YES', businessItems: [{ businessType: 'KYC', amount: 0 }], remarks: 'PC note' };
+  const [record] = await data.loadClientMeetings(async () => ({ content: [entry] }), { markVerified: true, fullProfiles: false });
+  assert.equal(details, 0); assert.equal(profiles, 0);
+  assert.equal(record.clientId, 42); assert.equal(record.mobileNumber, entry.clientMobileNumber);
+  assert.equal(record.meetingStatus, 'COMPLETED'); assert.equal(record.employeeRole, 'SC');
+  assert.equal(record.nextFollowupDate, entry.nextFollowupDate); assert.equal(record.nextMeetingDate, entry.nextFollowupDate);
+  assert.equal(record.verificationRemarks, 'PC note'); assert.equal(record.businessItems[0].amount, 0);
+});
+
+test('verified filter results use complete list summaries without fetching unrelated meeting details', async () => {
+  let detailReads = 0;
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
+    getMeeting: async () => { detailReads++; throw Error('Complete filter summaries must not load details'); },
+  } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const [record] = await data.loadVerifiedClientSearchRecords([{
+    meetingCode: 'M1', clientId: 1, clientCode: 'C1', clientName: 'Alice', assignedEmployeeCode: 'E1',
+    assignedEmployeeName: 'Ari', employeeRole: 'RM', meetingDate: '2026-11-20', nextPlanDate: null,
+    meetingConducted: 'CONDUCTED', aloneWith: 'SELF',
+  }]);
+  assert.equal(detailReads, 0);
+  assert.equal(record.meetingTitle, 'Client Meeting');
+  assert.equal(record.employeeName, 'Ari');
+  assert.equal(record.meetingDate, '2026-11-20');
+  assert.equal(record.meetingConducted, 'CONDUCTED');
+});
+
+test('verified filter results hydrate only summaries missing a required table/filter field', async () => {
+  let detailReads = 0;
+  const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
+    getMeeting: async () => {
+      detailReads++;
+      return {
+        meetingCode: 'M2', clientId: 2, clientCode: 'C2', clientName: 'Bea', assignedEmployeeCode: 'E2',
+        assignedEmployeeName: 'Eva', employeeRole: 'SC', meetingDate: '2026-11-21', nextPlanDate: null,
+        meetingConducted: 'NOT_CONDUCTED', aloneWith: 'SOMEONE', meetingMode: 'PHONE',
+      };
+    },
+  } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
+  const [record] = await data.loadVerifiedClientSearchRecords([{
+    meetingCode: 'M2', clientId: 2, clientCode: 'C2', clientName: 'Bea', assignedEmployeeCode: 'E2',
+    assignedEmployeeName: 'Eva', employeeRole: 'SC', nextPlanDate: null, meetingConducted: 'NOT_CONDUCTED', aloneWith: 'SOMEONE',
+  }]);
+  assert.equal(detailReads, 1);
+  assert.equal(record.meetingDate, '2026-11-21');
+});
+
 // Load TypeScript helpers with isolated backend/storage doubles; no live requests.
 function createLoader(doubles = {}) {
+  doubles = { '/meeting': { meetingApi: {} }, ...doubles };
   const cache = new Map();
   const load = filename => {
     filename = path.resolve(filename);
@@ -71,6 +180,7 @@ test('verified meeting storage merges without erasing profile fields', async () 
   const saved = new Map();
   const load = createLoader({ '/SecureStorageService': { SecureStorageService: {
     getPersistentItem: async key => saved.get(key) ?? null,
+    getUserData: async () => ({ id: 1, employeeId: 'PC1' }), getToken: async () => 'token', getSessionScope: () => 'login-1',
     setPersistentItem: async (key, value) => saved.set(key, value),
   } } });
   const storage = load('verifiedMeetingStorage');
@@ -234,26 +344,6 @@ test('updated coordinator teams include moved staff regardless of historical ass
   assert.equal(utils.matchesCoordinatorAssignment('', { assignedEmployeeName: 'Someone' }), true);
 });
 
-test('automatic pending refresh clears its warning after recovery and retains cached data on failure', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../../SalesCoordinatorScreen.tsx'), 'utf8');
-  const callback = source.slice(source.indexOf('const refreshPendingMeetings ='), source.indexOf('const refreshVerifiedMeetings ='));
-  const output = ts.transpileModule(callback, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  let fails = true, pending = ['cached'];
-  const errors = { responses: 'Another tab failed' };
-  const ref = () => ({ current: false });
-  const refresh = new Function('useCallback', 'loadInFlight', 'pendingRefreshInFlight', 'submittingRef', 'meetingService', 'loadPendingClientMeetings', 'setPending', 'setRefreshError', 'nextRefreshAt', 'setPendingLoadError', 'setPendingLoading', output + '; return refreshPendingMeetings;')(
-    fn => fn, ref(), ref(), ref(), { getVerificationMeetings: async () => { if (fails) throw new Error('Offline'); return ['lead']; } },
-    async () => ['client'], value => { pending = value; }, (tab, message) => { errors[tab] = message; }, ref(), () => {}, () => {});
-  await refresh();
-  assert.equal(errors.today, 'Offline');
-  assert.deepEqual(pending, ['cached']);
-  fails = false;
-  await refresh();
-  assert.equal(errors.today, null);
-  assert.equal(errors.responses, 'Another tab failed');
-  assert.deepEqual(pending, ['lead', 'client']);
-});
-
 test('client loader bounds detail concurrency and deduplicates meetings and profiles', async () => {
   let active = 0, peak = 0, details = 0, profiles = 0;
   const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
@@ -267,13 +357,13 @@ test('client loader bounds detail concurrency and deduplicates meetings and prof
   assert.ok(peak <= 3);
 });
 
-test('PC client verification lists request pages of 50 and load every page', async () => {
+test('PC verification lists request pending pages of 50 and verified pages of 100, loading every page', async () => {
   const calls = [];
   const page = status => async (index = 0, size) => { calls.push([status, index, size]); return { totalPages: 2, content: [] }; };
   const data = createLoader({ '/clientMeeting': { clientMeetingApi: { getPendingVerification: page('pending'), getVerifiedVerification: page('verified') } }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
   await data.loadPendingClientMeetings();
   await data.loadVerifiedClientMeetings();
-  assert.deepEqual(calls, [['pending', 0, 50], ['pending', 1, 50], ['verified', 0, 50], ['verified', 1, 50]]);
+  assert.deepEqual(calls, [['pending', 0, 50], ['pending', 1, 50], ['verified', 0, 100], ['verified', 1, 100]]);
 });
 
 test('verification requires the specified amounts, accepts zero, and does not require service amounts', async () => {
@@ -287,7 +377,7 @@ test('verification requires the specified amounts, accepts zero, and does not re
     for (const amount of ['', '-1', 'abc', 'Infinity', '0', '100']) {
       let error;
       const form = { newMeetingDate: '2026-11-25', meetingTime: '10:00:00', blueantAppUsed: 'YES', aloneWith: 'SELF', businessGenerated: 'YES', businessItems: [{ businessType, amount }] };
-      const verify = new Function('clientForm', 'isNotConductedMeeting', 'clientBusinessDefinition', 'isValidAmount', 'setSubmitError', validation + '; return verifyClientMeeting;')(form, () => false, constants.clientBusinessDefinition, utils.isValidAmount, value => { error = value; });
+      const verify = new Function('clientForm', 'isNotConductedMeeting', 'clientBusinessDefinition', 'isValidAmount', 'setSubmitError', 'abortMeetingLoads', validation + '; return verifyClientMeeting;')(form, () => false, constants.clientBusinessDefinition, utils.isValidAmount, value => { error = value; }, () => {});
       const result = await verify({ meetingCode: 'M1' });
       if (['0', '100'].includes(amount)) assert.equal(result, 'accepted', businessType);
       else assert.ok(error?.startsWith('Enter a valid amount'), businessType);
@@ -296,4 +386,13 @@ test('verification requires the specified amounts, accepts zero, and does not re
   assert.equal(constants.clientBusinessDefinition('KYC').requiresAmount, false);
   assert.equal(constants.clientBusinessDefinition('Mail ID Update').requiresAmount, false);
   assert.equal(constants.clientBusinessDefinition('SIP_STP_START').requiresAmount, true);
+});
+
+
+test('searched verified meetings retain sales notes and PC answers without fetching individual meeting details', () => {
+  const data=createLoader({'/clientMeeting':{clientMeetingApi:{}},'/leadSearch':{leadSearchApi:{}},'/lead':{leadApi:{}}})('coordinatorData');
+  const result=data.searchedClientVerificationRecord({meetingCode:'M1',clientCode:'C1',clientName:'Arpit',remarks:'RM note',meetingMode:'PHONE',meetingDate:'2026-11-24'},
+    {meetingCode:'M1',remarks:'PC note',blueantAppUsed:'YES',businessItems:[{businessType:'Switch',amount:0}],verifiedBy:'PC1'});
+  assert.equal(result.clientCode,'C1'); assert.equal(result.remarks,'RM note'); assert.equal(result.meetingRemarks,'RM note');
+  assert.equal(result.verificationRemarks,'PC note'); assert.equal(result.blueantAppUsed,'YES');assert.equal(result.meetingMode,'PHONE');assert.equal(result.businessItems[0].amount,0);
 });

@@ -6,6 +6,7 @@ function load(name,globals={}) {
  new Function('require','exports',...Object.keys(globals),source)(require,exported,...Object.values(globals));return exported;
 }
 const {VERIFIED_MEETING_EXPORT_HEADERS:headers,verifiedMeetingExportRows:rows}=load('verifiedMeetingExport');
+
 test('verified export preserves original nine columns and appends meeting mode and business details',()=>{
  assert.deepEqual(headers,['Name','PAN Number','Sales Person / RM / SC Name','Meeting Date','Next Plan Date','Remarks RM / SC','Remarks PC','Address','Location','Meeting Mode','Business Generated','Business Categories','Investment Type','Total Investment Amount','SIP Amount','Lumpsum Amount','Insurance Amount','Shares Amount','Loan Amount','Service Request','Broker Change']);
  const record={clientName:'Example',mobileNumber:'0987654321',panNumber:'ABCDE1234F',employeeName:'Sales Person',meetingDate:'2026-11-01',nextMeetingDate:'2026-11-05',remarks:'Sales note',verificationRemarks:'PC note',address:'Meeting address',location:'Noida'};
@@ -32,12 +33,14 @@ test('existing Excel-compatible CSV download preserves quoted and multiline valu
  csv.downloadCsv(headers,rows([{clientName:'Name, quoted "value"',remarks:'Line 1\nLine 2'}]),'verified-meetings-test');
  const content=await blob.text();assert.ok(content.includes('"Name, quoted ""value"""'));assert.ok(content.includes('"Line 1\nLine 2"'));assert.equal(fileName,'verified-meetings-test.csv');assert.ok(clicked&&revoked);
 });
-test('PC export resolves missing PANs for full filtered records only after password confirmation',()=>{
+test('active PC export uses four-column list-only loader and preserves the password control',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../../SalesCoordinatorScreen.tsx'),'utf8');
  const handler=source.slice(source.indexOf('  const exportVerifiedMeetings ='),source.indexOf('  const salesPersonNamesByCode ='));
- assert.ok(handler.includes('resolveVerifiedExportPans(visibleVerifiedMeetings, clientMeetingApi'));assert.ok(handler.includes('verifiedMeetingExportRows(resolved.meetings)'));assert.ok(!handler.includes('mobilePageItems'));assert.doesNotMatch(handler,/fetch\(|meetingApi\.|getAllMeetingRecords/);
- const label=source.indexOf('<VerifiedMeetingsExportButton compact=');assert.ok(label>0);
- assert.ok(source.slice(source.lastIndexOf("{tab === 'responses' ?",label),label).includes("{tab === 'responses' ?"));
+ assert.ok(handler.includes('loadVerifiedSummaryExport'));
+ assert.ok(handler.includes('verifiedSummaryExportRows(records)'));
+ assert.doesNotMatch(handler,/resolveVerifiedExportPans|hydrateCoordinatorClientMeeting|mobilePageItems|getProfile|getMeeting\(/);
+ assert.ok(source.includes('<VerifiedMeetingsExportButton'));
+ assert.match(source, /\{tab === 'responses' \? <VerifiedMeetingSearchControls/);
 });
 
 test('missing PAN uses stable client profile identity; existing PANs and row data remain untouched',async()=>{

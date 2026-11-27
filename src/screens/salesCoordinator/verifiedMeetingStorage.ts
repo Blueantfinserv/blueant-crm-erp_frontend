@@ -1,6 +1,6 @@
 import { SecureStorageService } from '../../services/SecureStorageService';
 import type { MeetingResponse } from '../../types/meeting';
-import { VERIFIED_CLIENT_MEETINGS_GLOBAL_KEY,VERIFIED_CLIENT_MEETINGS_STORAGE_PREFIX } from './coordinatorConstants';
+import { VERIFIED_CLIENT_MEETINGS_STORAGE_PREFIX } from './coordinatorConstants';
 
 export const parseStoredVerifiedClientMeetings = (value: string | null): MeetingResponse[] => {
   try {
@@ -21,18 +21,29 @@ export const mergeVerifiedMeetings = (...groups: readonly MeetingResponse[][]): 
   return records;
 }, new Map<string, MeetingResponse>()).values());
 
-export const verifiedClientStorageKeys = (employeeId?: string) => Array.from(new Set([
-  VERIFIED_CLIENT_MEETINGS_GLOBAL_KEY,
-  `${VERIFIED_CLIENT_MEETINGS_STORAGE_PREFIX}.${employeeId ?? 'current'}`,
-  `${VERIFIED_CLIENT_MEETINGS_STORAGE_PREFIX}.current`,
-]));
-
-export const loadStoredVerifiedClientMeetings = async (employeeId?: string): Promise<MeetingResponse[]> => {
-  const values = await Promise.all(verifiedClientStorageKeys(employeeId).map((key) => SecureStorageService.getPersistentItem(key)));
-  return mergeVerifiedMeetings(...values.map(parseStoredVerifiedClientMeetings));
+// Legacy global/current/employee caches are never trusted. One envelope is scoped to
+// this login lifecycle and user; a browser restart requires a fresh server snapshot.
+const STORAGE_KEY = `${VERIFIED_CLIENT_MEETINGS_STORAGE_PREFIX}.session`;
+export const verifiedClientStorageKeys = (_employeeId?: string) => [STORAGE_KEY];
+const owner = async (employeeId?: string) => {
+  const user = await SecureStorageService.getUserData();
+  const token = await SecureStorageService.getToken();
+  if (!user || !token || employeeId && employeeId !== user.employeeId) return null;
+  return `${SecureStorageService.getSessionScope()}:${user.id}:${user.employeeId ?? ''}`;
 };
-
+export const loadStoredVerifiedClientMeetings = async (employeeId?: string): Promise<MeetingResponse[]> => {
+  const scope = await owner(employeeId);
+  if (!scope) return [];
+  const raw = await SecureStorageService.getPersistentItem(STORAGE_KEY);
+  if (scope !== await owner(employeeId)) return [];
+  try {
+    const envelope = JSON.parse(raw ?? 'null');
+    return envelope?.scope === scope ? parseStoredVerifiedClientMeetings(JSON.stringify(envelope.records)) : [];
+  } catch { return []; }
+};
 export const saveStoredVerifiedClientMeetings = async (records: MeetingResponse[], employeeId?: string) => {
-  const serialized = JSON.stringify(records);
-  await Promise.all(verifiedClientStorageKeys(employeeId).map((key) => SecureStorageService.setPersistentItem(key, serialized)));
+  const scope = await owner(employeeId);
+  if (!scope) return;
+  await SecureStorageService.setPersistentItem(STORAGE_KEY, JSON.stringify({ scope, records: records.filter(item => item.isClientMeeting && item.verificationStatus !== 'REJECTED') }));
+  if (scope !== await owner(employeeId)) await SecureStorageService.removePersistentItem(STORAGE_KEY);
 };

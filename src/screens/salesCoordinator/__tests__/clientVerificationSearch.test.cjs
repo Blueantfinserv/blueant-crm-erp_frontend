@@ -1,0 +1,122 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), ts = require('typescript');
+const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const exported = {}; new Function('exports', output)(exported);
+
+function renderVerifiedFilter(openFilter, query = '') {
+  const constants = {};
+  new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
+  let stateIndex = 0;
+  const imports = name => {
+    if (name === 'react') return { memo: value => value, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => [stateIndex++ === 0 ? openFilter : stateIndex === 3 ? query : value, () => {}] };
+    if (name === 'react/jsx-runtime') return require(name);
+    if (name === 'react-native') return { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', TextInput: 'Input', View: 'View', useWindowDimensions: () => ({ width: 1400 }) };
+    if (name.endsWith('/coordinatorConstants')) return constants;
+    if (name.endsWith('/coordinatorUtils')) return { meetingRole: row => row.employeeRole, show: value => String(value ?? '') };
+    if (name.endsWith('/salesCoordinatorStyles')) return { styles: {} };
+    return {};
+  };
+  const component = {};
+  new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, imports);
+  const tree = component.MeetingTableHeader({ verified: true, records: [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters: {}, onFiltersChange() {} });
+  const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : Array.isArray(node) ? node.map(text).join('') : text(node.props?.children);
+  return text(tree);
+}
+
+test('Verified Assigned To includes existing SC names even when the current page contains only SM records', () => {
+  const text = renderVerifiedFilter('employeeName');
+  assert.ok(text.includes('Divya Gupta')); assert.ok(text.includes('Monika Soni')); assert.ok(text.includes('Rajat'));
+});
+
+test('Verified role dropdown never offers arbitrary typed enum values', () => {
+  assert.ok(!renderVerifiedFilter('employeeRole', 'InvalidRole').includes('InvalidRole'));
+  const text = renderVerifiedFilter('employeeRole');
+  assert.ok(text.includes('SC')); assert.ok(text.includes('RM')); assert.ok(text.includes('SM'));
+});
+
+test('search sends supported criteria to verification API and reads all matching pages for concatenated legacy view', async () => {
+  const calls = [];
+  const rows = await exported.searchClientVerifications(async (body, page, size) => {
+    calls.push({ body, page, size });
+    return { content: [{ meetingCode: 'M' + page, clientCode: 'C' + page, verificationStatus: 'VERIFIED' }], totalPages: 2 };
+  }, ' Alice ', { employeeRole: 'RELATIONSHIP_MANAGER', employeeName: 'Vikram', meetingDate: 'range:2026-11-01,2026-11-30' });
+  assert.equal(rows.length, 2); assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], { body: { verificationStatus: 'VERIFIED', keyword: 'Alice', employeeName: 'Vikram', employeeRole: 'RM', fromDate: '2026-11-01', toDate: '2026-11-30' }, page: 0, size: 100 });
+});
+
+test('role filter values use the verification endpoint short enum, not CRM role names', () => {
+  for (const [role, expected] of [['SC', 'SC'], ['SM', 'SM'], ['RM', 'RM'], ['SALES_COORDINATOR', 'SC'], ['RELATIONSHIP_MANAGER', 'RM'], ['SALES_MANAGER', 'SM'], ['ROLE_SALES_COORDINATOR', 'SC'], ['Sales Coordinator', 'SC']]) {
+    const criteria = exported.clientVerificationCriteria('', { employeeRole: role });
+    assert.deepEqual(criteria[0], { verificationStatus: 'VERIFIED', employeeRole: expected });
+    if (expected !== 'SC') assert.equal(criteria.length, 1);
+    assert.ok(criteria.every(body => !body.employeeRole || ['RM', 'SC', 'SM', 'OTHER'].includes(body.employeeRole)));
+  }
+});
+
+test('SC filter includes displayed SCs whose historical backend role is RM, without broad catalog retrieval', async () => {
+  const constants = {};
+  new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(constants);
+  const utils = {}, filters = {}, data = {};
+  const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorUtils.ts'))(utils, () => constants);
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorFilters.ts'))(filters, () => utils);
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorData.ts'))(data, name => name.endsWith('/coordinatorUtils') ? utils : { clientMeetingApi: {} });
+  const entries = [
+    ['Monika Soni', 'RM', 'MS1202'], ['Divya Gupta', 'RM', 'DG1906'], ['Rahul Kumar', 'RM', 'RK'], ['Atul', 'SM', 'AK'],
+  ].map(([name, role, code], index) => ({ meetingCode: 'M' + index, clientCode: 'C' + index, clientId: index,
+    clientName: 'Client ' + index, assignedEmployeeName: name, assignedEmployeeCode: code, employeeRole: role,
+    verificationStatus: 'VERIFIED', meetingDate: '2026-11-26', nextFollowupDate: null, aloneWith: 'SELF', meetingConducted: 'CONDUCTED' }));
+  const calls = [];
+  const fetch = async body => {
+    calls.push(body);
+    assert.ok(body.employeeRole || body.employeeName || body.employeeCode, 'SC candidates must remain server-filtered');
+    return { content: entries.filter(row => (!body.employeeRole || row.employeeRole === body.employeeRole)
+      && (!body.employeeName || row.assignedEmployeeName.toLowerCase() === body.employeeName.toLowerCase())
+      && (!body.employeeCode || row.assignedEmployeeCode === body.employeeCode)), totalPages: 1 };
+  };
+  const found = await exported.searchClientVerifications(fetch, '', { employeeRole: 'SC' });
+  const records = await data.loadVerifiedClientSearchRecords(found);
+  assert.deepEqual(filters.filterMeetingRecords(records, { employeeRole: 'SC' }).map(row => row.employeeName).sort(), ['Divya Gupta', 'Monika Soni']);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.filter(body => body.employeeName).map(body => body.employeeName).sort(), ['Divya Gupta', 'Monika Soni']);
+  calls.length = 0;
+  const selected = await exported.searchClientVerifications(fetch, '', { employeeRole: 'SC', employeeName: 'Monika Soni', meetingDate: 'range:2026-11-01,2026-11-30' });
+  assert.deepEqual(selected.map(row => row.assignedEmployeeName), ['Monika Soni']);
+  assert.ok(calls.every(body => body.employeeName === 'Monika Soni' && body.fromDate === '2026-11-01' && body.toDate === '2026-11-30'));
+  for (const role of ['RM', 'SM']) {
+    calls.length = 0; await exported.searchClientVerifications(fetch, '', { employeeRole: role });
+    assert.equal(calls.length, 1); assert.equal(calls[0].employeeRole, role);
+  }
+});
+
+test('multi-selection OR queries deduplicate meetings; shared phones never establish identity', async () => {
+  let calls = 0;
+  const records = await exported.searchClientVerifications(async () => {
+    calls++; return { content: [ { meetingCode: 'M1', clientCode: 'A', clientMobileNumber: '999' }, { meetingCode: 'M2', clientCode: 'B', clientMobileNumber: '999' }, { meetingCode: 'R', verificationStatus: 'REJECTED' } ], totalPages: 1 };
+  }, '', { employeeName: 'One|Two' });
+  assert.equal(calls, 2); assert.deepEqual(records.map(row => row.clientCode), ['A', 'B']);
+});
+
+test('multi-page OR searches fetch pages with a shared concurrency limit and preserve result order', async () => {
+  let active = 0, peak = 0;
+  const calls = [];
+  const records = await exported.searchClientVerifications(async (body, page) => {
+    calls.push([body.employeeName, page]);
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setTimeout(resolve, 2));
+    active--;
+    return { content: [{ meetingCode: `${body.employeeName}-${page}`, verificationStatus: 'VERIFIED' }], totalPages: 3 };
+  }, '', { employeeName: 'One|Two' });
+  assert.equal(calls.length, 6);
+  assert.equal(peak, 3);
+  assert.deepEqual(records.map(row => row.meetingCode), ['One-0', 'One-1', 'One-2', 'Two-0', 'Two-1', 'Two-2']);
+});
+
+test('search failures remain errors, cancellation stops pagination, conflicting identities reject', async () => {
+  await assert.rejects(exported.searchClientVerifications(async () => { throw Object.assign(Error('Forbidden'), { status: 403 }); }, 'Alice', {}), /Forbidden/);
+  const controller = new AbortController(); let calls = 0;
+  await assert.rejects(exported.searchClientVerifications(async () => { calls++; controller.abort(); return { content: [], totalPages: 3 }; }, '', {}, controller.signal), { name: 'AbortError' });
+  assert.equal(calls, 1);
+  await assert.rejects(exported.searchClientVerifications(async (_, page) => ({ content: [{ meetingCode: 'M', clientId: page }], totalPages: 2 }), '', {}), /identity mismatch/);
+});

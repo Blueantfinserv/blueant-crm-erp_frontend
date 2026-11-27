@@ -12,7 +12,7 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<ApiRespons
   let response: Response;
   try {
     response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}${path}`, { ...init, headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${accessToken}`, ...init.headers } }));
-  } catch { throw new MeetingApiError('Network unavailable. Please check your internet connection.', 'NETWORK_ERROR'); }
+  } catch (error) { if (init.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw Object.assign(new Error('Request cancelled.'), { name: 'AbortError' }); throw new MeetingApiError('Network unavailable. Please check your internet connection.', 'NETWORK_ERROR'); }
   const payload: unknown = response.status === 204 ? { success: true, status: 204 } : await response.json().catch(() => null);
   const result = payload as ApiResponse<T> | null;
   if (!response.ok || result?.success !== true) throw new MeetingApiError(messageOf(payload) ?? `Meeting request failed (${response.status}).`, String(response.status));
@@ -45,14 +45,14 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
 };
 
 export const meetingApi = {
-  getMeetings: (query = '') => call<MeetingResponse[]>(`/v1/meetings${query}`),
-  getMeeting: (code: string) => call<MeetingDetail>(`/v1/meetings/${codePath(code)}`),
+  getMeetings: (query = '', signal?: AbortSignal) => call<MeetingResponse[]>(`/v1/meetings${query}`, { signal }),
+  getMeeting: (code: string, signal?: AbortSignal) => call<MeetingDetail>(`/v1/meetings/${codePath(code)}`, { signal }),
   submitWorkflowUpdate: (code: string, body: MeetingWorkflowRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/workflow-update`, json(body)),
   getActiveMeeting: (leadId: string) => call<ActiveMeetingResponse>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/active`),
   getJourney: (leadId: string) => call<MeetingSummary[]>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/journey`),
-  getHistory: (leadId: string) => call<MeetingSummary[]>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/history`),
+  getHistory: (leadId: string, signal?: AbortSignal) => call<MeetingSummary[]>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/history`, { signal }),
   getUpdateHistory: (code: string) => call<MeetingUpdate[]>(`/v1/meetings/${codePath(code)}/update-history`),
-  search: (body: MeetingSearchRequest, page = 0, size = 100) => call<PageResponse<MeetingSummary>>(`/v1/meetings/search?page=${page}&size=${size}`, json(body)),
+  search: (body: MeetingSearchRequest, page = 0, size = 100, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/search?page=${page}&size=${size}`, { ...json(body), signal }),
   schedule: (body: ScheduleMeetingRequest) => call<MeetingResponse>('/v1/meetings/schedule', json(body)),
   reschedule: (code: string, body: RescheduleMeetingRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/reschedule`, json(body)),
   cancel: (code: string, body: CancelMeetingRequest) => call<void>(`/v1/meetings/${codePath(code)}/cancel`, json(body)),
@@ -60,8 +60,8 @@ export const meetingApi = {
   getUpcoming: () => call<MeetingDetail[]>('/v1/meetings/upcoming'),
   getByDate: (date: string) => call<MeetingDetail[]>(`/v1/meetings/by-date?meetingDate=${encodeURIComponent(date)}`),
   getDropdown: () => call<MeetingDropdown[]>('/v1/meetings/dropdown'),
-  getByVerificationStatus: (status: 'PENDING' | 'VERIFIED') =>
-    call<MeetingResponse[]>(`/v1/meetings?verificationStatus=${encodeURIComponent(status)}`),
+  getByVerificationStatus: (status: 'PENDING' | 'VERIFIED', signal?: AbortSignal) =>
+    call<MeetingResponse[]>(`/v1/meetings?verificationStatus=${encodeURIComponent(status)}`, { signal }),
   verify: (meetingCode: string, body: MeetingVerificationRequest) =>
     directCall<MeetingResponse>(`/v1/meetings/verification/${codePath(meetingCode)}/verify`, json(body)),
 };

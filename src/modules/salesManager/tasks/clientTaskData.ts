@@ -19,6 +19,7 @@ export type ClientTaskQueueProgress = {
 };
 
 type ClientTaskQueueOptions = {
+  historyOnly?: boolean;
   valid?: () => boolean;
   cycle?: ClientHistoryReadCycle;
   forceRefresh?: boolean;
@@ -43,6 +44,13 @@ const clearClientTaskQueueCache = () => {
 };
 
 clientHistoryService.subscribeAccountChange(clearClientTaskQueueCache);
+
+export const getCachedClientTaskClients = (): ClientWorkFollowResponse[] => {
+  if (queueCacheScope === null || !clientHistoryService.isCurrentScope(queueCacheScope)) return [];
+  const seen = new Set<string>();
+  return [...queuePageCache.entries()].sort(([left], [right]) => left - right).flatMap(([, page]) => page.content ?? [])
+    .filter(client => { const key = clientIdentity(client); if (!key) return true; if (seen.has(key)) return false; seen.add(key); return true; });
+};
 
 const fetchQueuePage = (page: number, scope: number): Promise<ClientWorkFollowPage> =>
   clientWorkFollowApi.getQueue({ page, size: 100 }).then(response => {
@@ -110,6 +118,7 @@ export const mapClientTaskWithHistory = (
 
 // Basic client cards are published page-by-page; bounded history reads enrich each card independently.
 export async function loadClientTaskQueue({
+  historyOnly = false,
   valid = () => true,
   cycle: requestedCycle,
   forceRefresh = false,
@@ -129,6 +138,7 @@ export async function loadClientTaskQueue({
   const seenClients = new Set<string>();
   const historyRequests = new Set<string>();
   const historyQueue: Array<{ code: string; client: ClientWorkFollowResponse; index: number }> = [];
+  const historyConcurrency = historyOnly ? 12 : 6;
   let historyWorkers = 0;
   let loadedClients = 0;
   let historyPending = 0;
@@ -178,11 +188,11 @@ export async function loadClientTaskQueue({
       }
     } finally {
       historyWorkers -= 1;
-      while (historyWorkers < 6 && historyQueue.length && current()) void runHistoryWorkers();
+      while (historyWorkers < historyConcurrency && historyQueue.length && current()) void runHistoryWorkers();
     }
   };
   const scheduleHistoryWorkers = () => {
-    while (historyWorkers < 6 && historyQueue.length && current()) void runHistoryWorkers();
+    while (historyWorkers < historyConcurrency && historyQueue.length && current()) void runHistoryWorkers();
   };
   const publishPage = (pageNumber: number, page: Awaited<ReturnType<typeof clientWorkFollowApi.getQueue>>) => {
     const pageClients = (page.content ?? []).filter(client => {
@@ -192,38 +202,63 @@ export async function loadClientTaskQueue({
       seenClients.add(identity);
       return true;
     });
-    const tasks = pageClients.map((client, offset): SalesTask => ({
+    const startIndex = loadedClients;
+    const tasks = historyOnly ? [] : pageClients.map((client, offset): SalesTask => ({
       ...mapClientToSalesTask(client, loaded.length + offset),
       historyLoadState: client.clientCode?.trim() ? 'loading' : 'error', verificationPending: true,
       remarks: 'Loading meeting history...', lastUpdated: 'Loading...', nextFollowUpDate: 'Loading...',
     }));
     loaded.push(...tasks);
-    loadedClients += tasks.length;
-    historyFailed += tasks.filter(task => task.historyLoadState === 'error').length;
+    loadedClients += pageClients.length;
+    historyFailed += pageClients.filter(client => !client.clientCode?.trim()).length;
     loadedPages += 1;
     const clientsByCode = new Map<string, { client: ClientWorkFollowResponse; index: number }>();
     pageClients.forEach((client, offset) => {
       const code = client.clientCode?.trim();
       if (code && !historyRequests.has(code)) {
         historyRequests.add(code);
-        clientsByCode.set(code, { client, index: loaded.length - tasks.length + offset });
+        clientsByCode.set(code, { client, index: startIndex + offset });
       }
     });
     const codes = [...clientsByCode.keys()];
     historyPending += codes.length;
     const pageProgress = progress();
     onPage?.(tasks, pageProgress);
-    onClients?.(pageClients, pageProgress, loaded.length - tasks.length);
+    onClients?.(pageClients, pageProgress, startIndex);
     reportProgress();
-    codes.forEach(code => {
+    const historyCodes = historyOnly ? codes.sort((left, right) => {
+      const priority = (code: string) => {
+        const client = clientsByCode.get(code)!.client;
+        return client.activeMeetingCode || (client.totalMeetings ?? 0) > 0 ? 1 : 0;
+      };
+      return priority(right) - priority(left);
+    }) : codes;
+    historyCodes.forEach(code => {
       const source = clientsByCode.get(code);
-      if (source) historyQueue.push({ code, ...source });
+      if (!source) return;
+      const cached = clientHistoryService.getSnapshot(code);
+      // Only an explicit zero with no active/cached meeting proves this client has
+      // no history to request. Unknown counts and contradictory data still load.
+      if (historyOnly && !forceRefresh && source.client.totalMeetings === 0
+        && !source.client.activeMeetingCode && !source.client.activeMeetingDate
+        && !cached.history?.length) {
+        historyPending -= 1;
+        historyCompleted += 1;
+        onHistory?.(source.client, source.index, []);
+      } else if (historyOnly && !forceRefresh && !cached.stale && cached.history !== undefined) {
+        historyPending -= 1;
+        historyCompleted += 1;
+        onHistory?.(source.client, source.index, cached.history);
+      } else historyQueue.push({ code, ...source });
     });
     scheduleHistoryWorkers();
   };
 
   if (!current()) throw new Error('Client history account changed or load cancelled.');
-  const firstPage = await getQueuePage(0, scope, forceRefresh);
+  // The dashboard uses totalMeetings to avoid empty reads, so refresh queue
+  // metadata rather than trusting a zero cached before another meeting was added.
+  const refreshQueue = forceRefresh || historyOnly;
+  const firstPage = await getQueuePage(0, scope, refreshQueue);
   if (!current()) throw new Error('Client history account changed or load cancelled.');
   totalPages = Math.max(1, firstPage.totalPages ?? 1);
   totalClients = firstPage.totalElements ?? null;
@@ -250,7 +285,7 @@ export async function loadClientTaskQueue({
       const pageNumber = nextPage++;
       let page: ClientWorkFollowPage;
       try {
-        page = await getQueuePage(pageNumber, scope, forceRefresh);
+        page = await getQueuePage(pageNumber, scope, refreshQueue);
       } catch (error) {
         pageFailed = true;
         firstPageError = error;
@@ -261,8 +296,8 @@ export async function loadClientTaskQueue({
         firstPageError = new Error('Client history account changed or load cancelled.');
         return;
       }
-      pendingPages.set(pageNumber, page);
-      publishReadyPages();
+      if (historyOnly) publishPage(pageNumber, page);
+      else { pendingPages.set(pageNumber, page); publishReadyPages(); }
     }
   };
   await Promise.all(Array.from({ length: Math.min(6, Math.max(0, totalPages - 1)) }, worker));

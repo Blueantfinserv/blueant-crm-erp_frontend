@@ -10,8 +10,8 @@ import { meetingService } from '../../../../services/MeetingService';
 import { clientCreatedService } from '../../../../services/ClientCreatedService';
 import { clientHistoryService } from '../../../../services/ClientHistoryService';
 import type { ClientMeetingResponse,ClientWorkFollowResponse } from '../../../../types/crm';
-import { loadClientTaskQueue } from '../../tasks/clientTaskData';
-import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,upsertClientMeetingHistory } from './conductedMeetingList';
+import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clientTaskData';
+import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem } from './conductedMeetingList';
 import { isRemovedLead } from '../../tasks/taskMeetingSelectors';
 
 type Props = {
@@ -110,7 +110,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
   const [showRemovedLeads, setShowRemovedLeads] = useState(false);
   const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list'].includes(list.id);
   const [loading, setLoading] = useState(isLiveList);
-  const liveClientMeetingEntriesRef = useRef<Array<{ client: ClientWorkFollowResponse; history: ClientMeetingResponse[] }>>([]);
+  const liveClientMeetingEntriesRef = useRef(new Map<string, { client: ClientWorkFollowResponse; history: ClientMeetingResponse[] }>());
   const meetingHistoryLoadingRef = useRef(false);
   const meetingHistoryErrorRef = useRef<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -123,7 +123,9 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     if (!isLiveList) return;
     const refreshCycle = Symbol('dashboard list refresh');
     let disposed = false;
-    if (list.id === 'meeting-done-list') liveClientMeetingEntriesRef.current = [];
+    if (list.id === 'meeting-done-list') liveClientMeetingEntriesRef.current = new Map();
+    const dateFormatter = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let historyScope: number | null = null;
     try { historyScope = clientHistoryService.captureScope(); } catch { historyScope = null; }
     const validHistoryScope = () => !disposed && historyScope !== null && clientHistoryService.isCurrentScope(historyScope);
@@ -137,7 +139,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
         setLiveLeadItems(clientCreatedService.getState().leads
           .map((lead) => toLeadListItem(lead, getClientCreatedDate(lead))));
       } else {
-        const clientEntries = liveClientMeetingEntriesRef.current;
+        const clientEntries = [...liveClientMeetingEntriesRef.current.values()];
         const clientNames = new Map(clientEntries.flatMap(({ client }) => (
           client.clientCode ? [[client.clientCode, client.clientName ?? ''] as const] : []
         )));
@@ -154,7 +156,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
           return [toConductedMeetingListItem(
             meeting,
             period,
-            new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(meetingDate),
+            dateFormatter.format(meetingDate),
             meeting.clientCode ? clientNames.get(meeting.clientCode) : undefined,
           )];
         });
@@ -173,10 +175,28 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
       setLoadError(stateError);
       setLoading(stateLoading);
     };
-    const unsubscribeLeads = leadSearchService.subscribe(refresh);
-    const unsubscribeMeetings = meetingService.subscribe(refresh);
-    const unsubscribeCreatedClients = clientCreatedService.subscribe(refresh);
-    const unsubscribeClientHistory = clientHistoryService.subscribe(refresh);
+    const scheduleRefresh = () => {
+      if (disposed || refreshTimer !== undefined) return;
+      refreshTimer = setTimeout(() => { refreshTimer = undefined; if (!disposed) refresh(); }, 50);
+    };
+    const publishHistory = (client: ClientWorkFollowResponse, history: ClientMeetingResponse[]) => {
+      const code = client.clientCode?.trim();
+      if (code) liveClientMeetingEntriesRef.current.set(code, { client, history });
+    };
+    if (list.id === 'meeting-done-list') {
+      getCachedClientTaskClients().forEach(client => {
+        const history = client.clientCode ? clientHistoryService.getSnapshot(client.clientCode).history : undefined;
+        if (history !== undefined) publishHistory(client, history);
+      });
+    }
+    const unsubscribeLeads = list.id === 'lead-collected-list' ? leadSearchService.subscribe(refresh) : () => {};
+    const unsubscribeMeetings = meetingService.subscribe(list.id === 'meeting-done-list' ? scheduleRefresh : refresh);
+    const unsubscribeCreatedClients = list.id === 'client-created-list' ? clientCreatedService.subscribe(refresh) : () => {};
+    const unsubscribeClientHistory = list.id === 'meeting-done-list'
+      ? clientHistoryService.subscribeInvalidatedHistory((code, history) => {
+        const entry = liveClientMeetingEntriesRef.current.get(code);
+        if (entry && validHistoryScope()) { publishHistory(entry.client, history); scheduleRefresh(); }
+      }) : () => {};
     refresh();
     if (list.id === 'meeting-done-list') {
       if (!meetingService.getState().timestamp && !meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
@@ -184,11 +204,12 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
       meetingHistoryErrorRef.current = null;
       refresh();
       void loadClientTaskQueue({
+        historyOnly: true,
         valid: validHistoryScope,
         onHistory: (client, _index, history) => {
           if (disposed) return;
-          liveClientMeetingEntriesRef.current = upsertClientMeetingHistory(liveClientMeetingEntriesRef.current, client, history);
-          refresh();
+          publishHistory(client, history);
+          scheduleRefresh();
         },
         onClients: (clients) => {
           if (disposed) return;
@@ -198,21 +219,21 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
             if (!code) return;
             const history = clientHistoryService.getSnapshot(code).history;
             if (history === undefined) return;
-            liveClientMeetingEntriesRef.current = upsertClientMeetingHistory(liveClientMeetingEntriesRef.current, client, history);
+            publishHistory(client, history);
             updated = true;
           });
-          if (updated) refresh();
+          if (updated) scheduleRefresh();
         },
         onHistoryError: (_code, error) => {
           if (!disposed) {
             meetingHistoryErrorRef.current = error instanceof Error ? error.message : 'Client meeting history could not be loaded.';
-            refresh();
+            scheduleRefresh();
           }
         },
         onProgress: (progress) => {
           if (!disposed) {
             meetingHistoryLoadingRef.current = !progress.queueComplete || progress.historyPending > 0;
-            refresh();
+            scheduleRefresh();
           }
         },
       }).catch((error: unknown) => {
@@ -229,6 +250,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     }
     return () => {
       disposed = true;
+      if (refreshTimer !== undefined) clearTimeout(refreshTimer);
       unsubscribeLeads();
       unsubscribeMeetings();
       unsubscribeCreatedClients();
@@ -337,7 +359,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
         </View>
 
         <View style={styles.rows}>
-          {loading && !(list.id === 'meeting-done-list' && liveLeadItems.length) ? (
+          {loading && !(list.id === 'meeting-done-list' && visibleItems.length) ? (
             <View style={styles.emptyState}>
               <ActivityIndicator size="small" color={list.accentColor} />
               <Text style={styles.emptyDescription}>Loading records...</Text>

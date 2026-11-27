@@ -46,3 +46,15 @@ export const createMeetingVerificationForm = (
   }
   return form;
 };
+
+export const mergeMissingMeetingVerificationForm = (
+  current: ReturnType<typeof createMeetingVerificationForm>,
+  autofilled: ReturnType<typeof createMeetingVerificationForm>,
+): ReturnType<typeof createMeetingVerificationForm> => {
+  const next = { ...current };
+  for (const field of ['meetingDate', 'meetingTiming', 'meetingWith', 'personName', 'position',
+    'ageGroup', 'existingSip', 'profession', 'professionDetail', 'bestTimeForMeeting'] as const) {
+    if (!next[field].trim() && autofilled[field].trim()) next[field] = autofilled[field];
+  }
+  return next;
+};
