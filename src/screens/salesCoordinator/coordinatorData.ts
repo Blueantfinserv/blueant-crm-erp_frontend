@@ -186,13 +186,8 @@ export const loadClientMeetings = async (
 };
 
 const hasOwn = (entry: ClientMeetingVerificationResponse, key: keyof ClientMeetingVerificationResponse) => Object.prototype.hasOwnProperty.call(entry, key);
-const verifiedSearchRequiredFields = ['clientName', 'assignedEmployeeName', 'meetingDate', 'meetingConducted', 'aloneWith'] as const;
-const hasVerifiedSearchFields = (entry: ClientMeetingVerificationResponse) => Boolean(entry.meetingCode?.trim())
-  && verifiedSearchRequiredFields.every(key => hasOwn(entry, key))
-  && (hasOwn(entry, 'nextPlanDate') || hasOwn(entry, 'nextFollowupDate'))
-  && (hasOwn(entry, 'employeeRole') || hasOwn(entry, 'assignedEmployeeCode'));
-
 const clientVerificationSearchSummary = (entry: ClientMeetingVerificationResponse): MeetingResponse => ({
+  ...clientMeetingAsCoordinatorRecord(normalizeClientVerification(entry) as ClientMeetingResponse),
   ...clientVerificationAnswers(entry),
   id: entry.clientId,
   meetingCode: entry.meetingCode,
@@ -210,6 +205,9 @@ const clientVerificationSearchSummary = (entry: ClientMeetingVerificationRespons
   assignedEmployeeName: entry.assignedEmployeeName,
   employeeRole: entry.employeeRole,
   assignedEmployeeRole: entry.employeeRole,
+  assignedToMatches: (entry as ClientMeetingVerificationResponse & Pick<MeetingResponse, 'assignedToMatches'>).assignedToMatches,
+  meetingMode: entry.meetingMode as MeetingResponse['meetingMode'],
+  remarks: (entry as VerificationEntry).meetingRemarks,
   meetingConducted: entry.meetingConducted,
   aloneWith: entry.aloneWith ?? entry.meetingWith,
   verifiedBy: entry.verifiedBy,
@@ -221,17 +219,11 @@ const clientVerificationSearchSummary = (entry: ClientMeetingVerificationRespons
 export const loadVerifiedClientSearchRecords = async (entries: ClientMeetingVerificationResponse[], signal?: AbortSignal): Promise<MeetingResponse[]> => {
   throwIfAborted(signal);
   const verified = entries.filter(entry => !entry.verificationStatus || entry.verificationStatus === 'VERIFIED');
-  const complete = verified.filter(hasVerifiedSearchFields);
-  const incomplete = verified.filter(entry => !hasVerifiedSearchFields(entry));
-  const hydrated = incomplete.length
-    ? await loadClientMeetings(async () => ({ content: incomplete, totalPages: 1 }), { markVerified: true, fullProfiles: false, signal })
-    : [];
-  throwIfAborted(signal);
-  const hydratedByCode = new Map(hydrated.flatMap(record => record.meetingCode ? [[record.meetingCode, record] as const] : []));
+  // Sparse list records remain sparse. Details/profile reads belong to the
+  // selected meeting popup, never normal paging, refresh or filtering.
   return verified.map(entry => {
-    const record = hasVerifiedSearchFields(entry)
-      ? clientVerificationSearchSummary(entry)
-      : hydratedByCode.get(entry.meetingCode ?? '') ?? clientVerificationSearchSummary(entry);
+    if (!entry.meetingCode?.trim()) throw new Error('Client meeting identity is missing.');
+    const record = clientVerificationSearchSummary(entry);
     return { ...record, verificationStatus: 'VERIFIED' };
   });
 };
@@ -273,11 +265,9 @@ export const loadVerifiedClientMeetings = async (onProgress: LoadingProgress = (
     const response = await clientMeetingApi.getVerifiedVerification(page, 100, signal);
     if (page === 0) totalPages = Math.max(1, response.totalPages ?? 1);
     const entries = response.content ?? [];
-    // Publish smaller completed chunks so sparse responses do not hide the entire
-    // first 100-row page while its fallback detail requests are still running.
+    // Publish list rows without fetching individual meeting details.
     for (let offset = 0; offset < entries.length; offset += 20) {
-      const chunk = await loadClientMeetings(async () => ({ ...response, totalPages: 1, content: entries.slice(offset, offset + 20) }),
-        { markVerified: true, fullProfiles: false, signal }, () => undefined);
+      const chunk = await loadVerifiedClientSearchRecords(entries.slice(offset, offset + 20), signal);
       throwIfAborted(signal);
       chunk.forEach(record => { if (record.meetingCode) records.set(record.meetingCode, record); });
       onRecords([...records.values()]);

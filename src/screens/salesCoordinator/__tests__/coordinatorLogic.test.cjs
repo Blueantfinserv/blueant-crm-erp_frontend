@@ -93,7 +93,7 @@ test('verified filter results use complete list summaries without fetching unrel
   assert.equal(record.meetingConducted, 'CONDUCTED');
 });
 
-test('verified filter results hydrate only summaries missing a required table/filter field', async () => {
+test('verified filter results leave absent fields unknown without fetching any meeting detail', async () => {
   let detailReads = 0;
   const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
     getMeeting: async () => {
@@ -109,8 +109,10 @@ test('verified filter results hydrate only summaries missing a required table/fi
     meetingCode: 'M2', clientId: 2, clientCode: 'C2', clientName: 'Bea', assignedEmployeeCode: 'E2',
     assignedEmployeeName: 'Eva', employeeRole: 'SC', nextPlanDate: null, meetingConducted: 'NOT_CONDUCTED', aloneWith: 'SOMEONE',
   }]);
-  assert.equal(detailReads, 1);
-  assert.equal(record.meetingDate, '2026-11-21');
+  assert.equal(detailReads, 0);
+  assert.equal(record.meetingDate, undefined);
+  assert.equal(record.nextMeetingDate, null);
+  assert.equal(record.meetingConducted, 'NOT_CONDUCTED');
 });
 
 // Load TypeScript helpers with isolated backend/storage doubles; no live requests.

@@ -297,8 +297,8 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
       meetingDate: filters.meetingDate?.startsWith('range:') ? filters.meetingDate : '',
     });
   };
-  // Assigned To stores display names, not employee IDs. Use each source's
-  // documented name filter, collecting the complete matching union before
+  // Assigned To stores display names. Lead search uses its name filter; Client
+  // search resolves directory employee codes. Collect the matching union before
   // slicing our existing Lead-first / Client-second 100-row pages.
   const assignedMatches = (filter: {
     key: string; search?: string; clientFilters?: MeetingColumnFilter;

@@ -1,5 +1,5 @@
-import { searchClientVerifications } from './salesCoordinator/clientVerificationSearch';
 import { createVerifiedLeadSearch, loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
+import { createAssignedClientVerificationSearch } from './salesCoordinator/assignedClientVerificationSearch';
 import { matchesVerifiedMeetingSearch } from './salesCoordinator/verifiedMeetingSearch';
 import { crmAssignmentApi } from '../api/crmAssignment';
 import { createVerifiedMeetingPager } from './salesCoordinator/verifiedMeetingPaging';
@@ -17,7 +17,7 @@ import { meetingService } from '../services/MeetingService';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { subscribeClientMeetingChanges } from '../utils/clientMeetingChanges';
 import { useAppTheme } from '../theme/ThemeProvider';
-import type { ClientMeetingVerificationResponse } from '../types/crm';
+import type { ClientMeetingVerificationResponse, CrmAssignmentTarget } from '../types/crm';
 import type { AssignLeadRequest,LeadResponse } from '../types/lead';
 import type { MeetingResponse,MeetingVerificationRequest } from '../types/meeting';
 import { createMeetingVerificationForm,mergeMissingMeetingVerificationForm } from './meetingVerificationForm';
@@ -28,7 +28,7 @@ import { ClientVerificationDetails,Details,VerificationDetails } from './salesCo
 import { Cards,MeetingTableHeader } from './salesCoordinator/components/MeetingTable';
 import { ClientVerificationFields,LeadVerificationPopup } from './salesCoordinator/components/VerificationForms';
 import { clientBusinessDefinition,EXCLUDED_TASK_LEAD_STATUSES,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
-import { normalizeClientVerification,searchedClientVerificationRecord,loadClientMeetings,loadVerifiedClientSearchRecords,canRenderClientMeeting,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
+import { normalizeClientVerification,searchedClientVerificationRecord,loadVerifiedClientSearchRecords,canRenderClientMeeting,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
 import { downloadCsv,exportDatePart,exportNamePart } from './salesCoordinator/coordinatorExport';
 import { loadVerifiedSummaryExport,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
@@ -85,13 +85,38 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [verifiedTotal, setVerifiedTotal] = useState(0);
   const verifiedRequestKey = useRef('');
   const verifiedView = useRef({ page: 0, search: '', filters: {} as MeetingColumnFilter });
+  const verifiedEmployeeDirectory = useRef<{
+    scope: string; source?: typeof crmAssignmentApi.getVerificationTargets; targets?: CrmAssignmentTarget[]; request?: Promise<CrmAssignmentTarget[]>;
+  }>({ scope: '' });
+  const loadVerifiedEmployeeDirectory = useCallback((onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => {
+    const scope = SecureStorageService.getSessionScope();
+    // Also discard a directory retained by Fast Refresh from the old CRM host.
+    if (verifiedEmployeeDirectory.current.scope !== scope || verifiedEmployeeDirectory.current.source !== crmAssignmentApi.getVerificationTargets)
+      verifiedEmployeeDirectory.current = { scope, source: crmAssignmentApi.getVerificationTargets };
+    const entry = verifiedEmployeeDirectory.current;
+    if (entry.targets) { onTargets?.(entry.targets); return Promise.resolve(entry.targets); }
+    if (entry.request) return entry.request;
+    const check = () => {
+      if (scope !== SecureStorageService.getSessionScope() || entry !== verifiedEmployeeDirectory.current)
+        throw Object.assign(new Error('Employee directory request cancelled.'), { name: 'AbortError' });
+    };
+    const request = crmAssignmentApi.getVerificationTargets(targets => { check(); onTargets?.(targets); }).then(targets => {
+      check(); entry.targets = targets; return targets;
+    }).finally(() => { if (entry.request === request) entry.request = undefined; });
+    entry.request = request;
+    return request;
+  }, []);
   const verifiedLeadSearch = useMemo(() => createVerifiedLeadSearch({
     search: async (body, page, size, signal) => {
       const response = await meetingApi.search(body, page, size, signal);
       if (!response.data) throw new Error('Lead meeting search is unavailable.');
       return response.data;
     },
-    detail: async (code, signal) => (await meetingApi.getMeeting(code, signal)).data,
+    scope: () => SecureStorageService.getSessionScope(),
+  }), []);
+  const verifiedClientSearch = useMemo(() => createAssignedClientVerificationSearch({
+    searchPage: (body, page, size, signal) => clientMeetingApi.searchVerifications(body, page, size, signal),
+    verifiedPage: (page, size, signal) => clientMeetingApi.getVerifiedVerification(page, size, signal),
     scope: () => SecureStorageService.getSessionScope(),
   }), []);
   const verifiedPager = useMemo(() => createVerifiedMeetingPager({
@@ -108,18 +133,19 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       };
     },
     fetchClients: (page, size, signal) => clientMeetingApi.getVerifiedVerification(page, size, signal),
-    hydrate: (entries, signal, profileRequests) => loadClientMeetings(async () => ({ content: entries, totalPages: 1 }), { markVerified: true, fullProfiles: false, signal, profileRequests }),
+    hydrate: (entries, signal) => loadVerifiedClientSearchRecords(entries, signal),
     canRenderPreview: entry => canRenderClientMeeting(normalizeClientVerification(entry)),
     scope: () => SecureStorageService.getSessionScope(),
     searchClients: async (query, filters, signal) => {
-      const entries = await searchClientVerifications(clientMeetingApi.searchVerifications, query, filters, signal);
+      const employees = filters.employeeName ? await loadVerifiedEmployeeDirectory() : [];
+      const entries = await verifiedClientSearch.search(query, filters, signal, employees);
       return loadVerifiedClientSearchRecords(entries, signal);
     },
     searchLeads: (query, signal, known) => verifiedLeadSearch.search(query, signal, known),
-    onClear: () => { verifiedLeadSearch.clear(); },
+    onClear: () => { verifiedLeadSearch.clear(); verifiedClientSearch.clear(); verifiedEmployeeDirectory.current = { scope: SecureStorageService.getSessionScope() }; },
   }), []);
   const loadVerifiedAssignedEmployeeNames = useCallback(async (onDirectoryNames?: (names: string[]) => void) => {
-    const directory = crmAssignmentApi.getTargets(targets => {
+    const directory = loadVerifiedEmployeeDirectory(targets => {
       const names = targets.map(target => target.fullName.trim()).filter(Boolean);
       onDirectoryNames?.(names);
     });
@@ -248,7 +274,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           if (!result.data) throw new Error('Lead search is unavailable.');
           return result.data;
         },
-        clients: (keyword, filters, signal) => searchClientVerifications(clientMeetingApi.searchVerifications, keyword, filters, signal),
+        clients: async (keyword, filters, signal) => verifiedClientSearch.search(keyword, filters, signal,
+          filters.employeeName ? await loadVerifiedEmployeeDirectory() : []),
         scope: () => SecureStorageService.getSessionScope(),
       }, { search: view.search, filters: { ...view.filters } }, controller.signal, setVerifiedExportProgress);
       if (controller.signal.aborted || !mounted.current) return;

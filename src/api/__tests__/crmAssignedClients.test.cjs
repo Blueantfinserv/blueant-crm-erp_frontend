@@ -24,6 +24,33 @@ const client = (clientCode, salesPersonCode, createdBySalesPersonCode) => ({
   createdBySalesPersonCode,
 });
 
+test('PC verification directory reads roles and all employee pages from the meeting backend; CRM keeps its own host',async()=>{
+ const calls=[],published=[];
+ const meetingBase=process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
+ const crmBase='https://blueant-crm-erp.up.railway.app/api';
+ const service=api(async(url,init)=>{
+  calls.push([url,init]);assert.equal(init.headers.Authorization,'Bearer test-session');
+  const meetingHost=url.startsWith(meetingBase+'/');
+  const data=url.endsWith('/roles')?[{id:7,roleCode:'RELATIONSHIP_MANAGER'},{id:8,roleCode:'SALES_COORDINATOR'}]
+   :(()=>{const body=JSON.parse(init.body);return{content:[{id:body.roleId*10+body.page,fullName:'Employee '+body.roleId,
+    employeeCode:(meetingHost?'MEETING-':'CRM-')+body.roleId+'-'+body.page}],totalPages:2};})();
+  return{ok:true,status:200,json:async()=>({success:true,data})};
+ });
+ const pc=await service.getVerificationTargets(targets=>published.push(...targets));
+ assert.equal(pc.length,4);assert.equal(published.length,4);
+ assert.ok(pc.every(target=>target.employeeCode.startsWith('MEETING-')));
+ assert.ok(calls.every(([url])=>url.startsWith(meetingBase+'/')));
+ assert.equal(calls.filter(([url])=>url.endsWith('/users/search')).length,4);
+ calls.length=0;
+ const crm=await service.getTargets();
+ assert.ok(crm.every(target=>target.employeeCode.startsWith('CRM-')));
+ assert.ok(calls.every(([url])=>url.startsWith(crmBase+'/')));
+ const screen=fs.readFileSync('src/screens/SalesCoordinatorScreen.tsx','utf8');
+ const directory=screen.slice(screen.indexOf('  const loadVerifiedEmployeeDirectory ='),screen.indexOf('  const verifiedLeadSearch ='));
+ assert.match(directory,/crmAssignmentApi\.getVerificationTargets\(/);
+ assert.doesNotMatch(directory,/crmAssignmentApi\.getTargets\(/);
+});
+
 test('CRM update uses PUT with numeric client ID, accepts raw ClientResponse and surfaces failed envelopes',async()=>{
  const calls=[];
  const service=api(async(url,init)=>{calls.push([url,init]);return{ok:true,status:200,json:async()=>({id:7,clientCode:'C7',city:'Delhi'})};});

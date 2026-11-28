@@ -54,6 +54,24 @@ test('role filter values use the verification endpoint short enum, not CRM role 
   }
 });
 
+test('Assigned To retries RM/SC employee-code misses with the directory full name', async () => {
+  for (const [name, code] of [['Vikram Aggrawal', 'VA0607'], ['Divya Gupta', 'DG1906']]) {
+    const calls = [];
+    const rows = await exported.searchClientVerifications(async (body, page) => {
+      calls.push({ body, page });
+      if (body.employeeCode) return { content: [], totalElements: 0, totalPages: 0 };
+      return { content: [{
+        meetingCode: code, clientId: 7, clientCode: 'CLIENT7', assignedEmployeeCode: code,
+        assignedEmployeeName: name, employeeRole: code === 'DG1906' ? 'SC' : 'RM',
+        verificationStatus: 'VERIFIED',
+      }], totalElements: 1, totalPages: 1 };
+    }, '', { employeeName: name }, undefined, [{ fullName: name, employeeCode: code }]);
+
+    assert.deepEqual(calls.map(call => call.body.employeeCode ?? call.body.employeeName), [code, name]);
+    assert.deepEqual(rows.map(row => row.assignedEmployeeName), [name]);
+  }
+});
+
 test('SC filter includes displayed SCs whose historical backend role is RM, without broad catalog retrieval', async () => {
   const constants = {};
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(constants);
@@ -85,7 +103,8 @@ test('SC filter includes displayed SCs whose historical backend role is RM, with
   calls.length = 0;
   const selected = await exported.searchClientVerifications(fetch, '', { employeeRole: 'SC', employeeName: 'Monika Soni', meetingDate: 'range:2026-11-01,2026-11-30' });
   assert.deepEqual(selected.map(row => row.assignedEmployeeName), ['Monika Soni']);
-  assert.ok(calls.every(body => body.employeeName === 'Monika Soni' && body.fromDate === '2026-11-01' && body.toDate === '2026-11-30'));
+  assert.ok(calls.every(body => ['Monika Soni', 'Monika'].includes(body.employeeName) && body.fromDate === '2026-11-01' && body.toDate === '2026-11-30'));
+  assert.equal(calls.filter(body => body.employeeName === 'Monika').length, 1, 'Only the empty full-name candidate needs a first-name fallback');
   for (const role of ['RM', 'SM']) {
     calls.length = 0; await exported.searchClientVerifications(fetch, '', { employeeRole: role });
     assert.equal(calls.length, 1); assert.equal(calls[0].employeeRole, role);

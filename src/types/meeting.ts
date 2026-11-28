@@ -38,6 +38,8 @@ export type MeetingResponse = MeetingSummary & {
   clinicAddress?: string; speciality?: string; email?: string; alternateMobileNumber?: string;
   /** Identifies records loaded from the separate Client Meeting Verification API. */
   isClientMeeting?: boolean;
+  /** Frontend-only Assigned To selections confirmed by an employee-code search. */
+  assignedToMatches?: string[];
 };
 
 export type MeetingDetail = MeetingResponse & { leadId?: number; assignedEmployeeId?: number; agenda?: string };

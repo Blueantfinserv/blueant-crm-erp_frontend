@@ -40,22 +40,23 @@ test('Verified prospect Details honours cancellation before and after its reques
  pending.abort();finish({meetingCode:'M'});await assert.rejects(request,{name:'AbortError'});
 });
 
-test('lead keyword and salesperson use backend VERIFIED search; sparse results hydrate only matching meetings and preserve nested PC answers',async()=>{
+test('lead keyword and salesperson use backend VERIFIED search without hydrating sparse results',async()=>{
  const calls=[],details=[],controller=new AbortController();
  const h=create({scope:()=> 'A',search:async(body,page,size,signal)=>{calls.push({body,page,size,signal});return{content:[{meetingCode:'M1',clientName:'Arpit',leadId:7,assignedEmployeeName:'Rajat'}],totalPages:1};},
  detail:async code=>{details.push(code);return complete(code,{leadId:7,remarks:'Sales note',verification: {meetingCode:code,leadId:7,verificationStatus:'VERIFIED',verifiedBy:'PC2',verifiedAt:'2026-11-26T11:00:00',profession:'DOCTOR',meetingTiming:{hour:9,minute:5}}});}});
  const result=await h.search({keyword:' Arpit ',salesPersonNames:['Rajat']},controller.signal);
  assert.deepEqual(calls[0].body,{keyword:'Arpit',verificationStatus:'VERIFIED',salesPersonName:'Rajat'});assert.equal(calls[0].size,100);assert.equal(calls[0].signal,controller.signal);
- assert.deepEqual(details,['M1']);assert.equal(result[0].verifiedBy,'PC2');assert.equal(result[0].meetingVerificationDate,'2026-11-26T11:00:00');assert.equal(result[0].profession,'DOCTOR');assert.equal(result[0].meetingTiming,'09:05:00');assert.equal(result[0].remarks,'Sales note');
+ assert.deepEqual(details,[]);assert.equal(result[0].meetingCode,'M1');assert.equal(result[0].employeeName,'Rajat');assert.equal(result[0].leadId,7);
+ assert.equal(result[0].verifiedBy,undefined);assert.equal(result[0].meetingTiming,undefined);
 });
 
-test('known unchanged complete rows and matched detail revisions are reused instead of requesting details repeatedly',async()=>{
+test('search never fetches details after revision or session changes and does not restore stale known answers',async()=>{
  let reads=0,session='A';const summary={meetingCode:'M1',clientName:'Arpit',updatedAt:'v1'};
  const h=create({scope:()=> session,search:async()=>({content:[summary],totalPages:1}),detail:async()=>{reads++;return complete('M1',{updatedAt:'v1'});}});
  await h.search({keyword:'Arpit'},undefined,[complete('M1',{updatedAt:'v1'})]);assert.equal(reads,0);
  await h.search({keyword:'Arp'});assert.equal(reads,0);
- summary.updatedAt='v2';await h.search({keyword:'Arpit'});assert.equal(reads,1);
- session='B';await h.search({keyword:'Arpit'});assert.equal(reads,2);
+ summary.updatedAt='v2';const updated=await h.search({keyword:'Arpit'});assert.equal(reads,0);assert.equal(updated[0].verifiedBy,undefined);
+ session='B';await h.search({keyword:'Arpit'});assert.equal(reads,0);
 });
 
 test('multi-select salesperson filters use OR requests, process every page, deduplicate and cap search concurrency at three',async()=>{
@@ -65,10 +66,10 @@ test('multi-select salesperson filters use OR requests, process every page, dedu
  assert.equal(calls.length,8);assert.equal(result.length,7);assert.equal(peak,3);assert.equal(result.filter(row=>row.meetingCode==='SHARED').length,1);
 });
 
-test('rejected/pending records are excluded and identity conflicts cannot autofill another lead',async()=>{
- const h=create({scope:()=> 'A',search:async()=>({content:[{meetingCode:'REJECTED',verificationStatus:'REJECTED'},{meetingCode:'CHANGED',verificationStatus:'VERIFIED'}],totalPages:1}),detail:async code=>{assert.equal(code,'CHANGED');return complete(code,{verification:{verificationStatus:'REJECTED'}});}});
+test('rejected/pending records and nested rejected verification responses are excluded without details',async()=>{
+ const h=create({scope:()=> 'A',search:async()=>({content:[{meetingCode:'REJECTED',verificationStatus:'REJECTED'},{meetingCode:'CHANGED',verificationStatus:'VERIFIED',verification:{verificationStatus:'REJECTED'}}],totalPages:1}),detail:async()=>{throw Error('No details during search');}});
  assert.deepEqual(await h.search({keyword:'Arpit'}),[]);
- const bad=create({scope:()=> 'A',search:async()=>({content:[{meetingCode:'M1',leadId:1}],totalPages:1}),detail:async()=>complete('OTHER',{leadId:2})});
+ const bad=create({scope:()=> 'A',search:async()=>({content:[{meetingCode:'M1',leadId:1,verification:{meetingCode:'OTHER',leadId:2}}],totalPages:1}),detail:async()=>{throw Error('No details during search');}});
  await assert.rejects(bad.search({keyword:'Arpit'}),/identity mismatch/);
 });
 
@@ -80,9 +81,9 @@ test('cancelled searches and account changes cannot return obsolete results; mal
 });
 
 
-test('undefined verifier metadata triggers detail fallback, and an unchanged fetched partial detail is not repeatedly requested',async()=>{
+test('undefined verifier metadata stays unknown without any detail fallback',async()=>{
  let reads=0;const summary=complete('M1',{verifiedBy:undefined,verifiedAt:undefined});
  const h=create({scope:()=> 'A',search:async()=>({content:[summary],totalPages:1}),detail:async()=>{reads++;return complete('M1');}});
- const result=await h.search({keyword:'Arpit'});assert.equal(reads,1);assert.equal(result[0].verifiedBy,'PC1');
- await h.search({keyword:'Arp'});assert.equal(reads,1);
+ const result=await h.search({keyword:'Arpit'});assert.equal(reads,0);assert.equal(result[0].verifiedBy,undefined);
+ await h.search({keyword:'Arp'});assert.equal(reads,0);
 });

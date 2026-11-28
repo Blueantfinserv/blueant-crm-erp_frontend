@@ -45,7 +45,7 @@ test('verification normalization retains PC time/date/remarks while preserving o
 test('normal Verified list to selected Details preserves distinct PC and RM/SC values without extra list calls',async()=>{
  let detailCalls=0;
  const data=loader({getMeeting:async()=>{throw Error('Complete list must not hydrate');},getProfile:async()=>{throw Error('Complete list must not fetch profiles');}})('coordinatorData');
- const [record]=await data.loadClientMeetings(async()=>({content:[entry()]}),{markVerified:true,fullProfiles:false});
+ const [record]=await data.loadVerifiedClientSearchRecords([entry()]);
  const selected=structuredClone(record);
  const popup=await data.hydrateCoordinatorClientMeeting(record,undefined,{...reads,getMeeting:async()=>{detailCalls++;return detail;}},'verified-popup');
  assert.equal(detailCalls,1);assert.equal(popup.meetingRemarks,'RM/SC original discussion');assert.equal(popup.verificationRemarks,'PC verification note');

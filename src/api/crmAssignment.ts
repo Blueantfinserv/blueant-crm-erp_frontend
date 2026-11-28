@@ -118,6 +118,15 @@ const loadRoleTargets = async (
   return [firstTargets, ...rest].flat();
 };
 
+const loadAssignmentTargets = async (baseUrl: string, onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => {
+  const roles = await request<RoleSummary[]>('/v1/roles', {}, baseUrl);
+  const targetRoles = roles
+    .filter((role): role is RoleSummary & { id: number } => Boolean(role.id) && ['RELATIONSHIP_MANAGER', 'SALES_COORDINATOR'].includes(roleCode(role.roleCode ?? role.roleName)))
+    .map((role) => ({ id: role.id, code: roleCode(role.roleCode ?? role.roleName) as CrmAssignmentTarget['role'] }));
+  const groups = await Promise.all(targetRoles.map(({ id, code }) => loadRoleTargets(code, id, baseUrl, onTargets)));
+  return groups.flat();
+};
+
 export const crmAssignmentApi = {
   getAssignedClientProfile: (clientCode: string) => request<ClientProfileResponse>(
     `/v1/clients/${encodeURIComponent(clientCode)}/profile`, {}, CRM_CLIENT_LIST_BASE_URL,
@@ -221,14 +230,10 @@ export const crmAssignmentApi = {
     const pages = [first, ...await Promise.all(Array.from({ length: Math.max(0, Math.min((first.totalPages ?? 1) - 1, 19)) }, (_, index) => request<ClientPage>(`/v1/clients?page=${index + 1}&size=100`)))];
     return pages.flatMap((page) => page.content ?? []).find((client) => client.mobileNumber?.replace(/\D/g, '') === digits) ?? null;
   },
-  getTargets: async (onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => {
-    const roles = await request<RoleSummary[]>('/v1/roles', {}, CRM_CLIENT_LIST_BASE_URL);
-    const targetRoles = roles
-      .filter((role): role is RoleSummary & { id: number } => Boolean(role.id) && ['RELATIONSHIP_MANAGER', 'SALES_COORDINATOR'].includes(roleCode(role.roleCode ?? role.roleName)))
-      .map((role) => ({ id: role.id, code: roleCode(role.roleCode ?? role.roleName) as CrmAssignmentTarget['role'] }));
-    const groups = await Promise.all(targetRoles.map(({ id, code }) => loadRoleTargets(code, id, CRM_CLIENT_LIST_BASE_URL, onTargets)));
-    return groups.flat();
-  },
+  getTargets: (onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => loadAssignmentTargets(CRM_CLIENT_LIST_BASE_URL, onTargets),
+  // PC meeting filters must resolve employee codes in the same backend as the
+  // Client Meeting Verification APIs, rather than the separate CRM list host.
+  getVerificationTargets: (onTargets?: (targets: CrmAssignmentTarget[]) => void): Promise<CrmAssignmentTarget[]> => loadAssignmentTargets(API_BASE_URL, onTargets),
   assign: (leadCode: string, salesPersonEmployeeCode: string) => request<CrmAssignmentResponse>(`/v1/Leads_assign/${encodeURIComponent(leadCode)}/assign`, {
     method: 'POST',
     body: JSON.stringify({ salesPersonEmployeeCode }),

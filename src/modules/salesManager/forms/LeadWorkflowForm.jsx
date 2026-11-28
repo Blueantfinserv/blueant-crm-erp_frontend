@@ -4,6 +4,7 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -57,6 +58,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
   });
   const [fetchingLocation, setFetchingLocation] = useState(false);
   const [openingCamera, setOpeningCamera] = useState(false);
+  const [conversionConfirmation, setConversionConfirmation] = useState(false);
 
   useEffect(() => {
     if (!submissionSuccess) return undefined;
@@ -80,6 +82,19 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
     });
     setErrors((current) => ({ ...current, [field]: undefined }));
     setSubmissionError("");
+  };
+
+  const selectLeadStatus = (value) => {
+    if (value === "Converted as Client") {
+      setConversionConfirmation(true);
+      return;
+    }
+    update("leadStatus", value);
+  };
+
+  const confirmLeadConversion = (confirmed) => {
+    update("leadStatus", confirmed ? "Converted as Client" : "Work In Progress");
+    setConversionConfirmation(false);
   };
 
   const validate = () => {
@@ -184,7 +199,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
   };
 
   const submit = async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || conversionConfirmation) return;
     if (!validate()) return;
     const meetingPayload = {
       leadId: lead?.uniqueLeadId,
@@ -337,7 +352,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
                   <Input value={form.meetingDate} editable={false} selectTextOnFocus={false} style={styles.readOnlyInput} />
                 </Field>
                 <Field label="Prospect Status" required error={errors.leadStatus}>
-                  <CompactFormDropdown value={form.leadStatus} options={LEAD_STATUSES} placeholder="Select prospect status" onSelect={(value) => update("leadStatus", value)} />
+                  <CompactFormDropdown value={form.leadStatus} options={LEAD_STATUSES} placeholder="Select prospect status" onSelect={selectLeadStatus} />
                 </Field>
                 <Field label="Joined With" required error={errors.joinedWith}>
                   <ChoiceGroup value={form.joinedWith} options={JOINED_WITH_OPTIONS} onChange={(value) => update("joinedWith", value)} />
@@ -438,7 +453,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
             <Text style={styles.error}>{submissionError}</Text>
           ) : null}
 
-          <Pressable disabled={submitting} onPress={() => void submit()} style={({ pressed }) => [styles.submitPressable, pressed && styles.pressed]}>
+          <Pressable disabled={submitting || conversionConfirmation} onPress={() => void submit()} style={({ pressed }) => [styles.submitPressable, pressed && styles.pressed]}>
             <LinearGradient
               colors={["#4F46E5", "#7C3AED"]}
               start={{ x: 0, y: 0 }}
@@ -458,6 +473,22 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {conversionConfirmation ? (
+        <Modal transparent visible animationType="fade" onRequestClose={() => confirmLeadConversion(false)}>
+          <View style={styles.conversionBackdrop}>
+            <Pressable style={StyleSheet.absoluteFillObject} accessibilityLabel="Cancel lead conversion" onPress={() => confirmLeadConversion(false)} />
+            <View accessibilityViewIsModal style={styles.conversionCard}>
+              <View style={styles.conversionIcon}><Icon source="account-check-outline" size={26} color="#4F46E5" /></View>
+              <Text accessibilityRole="header" style={styles.conversionTitle}>Do you want to convert this lead?</Text>
+              <View style={styles.conversionActions}>
+                <Pressable accessibilityRole="button" onPress={() => confirmLeadConversion(false)} style={styles.conversionNo}><Text style={styles.conversionNoText}>No</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => confirmLeadConversion(true)} style={styles.conversionYes}><Text style={styles.conversionYesText}>Yes</Text></Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
 
       {submissionSuccess ? (
         <View style={styles.successOverlay}>
@@ -697,6 +728,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     backgroundColor: "#F0FDF4",
   },
+  conversionBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(15, 23, 42, 0.45)", padding: 24 },
+  conversionCard: { width: "100%", maxWidth: 380, padding: 24, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", gap: 18 },
+  conversionIcon: { width: 54, height: 54, borderRadius: 16, backgroundColor: "#EEF2FF", alignItems: "center", justifyContent: "center" },
+  conversionTitle: { fontSize: 18, fontWeight: "800", color: "#172554", textAlign: "center" },
+  conversionActions: { flexDirection: "row", gap: 12, width: "100%" },
+  conversionNo: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: "#CBD5E1", alignItems: "center", justifyContent: "center" },
+  conversionYes: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: "#4F46E5", alignItems: "center", justifyContent: "center" },
+  conversionNoText: { color: "#475569", fontWeight: "800", fontSize: 14 },
+  conversionYesText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
   successIcon: {
     width: 66,
     height: 66,

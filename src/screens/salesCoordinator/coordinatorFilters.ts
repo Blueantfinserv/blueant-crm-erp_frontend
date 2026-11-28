@@ -19,6 +19,8 @@ export const filterMeetingRecords = (items: readonly MeetingResponse[], filters:
           : meeting[key as keyof MeetingResponse] ?? '').toLowerCase();
   return !choices.length || choices.some((choice) => {
     const selected = choice.toLowerCase();
+    if (key === 'employeeName' && meeting.isClientMeeting && meeting.assignedToMatches?.some(name =>
+      name.trim().replace(/\s+/g, ' ').toLowerCase() === choice.trim().replace(/\s+/g, ' ').toLowerCase())) return true;
     if (key === 'meetingConducted') return current === selected;
     return key === 'employeeName' ? current === selected || current.startsWith(`${selected} `) || selected.startsWith(`${current} `) : current.includes(selected);
   });

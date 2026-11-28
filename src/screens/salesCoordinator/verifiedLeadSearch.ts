@@ -1,15 +1,12 @@
 import type { LocalTime,MeetingResponse,MeetingSearchRequest,MeetingSummary,PageResponse } from '../../types/meeting';
 
 export type VerifiedLeadQuery = { keyword?: string; salesPersonNames?: string[] };
+type DetailReader = (code: string, signal?: AbortSignal) => Promise<MeetingResponse | undefined>;
 type Dependencies = {
   search: (body: MeetingSearchRequest, page: number, size: number, signal?: AbortSignal) => Promise<PageResponse<MeetingSummary>>;
-  detail: (code: string, signal?: AbortSignal) => Promise<MeetingResponse | undefined>;
   scope: () => string;
 };
 const abort = () => Object.assign(new Error('Request cancelled.'), { name: 'AbortError' });
-const complete = (record: MeetingResponse) => Boolean(record.clientName && (record.employeeName || record.assignedEmployeeName))
-  && ['mobileNumber', 'meetingDate', 'nextMeetingDate', 'meetingConducted', 'aloneWith', 'leadStatus', 'verifiedBy', 'meetingVerificationDate'].every(key => Object.prototype.hasOwnProperty.call(record, key) && record[key as keyof MeetingResponse] !== undefined)
-  && (Object.prototype.hasOwnProperty.call(record, 'employeeCode') || Object.prototype.hasOwnProperty.call(record, 'employeeRole') || Object.prototype.hasOwnProperty.call(record, 'assignedEmployeeRole'));
 type PlanDateFields = { nextPlanDate?: string; nextFollowupDate?: string };
 type Detail = MeetingResponse & PlanDateFields & {
   verifiedAt?: string;
@@ -65,7 +62,7 @@ const batch = async <T,>(jobs: (() => Promise<T>)[]) => {
 // This is independent of list hydration, history scanning and autofill.
 export const loadVerifiedLeadDetails = async (
   selected: MeetingResponse,
-  read: Dependencies['detail'],
+  read: DetailReader,
   signal?: AbortSignal,
 ): Promise<MeetingResponse> => {
   if (signal?.aborted) throw abort();
@@ -83,46 +80,7 @@ export const loadVerifiedLeadDetails = async (
 
 export const createVerifiedLeadSearch = (deps: Dependencies) => {
   let generation = 0, cacheScope = deps.scope();
-  const details = new Map<string, MeetingResponse>();
-  const clear = () => { generation++; details.clear(); cacheScope = deps.scope(); };
-  const hydrateSummary = async (
-    summary: MeetingResponse,
-    signal: AbortSignal | undefined,
-    check: () => void,
-    knownByCode: ReadonlyMap<string | undefined, MeetingResponse>,
-  ): Promise<MeetingResponse | null> => {
-    check();
-    const code = summary.meetingCode;
-    if (!code) throw new Error('Lead meeting identity is missing.');
-    const key = JSON.stringify(summary);
-    let record = normalizeVerifiedLeadRecord(summary);
-    if (!complete(record)) {
-      const fetched = details.get(key), cached = knownByCode.get(code);
-      if (fetched) record = fetched;
-      else if (cached && complete(cached) && (!summary.updatedAt || summary.updatedAt === cached.updatedAt)) record = cached;
-      else {
-        const detail = await deps.detail(code, signal);
-        if (!detail) throw new Error('Lead meeting details are unavailable.');
-        record = normalizeVerifiedLeadRecord(detail);
-      }
-      check();
-    }
-    if (record.meetingCode && record.meetingCode !== code
-      || record.leadId != null && summary.leadId != null && record.leadId !== summary.leadId
-      || record.leadCode && summary.leadCode && record.leadCode !== summary.leadCode) {
-      throw new Error('Lead meeting identity mismatch.');
-    }
-    if (record.verificationStatus && record.verificationStatus !== 'VERIFIED') return null;
-    const merged = {
-      ...record,
-      ...Object.fromEntries(Object.entries(summary).filter(([, value]) => value !== undefined && value !== null)),
-      employeeName: summary.assignedEmployeeName ?? record.employeeName ?? record.assignedEmployeeName,
-      verificationStatus: 'VERIFIED' as const,
-    };
-    if (details.size >= 300) details.delete(details.keys().next().value!);
-    details.set(key, merged);
-    return merged;
-  };
+  const clear = () => { generation++; cacheScope = deps.scope(); };
   const search = async (query: VerifiedLeadQuery, signal?: AbortSignal, known: readonly MeetingResponse[] = []): Promise<MeetingResponse[]> => {
     if (cacheScope !== deps.scope()) clear();
     const scope = deps.scope(), current = generation;
@@ -132,9 +90,18 @@ export const createVerifiedLeadSearch = (deps: Dependencies) => {
     const bodies: MeetingSearchRequest[] = (names.length ? names : [undefined]).map(name => ({
       verificationStatus: 'VERIFIED', ...(query.keyword?.trim() ? { keyword: query.keyword.trim() } : {}), ...(name ? { salesPersonName: name } : {}),
     }));
-    const firstPages = await batch(bodies.map(body => async () => {
-      check(); const page = await deps.search(body, 0, 100, signal); check();
+    const firstPages = await batch(bodies.map((body, index) => async () => {
+      check(); let page = await deps.search(body, 0, 100, signal); check();
       if (!Array.isArray(page.content)) throw new Error('Lead meeting search response is incomplete.');
+      // Some deployed searches match first/last name fields separately rather
+      // than the directory's full display name. Keep the selected-name predicate
+      // downstream; use the first name only to retrieve server-side candidates.
+      const firstName = body.salesPersonName?.trim().split(/\s+/)[0];
+      if (!page.content.length && !page.totalElements && firstName && firstName !== body.salesPersonName) {
+        bodies[index] = { ...body, salesPersonName: firstName };
+        page = await deps.search(bodies[index], 0, 100, signal); check();
+        if (!Array.isArray(page.content)) throw new Error('Lead meeting search response is incomplete.');
+      }
       return page;
     }));
     const remaining = await batch(firstPages.flatMap((first, bodyIndex) => Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, index) => async () => {
@@ -147,9 +114,11 @@ export const createVerifiedLeadSearch = (deps: Dependencies) => {
     check();
     const summaries = [...new Map(pages.flat().filter(record => !('verificationStatus' in record) || !record.verificationStatus || record.verificationStatus === 'VERIFIED')
       .map(record => { if (!record.meetingCode) throw new Error('Lead meeting identity is missing.'); return [record.meetingCode, record] as const; })).values()];
-    const requestedCodes = new Set(summaries.map(record => record.meetingCode));
-    const knownByCode = new Map(known.filter(record => requestedCodes.has(record.meetingCode)).map(normalizeVerifiedLeadRecord).filter(record => !record.isClientMeeting && record.verificationStatus === 'VERIFIED').map(record => [record.meetingCode, record]));
-    const records = await batch(summaries.map(summary => () => hydrateSummary(summary, signal, check, knownByCode)));
+    // List/search must never fetch individual details, even for sparse summaries.
+    // Full meeting data belongs exclusively to loadVerifiedLeadDetails on click.
+    const records = summaries.map(normalizeVerifiedLeadRecord)
+      .filter(record => !record.verificationStatus || record.verificationStatus === 'VERIFIED')
+      .map(record => ({ ...record, verificationStatus: 'VERIFIED' as const, isClientMeeting: false }));
     check();
     const order = new Map(known.map((record, index) => [record.meetingCode, index]));
     return records.filter((record): record is NonNullable<typeof record> => record !== null)
