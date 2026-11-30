@@ -1,11 +1,13 @@
 import type { LocalTime,MeetingResponse,MeetingSearchRequest,MeetingSummary,PageResponse } from '../../types/meeting';
 
-export type VerifiedLeadQuery = { keyword?: string; salesPersonNames?: string[] };
+export type VerifiedLeadQuery = { keyword?: string; salesPersonNames?: string[]; meetingDate?: string };
 type DetailReader = (code: string, signal?: AbortSignal) => Promise<MeetingResponse | undefined>;
 type Dependencies = {
   search: (body: MeetingSearchRequest, page: number, size: number, signal?: AbortSignal) => Promise<PageResponse<MeetingSummary>>;
+  searchByDate?: (date: string, signal?: AbortSignal) => Promise<MeetingResponse[]>;
   scope: () => string;
 };
+const SEARCH_PAGE_SIZE = 100;
 const abort = () => Object.assign(new Error('Request cancelled.'), { name: 'AbortError' });
 type PlanDateFields = { nextPlanDate?: string; nextFollowupDate?: string };
 type Detail = MeetingResponse & PlanDateFields & {
@@ -86,30 +88,43 @@ export const createVerifiedLeadSearch = (deps: Dependencies) => {
     const scope = deps.scope(), current = generation;
     const check = () => { if (signal?.aborted || current !== generation || scope !== deps.scope()) throw abort(); };
     check();
+    const [fromDate = '', toDate = ''] = query.meetingDate?.startsWith('range:')
+      ? query.meetingDate.slice(6).split(',')
+      : query.meetingDate ? [query.meetingDate, query.meetingDate] : [];
+    if (fromDate && fromDate === toDate && deps.searchByDate) {
+      const rows = await deps.searchByDate(fromDate, signal);
+      check();
+      if (!Array.isArray(rows)) throw new Error('Lead meeting date search response is incomplete.');
+      const records = rows.filter(record => {
+        const status = (record as Detail).verification?.verificationStatus ?? record.verificationStatus;
+        if (status === undefined) throw new Error('Lead meeting date search response omitted verification status.');
+        return status === 'VERIFIED';
+      }).map(record => ({ ...normalizeVerifiedLeadRecord(record), verificationStatus: 'VERIFIED' as const, isClientMeeting: false }));
+      const order = new Map(known.map((record, index) => [record.meetingCode, index]));
+      return [...new Map(records.map(record => [record.meetingCode, record])).values()]
+        .sort((a, b) => (order.get(a.meetingCode) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.meetingCode) ?? Number.MAX_SAFE_INTEGER));
+    }
     const names = [...new Set((query.salesPersonNames ?? []).map(name => name.trim()).filter(Boolean))];
-    const bodies: MeetingSearchRequest[] = (names.length ? names : [undefined]).map(name => ({
+    // Query once by first name; the caller applies the exact selected-name filter to candidates.
+    const searchNames = names.length
+      ? [...new Set(names.map(name => name.split(/\s+/)[0]).filter(Boolean))]
+      : [undefined];
+    const bodies: MeetingSearchRequest[] = searchNames.map(name => ({
       verificationStatus: 'VERIFIED', ...(query.keyword?.trim() ? { keyword: query.keyword.trim() } : {}), ...(name ? { salesPersonName: name } : {}),
     }));
-    const firstPages = await batch(bodies.map((body, index) => async () => {
-      check(); let page = await deps.search(body, 0, 100, signal); check();
-      if (!Array.isArray(page.content)) throw new Error('Lead meeting search response is incomplete.');
-      // Some deployed searches match first/last name fields separately rather
-      // than the directory's full display name. Keep the selected-name predicate
-      // downstream; use the first name only to retrieve server-side candidates.
-      const firstName = body.salesPersonName?.trim().split(/\s+/)[0];
-      if (!page.content.length && !page.totalElements && firstName && firstName !== body.salesPersonName) {
-        bodies[index] = { ...body, salesPersonName: firstName };
-        page = await deps.search(bodies[index], 0, 100, signal); check();
-        if (!Array.isArray(page.content)) throw new Error('Lead meeting search response is incomplete.');
-      }
-      return page;
+    const firstPages = await batch(bodies.map(body => async () => {
+      check();
+      const result = await deps.search(body, 0, SEARCH_PAGE_SIZE, signal);
+      check();
+      if (!Array.isArray(result.content)) throw new Error('Lead meeting search response is incomplete.');
+      return { body, page: result };
     }));
-    const remaining = await batch(firstPages.flatMap((first, bodyIndex) => Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, index) => async () => {
-      check(); const page = await deps.search(bodies[bodyIndex], index + 1, 100, signal); check();
+    const remaining = await batch(firstPages.flatMap((first, bodyIndex) => Array.from({ length: Math.max(0, (first.page.totalPages ?? 1) - 1) }, (_, index) => async () => {
+      check(); const page = await deps.search(first.body, index + 1, SEARCH_PAGE_SIZE, signal); check();
       if (!Array.isArray(page.content)) throw new Error('Lead meeting search page is incomplete.');
       return { bodyIndex, pageNumber: index + 1, page };
     })));
-    const pages = bodies.map((_, index) => [firstPages[index], ...remaining.filter(item => item.bodyIndex === index).sort((a, b) => a.pageNumber - b.pageNumber).map(item => item.page)]
+    const pages = firstPages.map((first, index) => [first.page, ...remaining.filter(item => item.bodyIndex === index).sort((a, b) => a.pageNumber - b.pageNumber).map(item => item.page)]
       .flatMap(page => page.content ?? []));
     check();
     const summaries = [...new Map(pages.flat().filter(record => !('verificationStatus' in record) || !record.verificationStatus || record.verificationStatus === 'VERIFIED')

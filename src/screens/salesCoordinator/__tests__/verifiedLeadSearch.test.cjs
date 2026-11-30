@@ -50,6 +50,25 @@ test('lead keyword and salesperson use backend VERIFIED search without hydrating
  assert.equal(result[0].verifiedBy,undefined);assert.equal(result[0].meetingTiming,undefined);
 });
 
+test('single-day meeting filter uses the date endpoint and keeps only verified leads',async()=>{
+ const searches=[],dates=[];
+ const h=create({scope:()=> 'A',search:async(body,page,size)=>{searches.push({body,page,size});return{content:[],totalPages:1};},
+  searchByDate:async(date,signal)=>{dates.push([date,signal]);return[complete('M1'),complete('P1',{verificationStatus:'PENDING'}),complete('R1',{verification:{verificationStatus:'REJECTED'}})];},
+  detail:async()=>{throw Error('Search must not load details');}});
+ const result=await h.search({meetingDate:'range:2026-11-13,2026-11-13'});
+ assert.deepEqual(dates,[['2026-11-13',undefined]]);
+ assert.deepEqual(searches,[]);
+ assert.deepEqual(result.map(row=>row.meetingCode),['M1']);
+});
+
+test('multi-day meeting ranges do not send unsupported date bounds to the paginated search API',async()=>{
+ const calls=[];
+ const h=create({scope:()=> 'A',search:async(body,page,size)=>{calls.push({body,page,size});return{content:[complete('M1')],totalPages:1};},
+  searchByDate:async()=>{throw Error('Multi-day ranges must not fan out into per-day calls');},detail:async()=>{throw Error('Search must not load details');}});
+ await h.search({meetingDate:'range:2026-11-01,2026-11-30'});
+ assert.deepEqual(calls,[{body:{verificationStatus:'VERIFIED'},page:0,size:100}]);
+});
+
 test('search never fetches details after revision or session changes and does not restore stale known answers',async()=>{
  let reads=0,session='A';const summary={meetingCode:'M1',clientName:'Arpit',updatedAt:'v1'};
  const h=create({scope:()=> session,search:async()=>({content:[summary],totalPages:1}),detail:async()=>{reads++;return complete('M1',{updatedAt:'v1'});}});

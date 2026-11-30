@@ -1,6 +1,13 @@
 import type { DashboardListItem } from '../types/dashboard';
 import type { ClientMeetingResponse, ClientWorkFollowResponse } from '../../../../types/crm';
 
+/** Match the API's calendar date without converting it through UTC. */
+export function matchesConductedMeetingDateRange(value: string | undefined, from: string, to: string): boolean {
+  const date = value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  return Boolean(date && /^\d{4}-\d{2}-\d{2}$/.test(from)
+    && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to && date >= from && date <= to);
+}
+
 export type ConductedMeetingRecord = {
   id?: number;
   meetingCode?: string;

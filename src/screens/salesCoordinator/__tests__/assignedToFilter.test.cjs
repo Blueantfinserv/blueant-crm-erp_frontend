@@ -37,7 +37,7 @@ test('reported empty AP2605 search recovers Avesh and SC rows from normal Verifi
   ...Array.from({length:90},(_,i)=>client('Divya Gupta',200+i,'SC')),...Array.from({length:791},(_,i)=>client('Other employee',400+i))];
  const fallback=createAssignedClientVerificationSearch({scope:()=>scope,
   searchPage:async()=>{searchCalls++;return{content:[],totalElements:0,totalPages:0};},
-  verifiedPage:async(page,size)=>{listCalls++;assert.equal(size,500);peak=Math.max(peak,++active);await flush();active--;return{content:entries.slice(page*size,(page+1)*size),totalElements:entries.length,totalPages:3};}});
+  verifiedPage:async(page,size)=>{listCalls++;assert.equal(size,1000);peak=Math.max(peak,++active);await flush();active--;return{content:entries.slice(page*size,(page+1)*size),totalElements:entries.length,totalPages:3};}});
  const employees=[{fullName:'Avesh Prajapati',employeeCode:'AP2605'},{fullName:'Divya Gupta',employeeCode:'SC1'}];
  const searchClients=async(keyword,filters,signal)=>loadVerifiedClientSearchRecords(await fallback.search(keyword,filters,signal,employees),signal);
  const pager=create({scope:()=>scope,fetchLeads:async()=>[],fetchClients:async()=>{throw Error('No separate catalog');},hydrate:async()=>{throw Error('No details');},searchLeads:async()=>[],searchClients,onClear:fallback.clear});
@@ -55,12 +55,13 @@ test('reported empty AP2605 search recovers Avesh and SC rows from normal Verifi
  scope='B';await pager.getPage(0,undefined,undefined,filter);assert.equal(listCalls,9);
 });
 
-test('normal-list recovery is skipped on successful search and never converts failures or cancellation into zero results',async()=>{
- let listCalls=0;
- const success=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>({content:[client('Divya Gupta',1,'SC')],totalPages:1}),verifiedPage:async()=>{listCalls++;throw Error('No recovery needed');}});
- assert.equal((await success.search('',{employeeName:'Divya Gupta'})).length,1);assert.equal(listCalls,0);
+test('Assigned To uses the verified list directly and never converts failures or cancellation into zero results',async()=>{
+ let listCalls=0,searchCalls=0;
+ const success=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>{searchCalls++;throw Error('Assigned To search endpoint must not be used');},
+  verifiedPage:async()=>{listCalls++;return{content:[client('Divya Gupta',1,'SC')],totalPages:1,totalElements:1};}});
+ assert.equal((await success.search('',{employeeName:'Divya Gupta'})).length,1);assert.equal(listCalls,1);assert.equal(searchCalls,0);
  const denied=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>{throw Error('HTTP 403');},verifiedPage:async()=>{listCalls++;return{content:[]};}});
- await assert.rejects(denied.search('',{employeeName:'Divya Gupta'}),/403/);assert.equal(listCalls,0);
+ await assert.rejects(denied.search('',{}),/403/);assert.equal(listCalls,1);
  const failed=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>({content:[],totalPages:0}),verifiedPage:async()=>{throw Error('HTTP 429');}});
  await assert.rejects(failed.search('',{employeeName:'Divya Gupta'}),/429/);
  const partial=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>({content:[],totalPages:0}),verifiedPage:async()=>({content:[client('Divya Gupta',1)],totalPages:1,totalElements:2})});
@@ -68,6 +69,22 @@ test('normal-list recovery is skipped on successful search and never converts fa
  const controller=new AbortController();let release;
  const obsolete=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>({content:[],totalPages:0}),verifiedPage:()=>new Promise(resolve=>{release=resolve;})});
  const pending=obsolete.search('',{employeeName:'Divya Gupta'},controller.signal);await flush();controller.abort();release({content:[client('Divya Gupta',1)],totalPages:1});await assert.rejects(pending,{name:'AbortError'});
+});
+
+test('Assigned To skips ineffective name/code searches and locally filters the verified list',async()=>{
+ const name='Avesh Prajapati',employees=[{fullName:name,employeeCode:'AP2605'}];
+ const filters={employeeName:name};let listCalls=0,searchCalls=0;
+ const fallback=createAssignedClientVerificationSearch({
+  scope:()=> 'A',
+  searchPage:async()=>{searchCalls++;throw Error('Ineffective employee search must be skipped');},
+  verifiedPage:async(page,size)=>{
+   listCalls++;assert.equal(size,1000);
+   const entries=[client(name,1,'RM'),client('Monika Soni',2,'SC')];
+   return{content:entries.slice(page*size,(page+1)*size),totalElements:entries.length,totalPages:1};
+  },
+ });
+ const records=await fallback.search('',filters,undefined,employees);
+ assert.equal(searchCalls,0);assert.equal(records.length,1);assert.equal(records[0].assignedEmployeeName,name);assert.equal(listCalls,1);
 });
 
 test('sparse Verified list, page navigation and Assigned To search never request individual Lead/Client details or profiles',async()=>{
@@ -91,12 +108,13 @@ test('sparse Verified list, page navigation and Assigned To search never request
  assert.equal(entries[0].meetingConducted,undefined);
 });
 
-test('empty full-name searches recover first-name backend matches for SM, RM and SC without leaking other employees',async()=>{
+test('one first-name lead query finds SM, RM and SC matches without leaking other employees',async()=>{
  for(const [name,role] of [['Atul Kumar','SM'],['Vikram Aggrawal','RM'],['Divya Gupta','SC']]){
-  const first=name.split(' ')[0],calls={lead:[],client:[]};
+  const first=name.split(' ')[0],calls={lead:[],client:[]};let leadActive=0,leadPeak=0;
   const pageOf=(rows,page,size)=>({content:rows.slice(page*size,(page+1)*size),totalElements:rows.length,totalPages:Math.ceil(rows.length/size)});
   const leadSearch=createVerifiedLeadSearch({scope:()=> 'A',detail:async()=>{throw Error('No hydration');},search:async(body,page,size)=>{
    calls.lead.push({body:{...body},page});
+   leadPeak=Math.max(leadPeak,++leadActive);await flush();leadActive--;
    return pageOf(body.salesPersonName===first?Array.from({length:101},(_,i)=>lead(first,i,role)):[],page,size);
   }});
   const clientRead=async(body,page,size)=>{
@@ -107,9 +125,10 @@ test('empty full-name searches recover first-name backend matches for SM, RM and
    searchLeads:leadSearch.search,searchClients:async(keyword,filters,signal)=>loadVerifiedClientSearchRecords(await searchClientVerifications(clientRead,keyword,filters,signal),signal)});
   const filter=selected(name),one=await pager.getPage(0,undefined,undefined,filter),two=await pager.getPage(1,undefined,undefined,filter);
   assert.equal(one.total,102);assert.deepEqual(two.records.map(row=>row.meetingCode),['L100','C1']);
-  assert.deepEqual(calls.lead.map(row=>[row.body.salesPersonName,row.page]),[[name,0],[first,0],[first,1]]);
+  assert.deepEqual(calls.lead.map(row=>[row.body.salesPersonName,row.page]),[[first,0],[first,1]]);
+  assert.equal(leadPeak,1,'lead search should not issue a speculative full-name request');
   assert.deepEqual(calls.client.map(row=>[row.body.employeeName,row.page]),[[name,0],[first,0]]);
-  await pager.getPage(0,undefined,undefined,filter);assert.equal(calls.lead.length,3);assert.equal(calls.client.length,2);
+  await pager.getPage(0,undefined,undefined,filter);assert.equal(calls.lead.length,2);assert.equal(calls.client.length,2);
   const exported=await loadVerifiedSummaryExport({scope:()=> 'A',leads:async()=>Array.from({length:101},(_,i)=>lead(first,i,role)),leadSearch:async()=>{throw Error('No keyword');},clients:(keyword,filters,signal)=>searchClientVerifications(clientRead,keyword,filters,signal)},
    {search:'',filters:{employeeName:name}},new AbortController().signal);
   assert.equal(exported.length,102);assert.ok(!exported.some(row=>row.employeeName===first+' Other'));
@@ -119,7 +138,7 @@ function harness(leads,clients){
  const requests={leads:[],clients:[]};let scope='A',details=0;
  const leadSearch=createVerifiedLeadSearch({scope:()=>scope,detail:async()=>{details++;throw Error('Complete matched summary must not hydrate');},search:async(body,page,size)=>{
   requests.leads.push({body,page,size});assert.ok(body.salesPersonName);assert.equal(body.verificationStatus,'VERIFIED');
-  const records=leads.filter(row=>row.employeeName===body.salesPersonName);
+  const records=leads.filter(row=>row.employeeName?.split(/\s+/)[0]===body.salesPersonName);
   return{content:records.slice(page*size,(page+1)*size),totalPages:Math.ceil(records.length/size),totalElements:records.length};
  }});
  const clientRead=async(body,page,size)=>{
@@ -146,12 +165,13 @@ test('opening Assigned To loads employee names without downloading any meeting c
  assert.equal(calls,1);assert.deepEqual(updates,[['Vikram Aggrawal']]);
 });
 
-test('RM/SC Assigned To uses directory employeeCode across every page, accepts confirmed name variants, and exports all matches',async()=>{
+test('RM/SC Assigned To uses one name query across every page, accepts confirmed name variants, and exports all matches',async()=>{
  const employees=[{fullName:'Vikram Aggrawal',employeeCode:'VA0607'},{fullName:'Divya Gupta',employeeCode:'DG1906'}];
  for(const employee of employees){
   const role=employee.employeeCode==='DG1906'?'SC':'RM',calls=[];
   const read=async(body,page,size)=>{
-   calls.push({body:{...body},page});assert.equal(body.employeeName,undefined);assert.equal(body.employeeCode,employee.employeeCode);
+   calls.push({body:{...body},page});
+   assert.equal(body.employeeName,employee.fullName);
    const rows=Array.from({length:125},(_,i)=>client(role==='SC'?'Divya  Gupta':'Vikram Agrawal',i,role))
     .map(row=>({...row,assignedEmployeeCode:employee.employeeCode}));
    // Even a backend that accidentally includes a different code cannot make it
@@ -188,7 +208,7 @@ test('Assigned To sends documented names for SM, RM and SC and does not hydrate 
   const h=harness([lead(name,1,role),lead('Unselected',2)],[client(name,1,role),client('Unselected',2)]);
   const result=await h.pager.getPage(0,undefined,undefined,selected(name));
   assert.deepEqual(result.records.map(row=>row.meetingCode),['L1','C1']);assert.equal(result.total,2);
-  assert.equal(h.requests.leads[0].body.salesPersonName,name);assert.equal(h.requests.clients[0].body.employeeName,name);
+  assert.equal(h.requests.leads[0].body.salesPersonName,name.split(/\s+/)[0]);assert.equal(h.requests.clients[0].body.employeeName,name);
   assert.equal(h.requests.leads[0].body.salesPersonId,undefined);assert.equal(h.requests.clients[0].body.employeeCode,undefined);
   assert.equal(h.details(),0);assert.equal(unexpectedDetails,0);
  }

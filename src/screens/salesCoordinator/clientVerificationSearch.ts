@@ -33,7 +33,7 @@ const mapLimit = async <T, R>(values: T[], limit: number, task: (value: T) => Pr
 
 // Separate sources still require matching snapshots for the existing concatenated
 // view. Never crawl the client directory or unrelated client histories for search.
-export const clientVerificationCriteria = (keyword: string, filters: MeetingColumnFilter = {}, employees: readonly VerifiedEmployeeIdentity[] = []): ClientVerificationSearchRequest[] => {
+export const clientVerificationCriteria = (keyword: string, filters: MeetingColumnFilter = {}): ClientVerificationSearchRequest[] => {
   let bodies: ClientVerificationSearchRequest[] = [{ verificationStatus: 'VERIFIED', ...(keyword.trim() ? { keyword: keyword.trim() } : {}) }];
   for (const [key, field] of [['clientName', 'clientName'], ['employeeName', 'employeeName'], ['employeeRole', 'employeeRole']] as const) {
     const choices = filters[key]?.split('|').filter(Boolean);
@@ -44,16 +44,6 @@ export const clientVerificationCriteria = (keyword: string, filters: MeetingColu
     const [fromDate, toDate] = filters.meetingDate.slice(6).split(',');
     bodies = bodies.map(body => ({ ...body, ...(fromDate ? { fromDate } : {}), ...(toDate ? { toDate } : {}) }));
   }
-  // The dropdown's directory provides the actual employee code. Client searches
-  // use that stable value instead of depending on full-name/first-name spelling.
-  bodies = bodies.flatMap(body => {
-    if (!body.employeeName) return [body];
-    const codes = [...new Set(employees.filter(employee => employeeNameKey(employee.fullName) === employeeNameKey(body.employeeName!))
-      .map(employee => employee.employeeCode.trim()).filter(Boolean))];
-    if (!codes.length) return [body];
-    const { employeeName: _name, ...criteria } = body;
-    return codes.map(employeeCode => ({ ...criteria, employeeCode }));
-  });
   // The table already classifies Monika/Divya/DV0101 as SC even on historical
   // records whose stored role is RM/SM (see coordinatorUtils.employeeRole).
   // Include those same exceptions in SC candidate searches. The existing local
@@ -76,22 +66,12 @@ export const searchClientVerifications = async (
   keyword: string, filters: MeetingColumnFilter, signal?: AbortSignal, employees: readonly VerifiedEmployeeIdentity[] = [],
 ): Promise<AssignedClientVerification[]> => {
   const records = new Map<string, AssignedClientVerification>();
-  const bodies = clientVerificationCriteria(keyword, filters, employees);
+  const bodies = clientVerificationCriteria(keyword, filters);
   const firstPages = await mapLimit(bodies, SEARCH_CONCURRENCY, async body => {
     throwIfAborted(signal);
     let result = await fetchPage(body, 0, 100, signal);
     throwIfAborted(signal);
     if (!Array.isArray(result.content)) throw new Error('Client verification search response is incomplete.');
-    const employee = body.employeeCode
-      ? employees.find(candidate => candidate.employeeCode.trim().toUpperCase() === body.employeeCode!.trim().toUpperCase())
-      : undefined;
-    if (filters.employeeName && !result.content.length && !result.totalElements && employee) {
-      const { employeeCode: _employeeCode, ...criteria } = body;
-      body = { ...criteria, employeeName: employee.fullName.trim() };
-      result = await fetchPage(body, 0, 100, signal);
-      throwIfAborted(signal);
-      if (!Array.isArray(result.content)) throw new Error('Client verification search response is incomplete.');
-    }
     // Runtime employeeName search can match first/last name independently, while
     // Assigned To stores a full display name. Only broaden an empty name query;
     // the existing selected-employee predicate still checks the returned rows.
@@ -129,9 +109,25 @@ export const searchClientVerifications = async (
         if (first.body.employeeCode && record.assignedEmployeeCode
           && first.body.employeeCode.trim().toUpperCase() !== record.assignedEmployeeCode.trim().toUpperCase()) continue;
         const selectedNames = filters.employeeName?.split('|').filter(Boolean) ?? [];
-        const assignedToMatches = first.body.employeeCode && record.assignedEmployeeCode
-          ? selectedNames.filter(name => employees.some(employee => employeeNameKey(employee.fullName) === employeeNameKey(name)
-            && employee.employeeCode.trim().toUpperCase() === record.assignedEmployeeCode!.trim().toUpperCase())) : [];
+        const assignedToMatches = selectedNames.filter(name => {
+          const employee = employees.find(candidate => employeeNameKey(candidate.fullName) === employeeNameKey(name));
+          const nameQueryMatches = first.body.employeeName
+            && employeeNameKey(first.body.employeeName) === employeeNameKey(name);
+          const codeQueryMatches = first.body.employeeCode && employee
+            && first.body.employeeCode.trim().toUpperCase() === employee.employeeCode.trim().toUpperCase();
+          if (!nameQueryMatches && !codeQueryMatches) return false;
+          if (record.assignedEmployeeName) {
+            const actual = employeeNameKey(record.assignedEmployeeName);
+            const nameMatches = actual === employeeNameKey(name)
+              || actual.startsWith(`${employeeNameKey(name)} `) || employeeNameKey(name).startsWith(`${actual} `);
+            const codeMatches = Boolean(employee && record.assignedEmployeeCode
+              && employee.employeeCode.trim().toUpperCase() === record.assignedEmployeeCode.trim().toUpperCase());
+            return nameMatches || codeMatches;
+          }
+          if (record.assignedEmployeeCode) return Boolean(employee
+            && employee.employeeCode.trim().toUpperCase() === record.assignedEmployeeCode.trim().toUpperCase());
+          return true;
+        });
         records.set(record.meetingCode, assignedToMatches.length || previous?.assignedToMatches?.length ? { ...record,
           assignedToMatches: [...new Set([...(previous?.assignedToMatches ?? []), ...assignedToMatches])],
         } : record);

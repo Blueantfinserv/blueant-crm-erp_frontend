@@ -58,7 +58,7 @@ export const meetingApi = {
   cancel: (code: string, body: CancelMeetingRequest) => call<void>(`/v1/meetings/${codePath(code)}/cancel`, json(body)),
   getToday: () => call<MeetingDetail[]>('/v1/meetings/today'),
   getUpcoming: () => call<MeetingDetail[]>('/v1/meetings/upcoming'),
-  getByDate: (date: string) => call<MeetingDetail[]>(`/v1/meetings/by-date?meetingDate=${encodeURIComponent(date)}`),
+  getByDate: (date: string, signal?: AbortSignal) => call<MeetingDetail[]>(`/v1/meetings/by-date?meetingDate=${encodeURIComponent(date)}`, { signal }),
   getDropdown: () => call<MeetingDropdown[]>('/v1/meetings/dropdown'),
   getByVerificationStatus: (status: 'PENDING' | 'VERIFIED', signal?: AbortSignal) =>
     call<MeetingResponse[]>(`/v1/meetings?verificationStatus=${encodeURIComponent(status)}`, { signal }),

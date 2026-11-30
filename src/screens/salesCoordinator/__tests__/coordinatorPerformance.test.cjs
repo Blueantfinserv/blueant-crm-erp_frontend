@@ -119,6 +119,22 @@ test('duplicate forced Verified refreshes share the active request and queue onl
   assert.equal(h.state.verified[0].meetingCode, 'fresh');
 });
 
+test('date-only Verified filter forwards the date range to lead search',async()=>{
+ const filters={meetingDate:'range:2026-11-13,2026-11-13'},requests=[];
+ const h=screenHarness({verifiedPager:{clear(){},getPage:async(page,signal,publish,filter)=>{requests.push(filter);return{records:[],total:0};}}});
+ h.context.verifiedView.current={page:0,search:'',filters};
+ await h.verified(true);
+ assert.deepEqual(requests[0].leadQuery,{meetingDate:filters.meetingDate});
+});
+
+test('multi-day Verified filter does not start a full paginated lead search',async()=>{
+ const requests=[];
+ const h=screenHarness({verifiedPager:{clear(){},getPage:async(page,signal,publish,filter)=>{requests.push(filter);return{records:[],total:0};}}});
+ h.context.verifiedView.current={page:0,search:'',filters:{meetingDate:'range:2026-11-01,2026-11-30'}};
+ await h.verified(true);
+ assert.equal(requests[0].leadQuery,undefined);
+});
+
 test('enriched verification pages avoid all meeting detail/profile calls and retain all pages/order/filter fields', async () => {
   const counts = { pendingPages: 0, verifiedPages: 0, details: 0, profiles: 0 };
   const data = dataLoader({

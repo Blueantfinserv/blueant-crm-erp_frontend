@@ -168,6 +168,7 @@ export type LeadSearchRequest = {
   keyword?: string;
   filter?: {
     assignedUserId?: number;
+    leadStatus?: LeadStatus;
   };
   page?: number;
   size?: number;

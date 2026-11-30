@@ -27,6 +27,23 @@ test('conducted meetings remain visible regardless of verification status, but s
   ]).map(meeting => meeting.meetingCode), ['pending', 'completed']);
 });
 
+test('dashboard summary excludes not-conducted verified meetings: 86 verified records give 78 conducted', () => {
+  const dashboard = fs.readFileSync(path.join(__dirname, '../../../../../screens/DashboardScreen.tsx'), 'utf8');
+  const declaration = dashboard.match(/const meetingDates = meetingService\.getVerifiedMeetings\(\)[\s\S]*?;/)?.[0];
+  assert.ok(declaration, 'Dashboard meeting count calculation must be present');
+  const meetings = Array.from({ length: 86 }, (_, index) => ({
+    meetingCode: `M${index}`,
+    meetingDate: '2026-10-15',
+    verificationStatus: 'VERIFIED',
+    meetingStatus: 'COMPLETED',
+    meetingConducted: index < 78 ? 'CONDUCTED' : 'NOT_CONDUCTED',
+  }));
+  const dates = new Function('meetingService', 'isConductedMeeting', `${declaration}\nreturn meetingDates;`)(
+    { getVerifiedMeetings: () => meetings }, exportedFunctions.isConductedMeeting,
+  );
+  assert.equal(dates.length, 78);
+});
+
 test('duplicate versions merge before eligibility so a later not-conducted correction removes the meeting', () => {
   const { mergeConductedMeetings } = exportedFunctions;
   const result = mergeConductedMeetings(
@@ -78,9 +95,34 @@ test('Today, This Week and Last Month periods use the meeting date calendar valu
   assert.equal(getConductedMeetingPeriod('2026-09-30', today), null);
 });
 
+test('custom meeting range includes both boundaries and older dates using calendar values', () => {
+  const { matchesConductedMeetingDateRange: matches } = exportedFunctions;
+  assert.equal(matches('2026-01-10', '2026-01-10', '2026-01-20'), true);
+  assert.equal(matches('2026-01-15', '2026-01-10', '2026-01-20'), true);
+  assert.equal(matches('2026-01-20T23:30:00-05:00', '2026-01-10', '2026-01-20'), true);
+  assert.equal(matches('2026-01-09', '2026-01-10', '2026-01-20'), false);
+  assert.equal(matches('2026-01-21', '2026-01-10', '2026-01-20'), false);
+  assert.equal(matches('2026-01-15', '2026-01-15', '2026-01-15'), true);
+  assert.equal(matches(undefined, '2026-01-10', '2026-01-20'), false);
+  assert.equal(matches('2026-01-15', '', '2026-01-20'), false);
+  assert.equal(matches('2026-01-15', '2026-01-10', ''), false);
+  assert.equal(matches('2026-01-15', '2026-01-20', '2026-01-10'), false);
+});
+
+test('custom date retains older conducted records and filters without reloading the shared dashboard sources', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
+  assert.doesNotMatch(source, /if \(!period \|\| !meetingDate\)/);
+  assert.match(source, /if \(period === 'custom'\) return matchesConductedMeetingDateRange\(item.dateValue, customRange.from, customRange.to\)/);
+  assert.match(source, /setCustomRange\(draftRange\); setPeriod\('custom'\); setCalendarOpen\(false\)/);
+  assert.match(source, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
+  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, list.id, showRemovedLeads, userId\]\)/);
+});
+
 test('verified-list filtering was replaced by conducted rows from the scoped meeting and client-history sources', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
-  assert.match(source, /filterConductedMeetingsForEmployee\(meetingService\.getConductedMeetingSource\(\), employeeCode\)/);
+  assert.match(source, /\.\.\.meetingService.getPendingVerificationMeetings\(\)/);
+  assert.match(source, /\.\.\.meetingService.getVerifiedMeetings\(\)/);
+  assert.match(source, /\.\.\.meetingService.getConductedMeetingSource\(\)/);
   assert.match(source, /mergeConductedMeetings\(prospectMeetings, clientMeetings\)/);
   assert.match(source, /filterConductedMeetingsForEmployee\([\s\S]*flatMap\(\(\{ history \}\) => history\)[\s\S]*employeeCode/);
   assert.doesNotMatch(source, /meetingService\.getVerifiedMeetings\(\)\s*\.filter\(\(meeting\) => meeting\.verificationStatus/);
@@ -88,4 +130,68 @@ test('verified-list filtering was replaced by conducted rows from the scoped mee
   assert.match(source, /clientHistoryService\.getSnapshot\(code\)\.history/);
   assert.match(source, /onProgress:\s*\(progress\)/);
   assert.match(source, /getConductedMeetingSource\(\)/);
+});
+
+test('SM conducted list includes verified history absent from the queue without accessing client history', async () => {
+  const screenSource = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
+  const compiled = ts.transpileModule(screenSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const effects = [];
+  const published = [];
+  let historyCalls = 0;
+  const date = new Date();
+  const meetingDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const state = { leads: [], error: null, isLoading: false, timestamp: 'loaded' };
+  const service = { getState: () => state, subscribe: () => () => {} };
+  const mocks = {
+    react: {
+      useEffect: effect => effects.push(effect),
+      useMemo: fn => fn(),
+      useRef: current => ({ current }),
+      useState: initial => [initial, value => published.push(value)],
+    },
+    'react/jsx-runtime': { jsx: () => null, jsxs: () => null },
+    'react-native': { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width: 1200 }) },
+    'react-native-paper': {},
+    '../../../../theme/theme': { theme: { colors: {}, spacing: {}, radius: {}, shadow: {} } },
+    '../../../../screens/salesCoordinator/components/CoordinatorCalendars': {},
+    '../../../../services/LeadSearchService': { leadSearchService: service },
+    '../../../../services/ClientCreatedService': { clientCreatedService: service },
+    '../../../../services/MeetingService': { meetingService: {
+      ...service,
+      getConductedMeetingSource: () => [{ meetingCode: 'M2', employeeCode: 'SM1', meetingDate, meetingConducted: 'CONDUCTED' }],
+      getPendingVerificationMeetings: () => [],
+      getVerifiedMeetings: () => [
+        { meetingCode: 'M1', employeeCode: 'SM1', meetingDate, meetingStatus: 'COMPLETED' },
+        { meetingCode: 'M2', employeeCode: 'SM1', meetingDate, meetingConducted: 'CONDUCTED' },
+        { meetingCode: 'OTHER', employeeCode: 'SM2', meetingDate, meetingStatus: 'COMPLETED' },
+      ],
+    } },
+    '../../../../services/ClientHistoryService': { clientHistoryService: {
+      captureScope: () => { historyCalls++; throw new Error('Client history account is unavailable.'); },
+      subscribeInvalidatedHistory: () => { historyCalls++; return () => {}; },
+    } },
+    '../../tasks/clientTaskData': {
+      getCachedClientTaskClients: () => { historyCalls++; return []; },
+      loadClientTaskQueue: async () => { historyCalls++; throw new Error('Client history account is unavailable.'); },
+    },
+    './conductedMeetingList': exportedFunctions,
+    './clientConversionDate': {},
+    '../../tasks/taskMeetingSelectors': {},
+  };
+  const screen = {};
+  new Function('require', 'exports', compiled)(name => {
+    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
+    return mocks[name];
+  }, screen);
+  screen.DashboardListScreen({ list: { id: 'meeting-done-list', items: [] }, userName: 'SM', employeeCode: 'SM1' });
+  const cleanup = effects[0]();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  cleanup();
+  assert.equal(historyCalls, 0);
+  assert.ok(published.some(value => Array.isArray(value) && value.some(item => item.id === 'M1')));
+  const rows = published.find(value => Array.isArray(value) && value.some(item => item.id === 'M1'));
+  assert.deepEqual(rows.map(item => item.id), ['M1', 'M2']);
+  assert.ok(!published.includes('Client history account is unavailable.'));
 });

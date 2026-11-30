@@ -112,6 +112,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       if (!response.data) throw new Error('Lead meeting search is unavailable.');
       return response.data;
     },
+    searchByDate: async (date, signal) => {
+      const response = await meetingApi.getByDate(date, signal);
+      if (!response.data) throw new Error('Lead meeting date search is unavailable.');
+      return response.data;
+    },
     scope: () => SecureStorageService.getSessionScope(),
   }), []);
   const verifiedClientSearch = useMemo(() => createAssignedClientVerificationSearch({
@@ -417,9 +422,17 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     const request = (async () => {
       try {
         const filtered = Boolean(view.search.trim() || Object.values(view.filters).some(Boolean));
+        const [dateFrom = '', dateTo = ''] = view.filters.meetingDate?.startsWith('range:')
+          ? view.filters.meetingDate.slice(6).split(',')
+          : [];
+        const leadDateFilter = dateFrom && dateFrom === dateTo ? view.filters.meetingDate : undefined;
         const result = await verifiedPager.getPage(view.page, controller.signal, publish, filtered ? {
           key: JSON.stringify([view.search, view.filters]), search: view.search, clientFilters: view.filters,
-          leadQuery: view.search.trim() ? { keyword: view.search.trim(), salesPersonNames: view.filters.employeeName?.split('|').filter(Boolean) } : undefined,
+          leadQuery: view.search.trim() || leadDateFilter ? {
+            ...(view.search.trim() ? { keyword: view.search.trim() } : {}),
+            ...(view.filters.employeeName ? { salesPersonNames: view.filters.employeeName.split('|').filter(Boolean) } : {}),
+            ...(leadDateFilter ? { meetingDate: leadDateFilter } : {}),
+          } : undefined,
           requiresFullRecords: Object.values(view.filters).some(Boolean),
           matches: records => filterMeetingRecords(records.filter(meeting => matchesVerifiedMeetingSearch(meeting, view.search)), view.filters),
         } : undefined);

@@ -4,7 +4,7 @@ const fs = require('node:fs'), ts = require('typescript');
 const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const exported = {}; new Function('exports', output)(exported);
 
-function renderVerifiedFilter(openFilter, query = '') {
+function renderAssignedFilter(openFilter, query = '', { verified = true, records, filters = {} } = {}) {
   const constants = {};
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
   let stateIndex = 0;
@@ -19,19 +19,29 @@ function renderVerifiedFilter(openFilter, query = '') {
   };
   const component = {};
   new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, imports);
-  const tree = component.MeetingTableHeader({ verified: true, records: [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters: {}, onFiltersChange() {} });
+  const tree = component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange() {} });
   const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : Array.isArray(node) ? node.map(text).join('') : text(node.props?.children);
   return text(tree);
 }
 
 test('Verified Assigned To includes existing SC names even when the current page contains only SM records', () => {
-  const text = renderVerifiedFilter('employeeName');
+  const text = renderAssignedFilter('employeeName');
   assert.ok(text.includes('Divya Gupta')); assert.ok(text.includes('Monika Soni')); assert.ok(text.includes('Rajat'));
 });
 
+test('Today Assigned To only includes names present in pending meetings', () => {
+  const text = renderAssignedFilter('employeeName', '', {
+    verified: false,
+    records: [{ clientName: 'Pending client', employeeName: 'Vikram Aggrawal', employeeRole: 'RM' }],
+    filters: { employeeName: 'Avesh Sir' },
+  });
+  assert.ok(text.includes('Vikram Aggrawal'));
+  assert.ok(!text.includes('Avesh Sir'));
+});
+
 test('Verified role dropdown never offers arbitrary typed enum values', () => {
-  assert.ok(!renderVerifiedFilter('employeeRole', 'InvalidRole').includes('InvalidRole'));
-  const text = renderVerifiedFilter('employeeRole');
+  assert.ok(!renderAssignedFilter('employeeRole', 'InvalidRole').includes('InvalidRole'));
+  const text = renderAssignedFilter('employeeRole');
   assert.ok(text.includes('SC')); assert.ok(text.includes('RM')); assert.ok(text.includes('SM'));
 });
 
@@ -54,12 +64,14 @@ test('role filter values use the verification endpoint short enum, not CRM role 
   }
 });
 
-test('Assigned To retries RM/SC employee-code misses with the directory full name', async () => {
+test('Assigned To uses one visible-name query when the directory has an employee code', async () => {
   for (const [name, code] of [['Vikram Aggrawal', 'VA0607'], ['Divya Gupta', 'DG1906']]) {
-    const calls = [];
+    const calls = []; let active = 0, peak = 0;
     const rows = await exported.searchClientVerifications(async (body, page) => {
       calls.push({ body, page });
-      if (body.employeeCode) return { content: [], totalElements: 0, totalPages: 0 };
+      peak = Math.max(peak, ++active);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      active--;
       return { content: [{
         meetingCode: code, clientId: 7, clientCode: 'CLIENT7', assignedEmployeeCode: code,
         assignedEmployeeName: name, employeeRole: code === 'DG1906' ? 'SC' : 'RM',
@@ -67,8 +79,10 @@ test('Assigned To retries RM/SC employee-code misses with the directory full nam
       }], totalElements: 1, totalPages: 1 };
     }, '', { employeeName: name }, undefined, [{ fullName: name, employeeCode: code }]);
 
-    assert.deepEqual(calls.map(call => call.body.employeeCode ?? call.body.employeeName), [code, name]);
+    assert.deepEqual(calls.map(call => call.body.employeeName), [name]);
+    assert.equal(peak, 1, 'a successful name query should not issue a speculative code request');
     assert.deepEqual(rows.map(row => row.assignedEmployeeName), [name]);
+    assert.deepEqual(rows[0].assignedToMatches, [name]);
   }
 });
 

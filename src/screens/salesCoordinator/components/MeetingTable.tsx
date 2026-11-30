@@ -39,14 +39,16 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
           : key === 'employeeRole' ? meetingRole(record)
             : record[key as keyof MeetingResponse] ?? '',
       )).filter(Boolean);
-      const selectedValues = (filters[key] ?? '').split('|').filter(value => Boolean(value) && !(key === 'employeeName' && isTestEmployeeName(value)));
+      const selectedValues = (filters[key] ?? '').split('|').filter(value => Boolean(value)
+        && !(key === 'employeeName' && isTestEmployeeName(value))
+        && !(key === 'employeeName' && !verified && !taskOnly));
       const knownValues = verified ? [
         ...(VERIFIED_FILTER_OPTIONS[key as keyof typeof VERIFIED_FILTER_OPTIONS] ?? []),
         ...(key === 'employeeName' ? SALES_PERSONS.map(employee => employee.name) : []),
         ...(key === 'employeeName' ? directoryNames : []),
       ] : [];
       const values = [...new Set([...knownValues, ...currentValues, ...selectedValues])]
-        .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
+git add .        .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
         .sort();
       if (key !== 'employeeName') { options.set(key, values); continue; }
       const prefixes = new Set<string>();

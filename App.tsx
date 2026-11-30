@@ -40,6 +40,7 @@ import { SalesManagerLeadDetailScreen } from './src/modules/salesManager/tasks/S
 import { leadService } from './src/services/LeadService';
 import { leadSearchService } from './src/services/LeadSearchService';
 import { meetingService } from './src/services/MeetingService';
+import { clientCreatedService } from './src/services/ClientCreatedService';
 import { clientHistoryService, hasPendingClientVerification, type ClientHistoryReadCycle } from './src/services/ClientHistoryService';
 import { meetingApi } from './src/api/meeting';
 import type { CreateLeadRequest } from './src/types/lead';
@@ -217,6 +218,7 @@ function AppShell() {
     leadService.reset();
     leadSearchService.reset();
     meetingService.reset();
+    clientCreatedService.reset();
     setFollowups(defaultFollowupItems);
     setSelectedDashboardListId(null);
     setSelectedSalesTask(null);
@@ -521,6 +523,7 @@ function AppShell() {
         return renderShell(
           <DashboardListScreen
             list={selectedList}
+            includeClientMeetings={auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR'}
             userName={auth.user?.fullName ?? 'Salesperson'}
             userId={typeof auth.user?.id === 'number' ? auth.user.id : undefined}
             employeeCode={auth.user?.employeeId}

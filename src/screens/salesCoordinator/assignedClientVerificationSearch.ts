@@ -7,6 +7,7 @@ import { filterMeetingRecords } from './coordinatorFilters';
 import { matchesVerifiedMeetingSearch } from './verifiedMeetingSearch';
 
 type Entry = ClientMeetingVerificationResponse & { assignedToMatches?: string[] };
+const VERIFIED_ASSIGNED_PAGE_SIZE = 1000;
 type Dependencies = {
   searchPage: (body: ClientVerificationSearchRequest, page: number, size: number, signal?: AbortSignal) => Promise<ClientMeetingVerificationPage>;
   verifiedPage: (page: number, size: number, signal?: AbortSignal) => Promise<ClientMeetingVerificationPage>;
@@ -15,7 +16,8 @@ type Dependencies = {
 const nameKey = (name?: string) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const matchesEmployee = (entry: Entry, name: string, employees: readonly VerifiedEmployeeIdentity[]) => {
   const selected = nameKey(name), actual = nameKey(entry.assignedEmployeeName);
-  return Boolean(actual && (actual === selected || actual.startsWith(selected + ' ') || selected.startsWith(actual + ' ')))
+  return Boolean(entry.assignedToMatches?.some(match => nameKey(match) === selected))
+    || Boolean(actual && (actual === selected || actual.startsWith(selected + ' ') || selected.startsWith(actual + ' ')))
     || Boolean(entry.assignedEmployeeCode && employees.some(employee => nameKey(employee.fullName) === selected
       && employee.employeeCode.trim().toUpperCase() === entry.assignedEmployeeCode!.trim().toUpperCase()));
 };
@@ -29,9 +31,8 @@ const asFilterRecord = (entry: Entry): MeetingResponse => ({
   isClientMeeting: true, assignedToMatches: entry.assignedToMatches,
 });
 
-// Some running search endpoints return an empty page for employees whose rows
-// are present in the normal Verified list. Recover from that inconsistency using
-// only authorized verification-list pages, never meeting details or profiles.
+// The Assigned To search endpoint can return empty or unrelated rows. Use the
+// authorized Verified list as the source of truth for employee filtering.
 export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
   let owner = deps.scope(), generation = 0, snapshot: Entry[] | undefined;
   const clear = () => { owner = deps.scope(); generation++; snapshot = undefined; };
@@ -44,15 +45,14 @@ export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
     };
     check();
     const names = filters.employeeName?.split('|').map(name => name.trim()).filter(Boolean) ?? [];
-    const searched = snapshot && names.length && !keyword.trim()
-      ? [] : await searchClientVerifications(deps.searchPage, keyword, filters, signal, employees);
+    const searched = names.length ? [] : await searchClientVerifications(deps.searchPage, keyword, filters, signal, employees);
     check();
     if (!names.length || names.every(name => searched.some(entry => matchesEmployee(entry, name, employees)))) return searched;
     if (!snapshot) {
-      const first = await deps.verifiedPage(0, 500, signal); check();
+      const first = await deps.verifiedPage(0, VERIFIED_ASSIGNED_PAGE_SIZE, signal); check();
       if (!Array.isArray(first.content)) throw new Error('Verified client list response is incomplete.');
       const returnedSize = (first as ClientMeetingVerificationPage & { pageSize?: number; size?: number }).pageSize
-        ?? (first as ClientMeetingVerificationPage & { size?: number }).size ?? 500;
+        ?? (first as ClientMeetingVerificationPage & { size?: number }).size ?? VERIFIED_ASSIGNED_PAGE_SIZE;
       const totalPages = Math.max(1, first.totalPages ?? Math.ceil((first.totalElements ?? first.content.length) / Math.max(1, returnedSize)));
       const pages = new Array<ClientMeetingVerificationPage>(totalPages); pages[0] = first;
       let next = 1, failed = false;
@@ -60,7 +60,7 @@ export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
         while (!failed && next < totalPages) {
           const page = next++;
           try {
-            check(); pages[page] = await deps.verifiedPage(page, 500, signal); check();
+            check(); pages[page] = await deps.verifiedPage(page, VERIFIED_ASSIGNED_PAGE_SIZE, signal); check();
             if (!Array.isArray(pages[page].content)) throw new Error('Verified client list page is incomplete.');
           } catch (error) { failed = true; throw error; }
         }

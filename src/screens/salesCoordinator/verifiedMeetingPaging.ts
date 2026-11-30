@@ -297,9 +297,8 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
       meetingDate: filters.meetingDate?.startsWith('range:') ? filters.meetingDate : '',
     });
   };
-  // Assigned To stores display names. Lead search uses its name filter; Client
-  // search resolves directory employee codes. Collect the matching union before
-  // slicing our existing Lead-first / Client-second 100-row pages.
+  // Assigned To stores display names. Search both meeting sources for the
+  // selected names, then collect their union before slicing the existing pages.
   const assignedMatches = (filter: {
     key: string; search?: string; clientFilters?: MeetingColumnFilter;
     matches: (records: MeetingResponse[]) => MeetingResponse[];
@@ -315,8 +314,9 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
         guard(controller.signal, owner);
         if (!deps.searchLeads || !deps.searchClients) throw new Error('Assigned employee search is unavailable.');
         const keyword = filter.search?.trim() ?? '';
+        const meetingDate = filters.meetingDate;
         const [leadMatches, clientMatches] = await Promise.all([
-          deps.searchLeads({ salesPersonNames: names, ...(keyword ? { keyword } : {}) }, controller.signal, leads),
+          deps.searchLeads({ salesPersonNames: names, ...(keyword ? { keyword } : {}), ...(meetingDate ? { meetingDate } : {}) }, controller.signal, leads),
           deps.searchClients(keyword, filters, controller.signal),
         ]);
         guard(controller.signal, owner);

@@ -1,24 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
+import { InlineCalendar } from '../../../../screens/salesCoordinator/components/CoordinatorCalendars';
 import { theme } from '../../../../theme/theme';
 import { DashboardListCard, DashboardListPeriod } from '../types/dashboard';
 import type { LeadResponse } from '../../../../types/lead';
-import type { MeetingResponse } from '../../../../types/meeting';
 import { leadSearchService } from '../../../../services/LeadSearchService';
 import { meetingService } from '../../../../services/MeetingService';
 import { clientCreatedService } from '../../../../services/ClientCreatedService';
 import { clientHistoryService } from '../../../../services/ClientHistoryService';
 import type { ClientMeetingResponse,ClientWorkFollowResponse } from '../../../../types/crm';
 import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clientTaskData';
-import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem } from './conductedMeetingList';
+import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange } from './conductedMeetingList';
 import { isRemovedLead } from '../../tasks/taskMeetingSelectors';
+import { getClientConversionDate } from './clientConversionDate';
 
 type Props = {
   list: DashboardListCard;
   userName: string;
   userId?: number;
   employeeCode?: string;
+  includeClientMeetings?: boolean;
   onBack: () => void;
 };
 
@@ -43,7 +45,7 @@ const getPeriod = (dateValue?: string): DashboardListPeriod | null => {
   return null;
 };
 
-const toLeadListItem = (lead: LeadResponse, eventDate = lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt) => {
+const toLeadListItem = (lead: LeadResponse, eventDate?: string) => {
   const period = getPeriod(eventDate);
   const resolvedPeriod = period ?? 'lastMonth';
   const assignmentDate = toCalendarDate(eventDate);
@@ -59,30 +61,12 @@ const toLeadListItem = (lead: LeadResponse, eventDate = lead.assignmentDate ?? l
   };
 };
 
-const isSameLead = (lead: LeadResponse, meeting: MeetingResponse) => (
-  (lead.leadId !== undefined && meeting.leadId === lead.leadId)
-  || (Boolean(lead.leadCode) && lead.leadCode === meeting.leadCode)
-);
-
 const getClientCreatedDate = (lead: LeadResponse) => {
-  const conversionMeeting = [
-    ...meetingService.getState().meetings,
+  return getClientConversionDate(lead, [
+    ...meetingService.getPendingVerificationMeetings(),
     ...meetingService.getVerifiedMeetings(),
-  ]
-    .filter((meeting) => isSameLead(lead, meeting))
-    .filter((meeting) => ['CONVERTED_CLIENT', 'ALREADY_CLIENT'].includes(meeting.leadStatus ?? ''))
-    .filter((meeting) => meeting.verificationStatus === 'VERIFIED' || Boolean(meeting.verifiedBy))
-    .sort((left, right) => String(right.workflowUpdatedAt ?? right.meetingVerificationDate ?? right.meetingDate ?? '').localeCompare(
-      String(left.workflowUpdatedAt ?? left.meetingVerificationDate ?? left.meetingDate ?? ''),
-    ))[0];
-
-  return conversionMeeting?.workflowUpdatedAt
-    ?? conversionMeeting?.meetingVerificationDate
-    ?? conversionMeeting?.meetingDate
-    ?? lead.audit?.updatedAt
-    ?? lead.assignmentDate
-    ?? lead.assignedDate
-    ?? lead.assignedAt;
+    ...meetingService.getConductedMeetingSource(),
+  ]);
 };
 
 const meetingPeriods: readonly { key: DashboardListPeriod; label: string; color: string }[] = [
@@ -103,9 +87,13 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userName, userId, employeeCode, onBack }: Props) {
+export function DashboardListScreen({ list, userName, userId, employeeCode, includeClientMeetings = false, onBack }: Props) {
   const { width } = useWindowDimensions();
-  const [period, setPeriod] = useState<DashboardListPeriod>('today');
+  const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>('today');
+  const [customRange, setCustomRange] = useState({ from: '', to: '' });
+  const [draftRange, setDraftRange] = useState({ from: '', to: '' });
+  const [dateTarget, setDateTarget] = useState<'from' | 'to'>('from');
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [liveLeadItems, setLiveLeadItems] = useState(list.items);
   const [showRemovedLeads, setShowRemovedLeads] = useState(false);
   const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list'].includes(list.id);
@@ -124,17 +112,21 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     const refreshCycle = Symbol('dashboard list refresh');
     let disposed = false;
     if (list.id === 'meeting-done-list') liveClientMeetingEntriesRef.current = new Map();
+    meetingHistoryLoadingRef.current = false;
+    meetingHistoryErrorRef.current = null;
     const dateFormatter = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let historyScope: number | null = null;
-    try { historyScope = clientHistoryService.captureScope(); } catch { historyScope = null; }
+    if (includeClientMeetings) {
+      try { historyScope = clientHistoryService.captureScope(); } catch { historyScope = null; }
+    }
     const validHistoryScope = () => !disposed && historyScope !== null && clientHistoryService.isCurrentScope(historyScope);
     const refresh = () => {
       const leads = leadSearchService.getState().leads;
       if (list.id === 'lead-collected-list') {
         setLiveLeadItems(leads
           .filter((lead) => showRemovedLeads ? isRemovedLead(lead.leadStatus) : !isRemovedLead(lead.leadStatus))
-          .map((lead) => toLeadListItem(lead)));
+          .map((lead) => toLeadListItem(lead, lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt)));
       } else if (list.id === 'client-created-list') {
         setLiveLeadItems(clientCreatedService.getState().leads
           .map((lead) => toLeadListItem(lead, getClientCreatedDate(lead))));
@@ -147,15 +139,19 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
           clientEntries.flatMap(({ history }) => history),
           employeeCode,
         );
-        const prospectMeetings = filterConductedMeetingsForEmployee(meetingService.getConductedMeetingSource(), employeeCode);
+        const prospectMeetings = filterConductedMeetingsForEmployee([
+          ...meetingService.getPendingVerificationMeetings(),
+          ...meetingService.getVerifiedMeetings(),
+          ...meetingService.getConductedMeetingSource(),
+        ], employeeCode);
         const records = mergeConductedMeetings(prospectMeetings, clientMeetings);
         const items = records.flatMap((meeting) => {
           const period = getConductedMeetingPeriod(meeting.meetingDate);
           const meetingDate = toCalendarDate(meeting.meetingDate);
-          if (!period || !meetingDate) return [];
+          if (!meetingDate) return [];
           return [toConductedMeetingListItem(
             meeting,
-            period,
+            period ?? 'lastMonth',
             dateFormatter.format(meetingDate),
             meeting.clientCode ? clientNames.get(meeting.clientCode) : undefined,
           )];
@@ -183,7 +179,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
       const code = client.clientCode?.trim();
       if (code) liveClientMeetingEntriesRef.current.set(code, { client, history });
     };
-    if (list.id === 'meeting-done-list') {
+    if (list.id === 'meeting-done-list' && includeClientMeetings) {
       getCachedClientTaskClients().forEach(client => {
         const history = client.clientCode ? clientHistoryService.getSnapshot(client.clientCode).history : undefined;
         if (history !== undefined) publishHistory(client, history);
@@ -192,7 +188,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     const unsubscribeLeads = list.id === 'lead-collected-list' ? leadSearchService.subscribe(refresh) : () => {};
     const unsubscribeMeetings = meetingService.subscribe(list.id === 'meeting-done-list' ? scheduleRefresh : refresh);
     const unsubscribeCreatedClients = list.id === 'client-created-list' ? clientCreatedService.subscribe(refresh) : () => {};
-    const unsubscribeClientHistory = list.id === 'meeting-done-list'
+    const unsubscribeClientHistory = list.id === 'meeting-done-list' && includeClientMeetings
       ? clientHistoryService.subscribeInvalidatedHistory((code, history) => {
         const entry = liveClientMeetingEntriesRef.current.get(code);
         if (entry && validHistoryScope()) { publishHistory(entry.client, history); scheduleRefresh(); }
@@ -200,10 +196,10 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     refresh();
     if (list.id === 'meeting-done-list') {
       if (!meetingService.getState().timestamp && !meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
-      meetingHistoryLoadingRef.current = true;
+      meetingHistoryLoadingRef.current = includeClientMeetings;
       meetingHistoryErrorRef.current = null;
       refresh();
-      void loadClientTaskQueue({
+      if (includeClientMeetings) void loadClientTaskQueue({
         historyOnly: true,
         valid: validHistoryScope,
         onHistory: (client, _index, history) => {
@@ -256,7 +252,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
       unsubscribeCreatedClients();
       unsubscribeClientHistory();
     };
-  }, [employeeCode, isLiveList, list.id, showRemovedLeads, userId]);
+  }, [employeeCode, includeClientMeetings, isLiveList, list.id, showRemovedLeads, userId]);
   const visibleItems = useMemo(() => {
     if (!showPeriodSelector) return liveLeadItems;
     const today = new Date();
@@ -266,6 +262,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
     const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
     const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
     return liveLeadItems.filter((item) => {
+      if (period === 'custom') return matchesConductedMeetingDateRange(item.dateValue, customRange.from, customRange.to);
       const date = toCalendarDate(item.dateValue);
       if (!date) return false;
       if (period === 'today') return date.getTime() === today.getTime();
@@ -273,7 +270,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
       if (period === 'thisMonth') return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth();
       return date >= lastMonthStart && date <= lastMonthEnd;
     });
-  }, [liveLeadItems, period, showPeriodSelector]);
+  }, [liveLeadItems, period, showPeriodSelector, customRange]);
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -329,6 +326,23 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
                     </Pressable>
                   );
                 })}
+                {showPeriodSelector ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={period === 'custom' ? `Custom Date Range: ${customRange.from} to ${customRange.to}` : 'Choose custom date range'}
+                    accessibilityState={{ selected: period === 'custom' }}
+                    onPress={() => { setDraftRange(customRange); setDateTarget('from'); setCalendarOpen(true); }}
+                    style={[styles.periodButton, isMobile && styles.mobilePeriodButton, {
+                      backgroundColor: period === 'custom' ? '#0F766E' : '#F0FDFA',
+                      borderColor: '#0F766E',
+                    }]}
+                  >
+                    <Icon source="calendar-month-outline" size={16} color={period === 'custom' ? '#FFFFFF' : '#0F766E'} />
+                    <Text style={[styles.periodText, { color: period === 'custom' ? '#FFFFFF' : '#0F766E' }]}>
+                      {period === 'custom' ? `${customRange.from} – ${customRange.to}` : 'Custom Date Range'}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View> : list.id === 'lead-collected-list' ? (
                 <Pressable
                   accessibilityRole="button"
@@ -408,11 +422,65 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, onBa
         </View>
         </View>
       </ScrollView>
+      <Modal transparent visible={calendarOpen} animationType="fade" onRequestClose={() => setCalendarOpen(false)}>
+        <Pressable style={styles.rangeBackdrop} onPress={() => setCalendarOpen(false)}>
+          <Pressable style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>
+            <ScrollView>
+              <Text style={styles.rangeTitle}>Custom Date Range</Text>
+              <View style={styles.rangeFields}>
+                {(['from', 'to'] as const).map((target) => (
+                  <Pressable key={target} accessibilityRole="button" onPress={() => setDateTarget(target)}
+                    style={[styles.rangeField, dateTarget === target && styles.rangeFieldActive]}>
+                    <Text style={styles.periodText}>{target === 'from' ? 'From date' : 'To date'}</Text>
+                    <Text>{draftRange[target] || 'Choose date'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <InlineCalendar key={dateTarget} value={draftRange[dateTarget]} onSelect={(value) => {
+                setDraftRange((current) => ({ ...current, [dateTarget]: value }));
+                if (dateTarget === 'from') setDateTarget('to');
+              }} />
+              {draftRange.from && draftRange.to && draftRange.from > draftRange.to
+                ? <Text style={styles.rangeError}>To date must be on or after From date.</Text> : null}
+              <View style={styles.rangeActions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear custom date range"
+                  onPress={() => {
+                    setCustomRange({ from: '', to: '' });
+                    setDraftRange({ from: '', to: '' });
+                    setDateTarget('from');
+                    setPeriod('today');
+                    setCalendarOpen(false);
+                  }} style={styles.periodButton}>
+                  <Text style={{ color: '#B91C1C', fontWeight: '700' }}>Clear</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setCalendarOpen(false)} style={styles.periodButton}>
+                  <Text>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={!draftRange.from || !draftRange.to || draftRange.from > draftRange.to}
+                  onPress={() => { setCustomRange(draftRange); setPeriod('custom'); setCalendarOpen(false); }}
+                  style={[styles.rangeApply, (!draftRange.from || !draftRange.to || draftRange.from > draftRange.to) && { opacity: 0.4 }]}>
+                  <Text style={styles.rangeApplyText}>Apply</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rangeBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: 'rgba(15,23,42,0.4)' },
+  rangeCard: { width: '100%', maxWidth: 390, maxHeight: '90%', padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF' },
+  rangeTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A', marginBottom: 16 },
+  rangeFields: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  rangeField: { flex: 1, gap: 6, padding: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10 },
+  rangeFieldActive: { borderColor: '#0F766E', backgroundColor: '#F0FDFA' },
+  rangeError: { color: '#B91C1C', marginTop: 10 },
+  rangeActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
+  rangeApply: { paddingVertical: 10, paddingHorizontal: 24, borderRadius: 8, backgroundColor: '#0F766E' },
+  rangeApplyText: { color: '#FFFFFF', fontWeight: '700' },
   screen: {
     flex: 1,
     minHeight: 0,
@@ -488,13 +556,13 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   compactPeriodSelector: { marginLeft: 0, alignSelf: 'flex-end' },
-  mobilePeriodSelector: { width: '100%', marginLeft: 0 },
+  mobilePeriodSelector: { width: '100%', marginLeft: 0, flexWrap: 'wrap' },
   periodButton: {
     minWidth: 82, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     borderWidth: 1, borderColor: 'transparent', borderRadius: theme.radius.sm,
   },
-  mobilePeriodButton: { minWidth: 0, flex: 1, paddingHorizontal: theme.spacing.xs },
+  mobilePeriodButton: { minWidth: 0, flexGrow: 1, flexBasis: '45%', paddingHorizontal: theme.spacing.xs },
   periodDot: { width: 6, height: 6, borderRadius: 3 },
   periodText: { color: theme.colors.muted, fontSize: 11, lineHeight: 15, fontWeight: '800' },
   removedLeadsButton: {

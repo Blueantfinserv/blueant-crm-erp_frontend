@@ -22,6 +22,7 @@ import { ConversionPerformanceSection } from '../modules/salesManager/dashboard/
 import { conversionPerformanceData } from '../modules/salesManager/dashboard/mock/conversionPerformanceData';
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
+import { isConductedMeeting } from '../modules/salesManager/dashboard/components/conductedMeetingList';
 import { leadSearchService } from '../services/LeadSearchService';
 import type { MeetingQueueState } from '../types/meeting';
 import type { LeadSearchState } from '../types/lead';
@@ -153,6 +154,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       .map((lead) => lead.audit?.updatedAt ?? lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt);
     const meetingDates = meetingService.getVerifiedMeetings()
       .filter((meeting) => meeting.verificationStatus === 'VERIFIED' || Boolean(meeting.verifiedBy))
+      .filter(isConductedMeeting)
       .map((meeting) => meeting.meetingDate);
     const clients = countForPeriods(clientDates);
     const meetings = countForPeriods(meetingDates);

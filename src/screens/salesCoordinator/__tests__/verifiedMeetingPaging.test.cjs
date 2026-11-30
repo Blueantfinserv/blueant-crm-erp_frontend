@@ -442,6 +442,15 @@ test('salesperson-only filter queries backend leads and a client-only catalog, p
  const result=await pager.getPage(0,undefined,undefined,{key:'Rajat',leadQuery:{salesPersonNames:['Rajat']},matches:rows=>rows});assert.equal(result.records.length,2);assert.equal(clientReads,1);
 });
 
+test('date-only filter uses lead search candidates instead of the unfiltered lead list',async()=>{
+ const calls=[];
+ const pager=create({scope:()=> 'A',fetchLeads:async()=>{throw Error('Unfiltered lead list must not be fetched');},fetchClients:async()=>{throw Error('Date search must not load the client catalog');},hydrate:async()=>[],
+  searchLeads:async query=>{calls.push(query);return[{meetingCode:'L1',meetingDate:'2026-11-13'}];},searchClients:async()=>[]});
+ const result=await pager.getPage(0,undefined,undefined,{key:'date-only',clientFilters:{meetingDate:'range:2026-11-13,2026-11-13'},leadQuery:{meetingDate:'range:2026-11-13,2026-11-13'},matches:rows=>rows});
+ assert.deepEqual(calls,[{meetingDate:'range:2026-11-13,2026-11-13'}]);
+ assert.deepEqual(result.records.map(record=>record.meetingCode),['L1']);
+});
+
 
 test('Verified first client row publishes before the remaining first-page details finish, with only three active reads',async()=>{
   const gates=new Map(),started=[],snapshots=[];let active=0,peak=0;
