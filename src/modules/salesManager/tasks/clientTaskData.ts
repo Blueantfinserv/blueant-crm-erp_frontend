@@ -3,7 +3,7 @@ import { clientWorkFollowApi } from '../../../api/clientWorkFollow';
 import { clientHistoryService, type ClientHistoryReadCycle } from '../../../services/ClientHistoryService';
 import type { ClientMeetingResponse, ClientWorkFollowResponse } from '../../../types/crm';
 import type { SalesTask } from './types/tasks';
-import { mapClientToSalesTask } from './taskMappers';
+import { hasCompleteClientSummary, mapClientBaseToSalesTask, mapClientToSalesTask } from './taskMappers';
 import { formatDate, formatTimestamp } from './taskDateUtils';
 import { getTaskSchedule } from './taskMeetingSelectors';
 
@@ -36,11 +36,15 @@ type QueuePageFlight = { promise: Promise<ClientWorkFollowPage>; forced: boolean
 let queueCacheScope: number | null = null;
 let queuePageCache = new Map<number, ClientWorkFollowPage>();
 let queuePageFlights = new Map<number, QueuePageFlight>();
+// Request order per page: an older response must never overwrite a newer cached page.
+let queuePageRequestSerial = 0;
+let queuePageWrittenSerial = new Map<number, number>();
 
 const clearClientTaskQueueCache = () => {
   queueCacheScope = null;
   queuePageCache = new Map();
   queuePageFlights = new Map();
+  queuePageWrittenSerial = new Map();
 };
 
 clientHistoryService.subscribeAccountChange(clearClientTaskQueueCache);
@@ -52,18 +56,24 @@ export const getCachedClientTaskClients = (): ClientWorkFollowResponse[] => {
     .filter(client => { const key = clientIdentity(client); if (!key) return true; if (seen.has(key)) return false; seen.add(key); return true; });
 };
 
-const fetchQueuePage = (page: number, scope: number): Promise<ClientWorkFollowPage> =>
-  clientWorkFollowApi.getQueue({ page, size: 100 }).then(response => {
+const fetchQueuePage = (page: number, scope: number): Promise<ClientWorkFollowPage> => {
+  const serial = ++queuePageRequestSerial;
+  return clientWorkFollowApi.getQueue({ page, size: 100 }).then(response => {
     if (!clientHistoryService.isCurrentScope(scope)) throw new Error('Client history account changed or load cancelled.');
-    queuePageCache.set(page, response);
+    if (queueCacheScope === scope && serial >= (queuePageWrittenSerial.get(page) ?? 0)) {
+      queuePageCache.set(page, response);
+      queuePageWrittenSerial.set(page, serial);
+    }
     return response;
   });
+};
 
 const getQueuePage = (page: number, scope: number, force: boolean): Promise<ClientWorkFollowPage> => {
   if (queueCacheScope !== scope) {
     queueCacheScope = scope;
     queuePageCache = new Map();
     queuePageFlights = new Map();
+    queuePageWrittenSerial = new Map();
   }
   if (!force) {
     const cached = queuePageCache.get(page);
@@ -94,12 +104,14 @@ const clientIdentity = (client: ClientWorkFollowResponse) => {
   return code ? `code:${code}` : client.clientId !== undefined ? `id:${client.clientId}` : null;
 };
 
+// History-authoritative mapping. Callers pass only history they fetched for this card
+// (incomplete summaries, or a fallback after a failed summary refresh).
 export const mapClientTaskWithHistory = (
   client: ClientWorkFollowResponse,
   index: number,
   meetings: readonly ClientMeetingResponse[],
 ): SalesTask => {
-  const task = mapClientToSalesTask(client, index);
+  const task = mapClientBaseToSalesTask(client, index);
   const latest = latestClientMeeting(meetings);
   const nextPlanDate = latest?.nextPlanDate ?? task.nextPlanDate;
   const scheduledAt = nextPlanDate ?? task.scheduledAt;
@@ -116,7 +128,55 @@ export const mapClientTaskWithHistory = (
   };
 };
 
-// Basic client cards are published page-by-page; bounded history reads enrich each card independently.
+const codeOf = (client: ClientWorkFollowResponse) => client.clientCode?.trim() || undefined;
+
+/**
+ * Re-reads only the cached work-follow page that holds this client and returns its current
+ * record. Resolves undefined when the client is not in the account's cached pages.
+ */
+export const refreshClientSummary = async (code: string, valid: () => boolean = () => true): Promise<ClientWorkFollowResponse | undefined> => {
+  const scope = clientHistoryService.captureScope();
+  const current = () => valid() && clientHistoryService.isCurrentScope(scope);
+  if (queueCacheScope !== scope) return undefined;
+  const pageNumber = [...queuePageCache.entries()].find(([, page]) => (page.content ?? []).some(client => codeOf(client) === code))?.[0];
+  if (pageNumber === undefined) return undefined;
+  // Always a new request: a flight that started before the change could carry pre-change data.
+  const page = await fetchQueuePage(pageNumber, scope);
+  if (!current()) throw new Error('Client summary refresh was cancelled.');
+  return (page.content ?? []).find(client => codeOf(client) === code);
+};
+
+export type ClientRecordRefresh = {
+  client: ClientWorkFollowResponse;
+  /** Present when the card must be rebuilt from freshly fetched history. */
+  history?: ClientMeetingResponse[];
+  /** Neither a complete summary nor fresh history is available: keep the card locked. */
+  failed?: boolean;
+};
+
+// After a meeting/verification change: prefer the server summary, fall back to fresh history.
+export async function refreshClientRecord(client: ClientWorkFollowResponse, valid: () => boolean = () => true): Promise<ClientRecordRefresh> {
+  const code = codeOf(client);
+  if (!code) return { client, failed: true };
+  const scope = clientHistoryService.captureScope();
+  const current = () => valid() && clientHistoryService.isCurrentScope(scope);
+  let refreshed: ClientWorkFollowResponse | undefined;
+  try { refreshed = await refreshClientSummary(code, current); } catch { refreshed = undefined; }
+  if (!current()) throw new Error('Client summary refresh was cancelled.');
+  if (refreshed && hasCompleteClientSummary(refreshed)) return { client: refreshed };
+  const source = refreshed ?? client;
+  try {
+    const history = await clientHistoryService.refresh(code, true, current);
+    if (!current()) throw new Error('Client summary refresh was cancelled.');
+    return { client: source, history };
+  } catch (error) {
+    if (!current()) throw error;
+    return { client: source, failed: true };
+  }
+}
+
+// Basic client cards are published page-by-page. Complete server summaries render directly;
+// only incomplete (older-backend) records and explicit historyOnly consumers read history.
 export async function loadClientTaskQueue({
   historyOnly = false,
   valid = () => true,
@@ -203,17 +263,22 @@ export async function loadClientTaskQueue({
       return true;
     });
     const startIndex = loadedClients;
-    const tasks = historyOnly ? [] : pageClients.map((client, offset): SalesTask => ({
-      ...mapClientToSalesTask(client, loaded.length + offset),
-      historyLoadState: client.clientCode?.trim() ? 'loading' : 'error', verificationPending: true,
-      remarks: 'Loading meeting history...', lastUpdated: 'Loading...', nextFollowUpDate: 'Loading...',
-    }));
+    // historyOnly consumers always need full history; card loads skip it for complete summaries.
+    const needsHistory = (client: ClientWorkFollowResponse) => historyOnly || !hasCompleteClientSummary(client);
+    const tasks = historyOnly ? [] : pageClients.map((client, offset): SalesTask => (
+      needsHistory(client) ? {
+        ...mapClientToSalesTask(client, loaded.length + offset),
+        historyLoadState: client.clientCode?.trim() ? 'loading' : 'error', verificationPending: true,
+        remarks: 'Loading meeting history...', lastUpdated: 'Loading...', nextFollowUpDate: 'Loading...',
+      } : mapClientToSalesTask(client, loaded.length + offset)
+    ));
     loaded.push(...tasks);
     loadedClients += pageClients.length;
-    historyFailed += pageClients.filter(client => !client.clientCode?.trim()).length;
+    historyFailed += pageClients.filter(client => needsHistory(client) && !client.clientCode?.trim()).length;
     loadedPages += 1;
     const clientsByCode = new Map<string, { client: ClientWorkFollowResponse; index: number }>();
     pageClients.forEach((client, offset) => {
+      if (!needsHistory(client)) return;
       const code = client.clientCode?.trim();
       if (code && !historyRequests.has(code)) {
         historyRequests.add(code);

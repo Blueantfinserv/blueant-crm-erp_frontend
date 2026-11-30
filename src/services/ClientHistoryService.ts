@@ -48,6 +48,7 @@ export class ClientHistoryService {
   private retryBaseMs: number;
   private random: () => number;
   private invalidationListeners = new Set<(code: string, history: ClientMeetingResponse[]) => void>();
+  private clientChangeListeners = new Set<(code: string) => void>();
   constructor(private fetchHistory: (code: string) => Promise<ClientMeetingResponse[]>, options: ClientHistoryOptions = {}) {
     this.random = options.random ?? Math.random;
     this.concurrency = Number.isFinite(options.concurrency) ? Math.max(1, Math.floor(options.concurrency!)) : 6;
@@ -160,7 +161,25 @@ export class ClientHistoryService {
     this.invalidationListeners.add(listener);
     return () => { this.invalidationListeners.delete(listener); };
   }
+  /**
+   * Fires for every changed client in the current account, including clients whose history was
+   * never loaded (summary-only cards). Waits for an in-flight local mutation to finish first.
+   */
+  subscribeClientChange(listener: (code: string) => void) {
+    this.clientChangeListeners.add(listener);
+    return () => { this.clientChangeListeners.delete(listener); };
+  }
+  private notifyClientChange(code: string) {
+    if (!this.account || !this.clientChangeListeners.size) return;
+    const scope = this.epoch;
+    const pending = this.entries.get(code);
+    const settled = pending?.mutations ? pending.mutationDone ?? Promise.resolve() : Promise.resolve();
+    void settled.then(() => {
+      if (this.isCurrentScope(scope)) this.clientChangeListeners.forEach(listener => listener(code));
+    });
+  }
   invalidateAndRefresh(code: string) {
+    this.notifyClientChange(code);
     const entry = this.entries.get(code);
     // Never fetch an unrelated/unloaded client. Local submissions already own their mutation gate.
     if (!this.account || !entry || entry.mutations) return;

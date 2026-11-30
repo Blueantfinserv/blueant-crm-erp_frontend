@@ -40,7 +40,46 @@ export const mapLeadToSalesTask = (lead: LeadResponse, index: number, meetingNex
   };
 };
 
-export const mapClientToSalesTask = (client: ClientWorkFollowResponse, index: number): SalesTask => {
+const hasOwn = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
+
+/**
+ * A work-follow record carries a complete card summary only when the backend sent every
+ * summary property. Explicit null dates/remarks are valid empty values; verification state
+ * and meeting count must be concrete, because an unknown value must never unlock a card.
+ */
+export const hasCompleteClientSummary = (client: ClientWorkFollowResponse) => (
+  typeof client.hasPendingPcVerification === 'boolean'
+  && typeof client.totalMeetings === 'number' && Number.isFinite(client.totalMeetings)
+  && hasOwn(client, 'lastMeetingDate')
+  && hasOwn(client, 'latestMeetingRemarks')
+  && hasOwn(client, 'nextPlanDate')
+);
+
+// Card built only from the server summary; never mixed with cached history.
+const mapClientSummaryToSalesTask = (client: ClientWorkFollowResponse, index: number): SalesTask => {
+  const base = mapClientBaseToSalesTask(client, index);
+  // Latest submitted plan first; the active scheduled meeting stays the fallback, as before.
+  const nextPlanDate = client.nextPlanDate ?? client.activeMeetingDate ?? undefined;
+  const scheduledAt = nextPlanDate ?? client.assignmentDate;
+  return {
+    ...base,
+    remarks: client.latestMeetingRemarks?.trim() || base.remarks,
+    lastUpdated: formatTimestamp(client.lastMeetingDate ?? client.assignmentDate ?? undefined),
+    nextPlanDate,
+    nextFollowUpDate: formatDate(nextPlanDate),
+    scheduledAt,
+    schedule: getTaskSchedule(scheduledAt),
+    clientMeetingCount: client.totalMeetings ?? 0,
+    verificationPending: client.hasPendingPcVerification === true,
+  };
+};
+
+export const mapClientToSalesTask = (client: ClientWorkFollowResponse, index: number): SalesTask => (
+  hasCompleteClientSummary(client) ? mapClientSummaryToSalesTask(client, index) : mapClientBaseToSalesTask(client, index)
+);
+
+/** Identity/contact/active-meeting mapping without summary fields; history callers build on this. */
+export const mapClientBaseToSalesTask = (client: ClientWorkFollowResponse, index: number): SalesTask => {
   const activeDate = client.activeMeetingDate;
   const scheduledAt = activeDate ?? client.assignmentDate;
   return {

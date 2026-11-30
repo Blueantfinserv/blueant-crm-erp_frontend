@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { Icon } from 'react-native-paper';
 import { clientHistoryService, type ClientHistoryReadCycle } from '../services/ClientHistoryService';
 import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
-import { loadClientTaskQueue, type ClientTaskQueueProgress } from '../modules/salesManager/tasks/clientTaskData';
+import { loadClientTaskQueue, refreshClientRecord, type ClientTaskQueueProgress } from '../modules/salesManager/tasks/clientTaskData';
+import { hasCompleteClientSummary } from '../modules/salesManager/tasks/taskMappers';
 import { getTaskSchedule } from '../modules/salesManager/tasks/taskMeetingSelectors';
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 import type { ClientMeetingResponse, ClientWorkFollowResponse } from '../types/crm';
@@ -45,6 +46,27 @@ const toClientTask = (client: ClientWorkFollowResponse, meetings: ClientMeetingR
     nextFollowUpDate: formatDate(nextPlanDate, 'Not scheduled'), nextPlanDate,
     schedule: getTaskSchedule(nextPlanDate), email: client.email,
     verificationPending: meetings.some((meeting) => meeting.verificationStatus === 'PENDING' || meeting.verifiedByPc === false),
+  };
+};
+
+// Card from the enhanced work-follow summary only; same fields and formatting as toClientTask.
+const toClientSummaryTask = (client: ClientWorkFollowResponse, index: number): SalesTask => {
+  const nextPlanDate = client.nextPlanDate ?? client.activeMeetingDate ?? undefined;
+  return {
+    id: client.clientCode ?? String(client.clientId ?? `client-${index}`),
+    taskKind: 'CLIENT', clientCode: client.clientCode, meetingCode: client.activeMeetingCode,
+    clientMeetingCount: client.totalMeetings ?? 0,
+    assignedAt: client.assignmentDate,
+    scheduledAt: nextPlanDate ?? client.assignmentDate,
+    name: client.clientName ?? 'Unnamed client', phone: client.mobileNumber ?? '',
+    locationText: client.location ?? 'Location unavailable', clinicAddress: client.clinicAddress,
+    coordinates: { latitude: 0, longitude: 0 }, hasLocationPin: false,
+    taskLabel: 'CLIENT',
+    remarks: client.latestMeetingRemarks?.trim() || (client.activeMeetingCode ? `Active meeting: ${client.activeMeetingCode}` : 'No meeting scheduled.'),
+    lastUpdated: formatDate(client.lastMeetingDate ?? client.assignmentDate ?? undefined, 'Not available'),
+    nextFollowUpDate: formatDate(nextPlanDate, 'Not scheduled'), nextPlanDate,
+    schedule: getTaskSchedule(nextPlanDate), email: client.email,
+    verificationPending: client.hasPendingPcVerification === true,
   };
 };
 
@@ -112,6 +134,7 @@ export function ClientWorkFollowScreen({ onUpdateMeeting, onOpenDetails, refresh
           if (!current()) return;
           const tasks = assignedClients.map((client, index): SalesTask => {
             if (client.clientCode) rawClients.current.set(client.clientCode, { client, index: startIndex + index });
+            if (hasCompleteClientSummary(client)) return toClientSummaryTask(client, startIndex + index);
             return { ...toClientTask(client, clientHistoryService.getSnapshot(client.clientCode ?? '').history ?? [], startIndex + index), historyLoadState: client.clientCode?.trim() ? 'loading' : 'error', verificationPending: true, remarks: 'Loading meeting history...', lastUpdated: 'Loading...', nextFollowUpDate: 'Loading...' };
           });
           if (startIndex === 0) setClients(tasks);
@@ -154,10 +177,33 @@ export function ClientWorkFollowScreen({ onUpdateMeeting, onOpenDetails, refresh
       pendingHistoryUpdates.current.clear();
     };
   }, [load, refreshKey]);
-  useEffect(() => clientHistoryService.subscribeInvalidatedHistory((code, history) => {
-    const source = rawClients.current.get(code);
-    if (source) queueHistoryUpdate(toClientTask(source.client, history, source.index));
-  }), []);
+  useEffect(() => {
+    let disposed = false;
+    const summarySerial = new Map<string, number>();
+    // History-backed cards (incomplete summaries) keep the existing fresh-history update.
+    const unsubscribeHistory = clientHistoryService.subscribeInvalidatedHistory((code, history) => {
+      const source = rawClients.current.get(code);
+      if (source && !hasCompleteClientSummary(source.client)) queueHistoryUpdate(toClientTask(source.client, history, source.index));
+    });
+    // Summary cards re-read their server summary; cached history never overwrites it.
+    const unsubscribeChange = clientHistoryService.subscribeClientChange(code => {
+      const source = rawClients.current.get(code);
+      if (!source || !hasCompleteClientSummary(source.client)) return;
+      const id = loadId.current;
+      const serial = (summarySerial.get(code) ?? 0) + 1;
+      summarySerial.set(code, serial);
+      const valid = () => !disposed && id === loadId.current && summarySerial.get(code) === serial;
+      void refreshClientRecord(source.client, valid).then(result => {
+        if (!valid()) return;
+        const index = rawClients.current.get(code)?.index ?? source.index;
+        rawClients.current.set(code, { client: result.client, index });
+        queueHistoryUpdate(result.failed
+          ? { ...toClientSummaryTask(result.client, index), historyLoadState: 'error', verificationPending: true }
+          : result.history ? toClientTask(result.client, result.history, index) : toClientSummaryTask(result.client, index));
+      }).catch(() => undefined);
+    });
+    return () => { disposed = true; unsubscribeHistory(); unsubscribeChange(); };
+  }, []);
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return !needle ? clients : clients.filter((client) => [client.name, client.phone, client.clientCode, client.locationText].some((value) => String(value ?? '').toLowerCase().includes(needle)));

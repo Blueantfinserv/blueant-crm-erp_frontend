@@ -39,7 +39,13 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
   });
   const clientLoadId = useRef(0);
   const clientLoadInFlight = useRef(false);
-  const clientRuntime = useRef<{ store: typeof import('../../../../services/ClientHistoryService').clientHistoryService; map: typeof import('../clientTaskData').mapClientTaskWithHistory } | null>(null);
+  const clientRuntime = useRef<{
+    store: typeof import('../../../../services/ClientHistoryService').clientHistoryService;
+    map: typeof import('../clientTaskData').mapClientTaskWithHistory;
+    summary: typeof import('../taskMappers').mapClientToSalesTask;
+    isComplete: typeof import('../taskMappers').hasCompleteClientSummary;
+    refresh: typeof import('../clientTaskData').refreshClientRecord;
+  } | null>(null);
   const rawClients = useRef(new Map<string, { client: ClientWorkFollowResponse; index: number }>());
   const pendingClientUpdates = useRef(new Map<string, { task: SalesTask; loadId: number }>());
   const clientUpdateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,9 +91,10 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
       queueComplete: false, historyPending: 0, historyCompleted: 0, historyFailed: 0,
     });
     try {
-      const { loadClientTaskQueue, mapClientTaskWithHistory } = await import('../clientTaskData');
+      const { loadClientTaskQueue, mapClientTaskWithHistory, refreshClientRecord } = await import('../clientTaskData');
+      const { mapClientToSalesTask, hasCompleteClientSummary } = await import('../taskMappers');
       const { clientHistoryService } = await import('../../../../services/ClientHistoryService');
-      clientRuntime.current = { store: clientHistoryService, map: mapClientTaskWithHistory };
+      clientRuntime.current = { store: clientHistoryService, map: mapClientTaskWithHistory, summary: mapClientToSalesTask, isComplete: hasCompleteClientSummary, refresh: refreshClientRecord };
       if (id !== clientLoadId.current) return;
       const cycle = historyCycle && consumedHistoryCycle.current !== historyCycle ? historyCycle : undefined;
       consumedHistoryCycle.current = historyCycle;
@@ -164,19 +171,42 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
   useEffect(() => {
     if (!includeClientTasks) return;
     let disposed = false;
-    let unsubscribe: (() => void) | undefined;
+    let unsubscribeHistory: (() => void) | undefined;
+    let unsubscribeChange: (() => void) | undefined;
+    const summarySerial = new Map<string, number>();
+    const applyClientTask = (task: SalesTask) => {
+      if (complete.current) complete.current = { ...complete.current, clients: complete.current.clients.map(old => old.id === task.id ? task : old) };
+      queueClientUpdate(task, clientLoadId.current);
+    };
     void import('../../../../services/ClientHistoryService').then(({ clientHistoryService }) => {
       if (disposed) return;
-      unsubscribe = clientHistoryService.subscribeInvalidatedHistory((code, history) => {
+      // History-backed cards (incomplete summaries) keep the existing fresh-history update.
+      unsubscribeHistory = clientHistoryService.subscribeInvalidatedHistory((code, history) => {
         const source = rawClients.current.get(code);
         const runtime = clientRuntime.current;
-        if (!source || !runtime) return;
-        const task = runtime.map(source.client, source.index, history);
-        if (complete.current) complete.current = { ...complete.current, clients: complete.current.clients.map(old => old.id === task.id ? task : old) };
-        queueClientUpdate(task, clientLoadId.current);
+        if (!source || !runtime || runtime.isComplete(source.client)) return;
+        applyClientTask(runtime.map(source.client, source.index, history));
+      });
+      // Summary cards re-read their server summary; cached history never overwrites it.
+      unsubscribeChange = clientHistoryService.subscribeClientChange(code => {
+        const source = rawClients.current.get(code);
+        const runtime = clientRuntime.current;
+        if (!source || !runtime || !runtime.isComplete(source.client)) return;
+        const loadId = clientLoadId.current;
+        const serial = (summarySerial.get(code) ?? 0) + 1;
+        summarySerial.set(code, serial);
+        const valid = () => !disposed && loadId === clientLoadId.current && summarySerial.get(code) === serial;
+        void runtime.refresh(source.client, valid).then(result => {
+          if (!valid()) return;
+          const index = rawClients.current.get(code)?.index ?? source.index;
+          rawClients.current.set(code, { client: result.client, index });
+          applyClientTask(result.failed
+            ? { ...runtime.summary(result.client, index), historyLoadState: 'error', verificationPending: true }
+            : result.history ? runtime.map(result.client, index, result.history) : runtime.summary(result.client, index));
+        }).catch(() => undefined);
       });
     });
-    return () => { disposed = true; unsubscribe?.(); };
+    return () => { disposed = true; unsubscribeHistory?.(); unsubscribeChange?.(); };
   }, [includeClientTasks]);
   const tasks = useMemo(
     () => {

@@ -205,7 +205,19 @@ export type ClientWorkFollowResponse = {
   activeMeetingDate?: string;
   activeMeetingTime?: string;
   activeMeetingNumber?: number;
-  totalMeetings?: number;
+  /**
+   * Enhanced list summary fields. An absent property means an older backend that did not
+   * send the summary; an explicit null is a valid empty value (no remarks/date yet).
+   */
+  totalMeetings?: number | null;
+  /** Date of the latest submitted meeting (not the active scheduled meeting). */
+  lastMeetingDate?: string | null;
+  /** Remarks from the latest submitted meeting. */
+  latestMeetingRemarks?: string | null;
+  /** Next follow-up plan from the latest submitted meeting. */
+  nextPlanDate?: string | null;
+  /** True while any meeting for this client awaits Process Coordinator verification. */
+  hasPendingPcVerification?: boolean | null;
 };
 
 export type ClientWorkFollowPage = {

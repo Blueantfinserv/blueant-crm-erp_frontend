@@ -48,7 +48,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
         ...(key === 'employeeName' ? directoryNames : []),
       ] : [];
       const values = [...new Set([...knownValues, ...currentValues, ...selectedValues])]
-git add .        .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
+        .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
         .sort();
       if (key !== 'employeeName') { options.set(key, values); continue; }
       const prefixes = new Set<string>();
