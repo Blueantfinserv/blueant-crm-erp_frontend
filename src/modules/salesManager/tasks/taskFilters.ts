@@ -4,6 +4,7 @@ import type { TaskTypeFilter, TaskStageFilter } from './mock/taskFilterOptions';
 import { LEAD_FILTER_OPTIONS, type FutureDayFilter } from './taskConstants';
 import { assignedOnToday, calendarDateFromValue, calendarDateOffset, matchesAssignmentTaskFilter } from './taskDateUtils';
 import { isRemovedLead } from './taskMeetingSelectors';
+import { isOverdueTaskDate } from './overdueTasks';
 
 type TaskFilterInput = {
   tasks: SalesTask[];
@@ -15,7 +16,7 @@ type TaskFilterInput = {
   meetingFilter: string;
   allTaskFilter: string;
   futureDayFilter: FutureDayFilter;
-} & Pick<SalesManagerTasksProps, 'allLeadsMode' | 'allTaskMode' | 'future3DaysTaskMode' | 'pendingTaskMode' | 'taskToDoMode' | 'todaysTaskMode'>;
+} & Pick<SalesManagerTasksProps, 'allLeadsMode' | 'allTaskMode' | 'future3DaysTaskMode' | 'pendingTaskMode' | 'overdueTaskMode' | 'taskToDoMode' | 'todaysTaskMode'>;
 
 export function getTaskFilterCounts(tasks: SalesTask[], search: string, taskType: TaskTypeFilter) {
   const normalizedSearch = search.trim().toLowerCase();
@@ -48,7 +49,7 @@ export function getTaskFilterCounts(tasks: SalesTask[], search: string, taskType
   return { todayLeads, activeLeads: activeLeads.length, removedLeads, meetings: meetings.length, meetingsByTitle };
 }
 
-export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, allTaskMode, future3DaysTaskMode, futureDayFilter, leadFilter, meetingFilter, pendingTaskMode, search, taskStage, taskToDoMode, taskType, tasks, todaysTaskMode }: TaskFilterInput) {
+export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, allTaskMode, future3DaysTaskMode, futureDayFilter, leadFilter, meetingFilter, pendingTaskMode, overdueTaskMode, search, taskStage, taskToDoMode, taskType, tasks, todaysTaskMode }: TaskFilterInput) {
   const normalizedSearch = search.trim().toLowerCase();
   const normalizedPhoneSearch = search.replace(/\D/g, '');
 
@@ -71,6 +72,7 @@ export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, al
       return matchesSearch && matchesAllTaskFilter;
     }
     if (allLeadsMode) return matchesSearch;
+    if (overdueTaskMode) return matchesSearch && isOverdueTaskDate(task.lastUpdatedAt);
     if (taskToDoMode) {
       const matchesTaskToDo = task.taskKind === 'LEAD' || task.taskKind === 'CLIENT'
         ? !isRemovedLead(task.leadStatus) && (

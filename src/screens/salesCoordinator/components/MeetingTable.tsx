@@ -35,7 +35,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     for (const column of columns) {
       const key = column.key;
       const currentValues = records.map(record => String(
-        key === 'meetingTitle' ? record.meetingTitle ?? record.meetingType ?? ''
+        key === 'meetingTitle' ? record.isClientMeeting ? 'Client Meeting' : record.meetingTitle ?? record.meetingType ?? ''
           : key === 'employeeRole' ? meetingRole(record)
             : record[key as keyof MeetingResponse] ?? '',
       )).filter(Boolean);
@@ -49,7 +49,11 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       ] : [];
       const values = [...new Set([...knownValues, ...currentValues, ...selectedValues])]
         .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
-        .sort();
+        .sort((left, right) => {
+          if (key !== 'meetingTitle') return left.localeCompare(right);
+          const order = (value: string) => value === 'Intro Meeting' ? 0 : value === 'Client Meeting' ? Number.MAX_SAFE_INTEGER : Number(value.match(/^(\d+)/)?.[1] ?? Number.MAX_SAFE_INTEGER - 1);
+          return order(left) - order(right) || left.localeCompare(right);
+        });
       if (key !== 'employeeName') { options.set(key, values); continue; }
       const prefixes = new Set<string>();
       for (const name of values) {

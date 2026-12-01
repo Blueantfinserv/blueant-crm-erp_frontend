@@ -1,15 +1,16 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { theme } from '../../../../theme/theme';
-import { TodayOverviewCard as TodayOverviewCardData } from '../types/dashboard';
-import { RankingCircle, TodayOverviewCard } from './TodayOverviewCard';
+import { DashboardTaskFilter, TodayOverviewCard as TodayOverviewCardData } from '../types/dashboard';
+import { RankingCircle, RankBlock, TodayOverviewCard } from './TodayOverviewCard';
 
 type Props = {
   cards: readonly TodayOverviewCardData[];
-  onOpenTaskFilter?: (filter: 'Today' | 'Pending') => void;
+  onOpenTaskFilter?: (filter: DashboardTaskFilter) => void;
+  dashboardLayout?: boolean;
 };
 
-export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, onOpenTaskFilter }: Props) {
+export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, onOpenTaskFilter, dashboardLayout = false }: Props) {
   const { width } = useWindowDimensions();
   const columns = useMemo<2 | 3 | 6>(() => {
     if (width >= 1200) return 6;
@@ -19,6 +20,27 @@ export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, 
   const isMobile = width < 768;
   const scoreCard = cards.find((card) => card.scoreDetails);
   const standardCards = cards.filter((card) => !card.scoreDetails);
+
+  if (dashboardLayout) {
+    const desktop = width >= 1024;
+    return (
+      <View style={[styles.smSection, !desktop && styles.smSectionStack]}>
+        <View style={[styles.smGrid, isMobile && styles.smGridPhone]}>
+          {standardCards.map(card => (
+            <View key={card.id} style={desktop ? styles.smMetricDesktop : isMobile ? styles.smMetricPhone : styles.smMetricCompact}>
+              <TodayOverviewCard card={card} columns={2} dashboardLayout showRankCircle={false}
+                onPress={() => onOpenTaskFilter?.(card.id === 'todays-meetings' ? 'Today' : card.id === 'pending-meetings' ? 'Overdue' : card.id === 'task-to-do' ? 'Task To Do' : card.id === 'future-3-days' ? 'Future 3 Days' : 'All Task')} />
+            </View>
+          ))}
+          {scoreCard?.scoreDetails ? (
+            <View style={[styles.smRankSlot, !desktop && (isMobile ? styles.smRankPhone : styles.smRankCompact)]}>
+              <RankBlock rank={scoreCard.scoreDetails.rank} compact={isMobile} />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.section}>
@@ -64,6 +86,16 @@ export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, 
 });
 
 const styles = StyleSheet.create({
+  smSection: { flex: 1, minWidth: 0 },
+  smSectionStack: { width: '100%', flexBasis: 'auto' },
+  smGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 },
+  smGridPhone: { gap: 6 },
+  smMetricDesktop: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
+  smMetricCompact: { flexBasis: '45%', flexGrow: 1, minWidth: 0 },
+  smMetricPhone: { flexBasis: '30%', flexGrow: 1, minWidth: 0 },
+  smRankSlot: { flexBasis: 0, flexGrow: 2.1, minWidth: 0 },
+  smRankCompact: { flexBasis: '45%', flexGrow: 1 },
+  smRankPhone: { flexBasis: '30%', flexGrow: 1 },
   section: {
     width: '100%',
     gap: theme.spacing.sm,

@@ -264,11 +264,30 @@ test('manual invalidation and account switching discard Assigned To caches and o
  const pager=create({scope:()=> 'A',fetchLeads:async()=>[],fetchClients:async()=>({content:[]}),hydrate:async rows=>rows,searchLeads:async()=>{await blocked;return[lead('Rajat Gupta',1)];},searchClients:async()=>[]});
  const old=pager.getPage(0,undefined,undefined,filter);await flush();pager.clear();release();await assert.rejects(old,{name:'AbortError'});
 });
-test('existing four-column export retains every Assigned To match beyond the visible page',async()=>{
+test('export retains every Assigned To match beyond the visible page',async()=>{
  const leads=Array.from({length:135},(_,i)=>lead('Rajat Gupta',i)),clients=Array.from({length:120},(_,i)=>client('Rajat Gupta',i));
  const h=harness(leads,clients);const filtered=selected('Rajat Gupta');
  const page=await h.pager.getPage(0,undefined,undefined,filtered);assert.equal(page.records.length,100);
  const exported=await loadVerifiedSummaryExport({scope:()=> 'A',leads:async()=>[...leads,lead('Other',999)],leadSearch:async()=>{throw Error('No keyword');},clients:(keyword,filters,signal)=>searchClientVerifications(h.clientRead,keyword,filters,signal)},
   {search:'',filters:{employeeName:'Rajat Gupta'}},new AbortController().signal);
- assert.equal(exported.length,255);assert.ok(verifiedSummaryExportRows(exported).every(row=>row.length===4&&row[1]==='Rajat Gupta'));
+ assert.equal(exported.length,255);assert.ok(verifiedSummaryExportRows(exported).every(row=>row.length===5&&row[1]==='Rajat Gupta'));
+});
+
+
+test('Client Meeting type falls back to the verified client list when search is empty, including pagination, combined filters and export',async()=>{
+ const records=Array.from({length:135},(_,i)=>({...client('Divya Gupta',i),meetingDate:'2026-12-01',employeeRole:'SC',meetingConducted:'CONDUCTED'}));
+ let lists=0,searches=0;
+ const source=createAssignedClientVerificationSearch({scope:()=> 'A',searchPage:async()=>{searches++;return{content:[],totalElements:0,totalPages:0};},verifiedPage:async(page,size)=>{
+ lists++;return{content:records.slice(page*size,(page+1)*size),totalElements:135,totalPages:1};
+ }});
+ const filters={meetingTitle:'Client Meeting',employeeRole:'SC',meetingDate:'range:2026-12-01,2026-12-01'};
+ const entries=await source.search('',filters);assert.equal(entries.length,135);assert.equal(lists,1);
+ const converted=await loadVerifiedClientSearchRecords(entries);
+ const pager=create({scope:()=> 'A',fetchLeads:async()=>[{meetingCode:'L1',meetingTitle:'1st Meeting'}],fetchClients:async()=>{throw Error('Only the filter source should read lists');},hydrate:loadVerifiedClientSearchRecords,searchClients:async()=>converted});
+ const query={key:'client-type',clientFilters:{meetingTitle:filters.meetingTitle,meetingDate:filters.meetingDate},matches:rows=>filterMeetingRecords(rows,filters)};
+ const first=await pager.getPage(0,undefined,undefined,query),second=await pager.getPage(1,undefined,undefined,query);
+ assert.equal(first.total,135);assert.equal(first.records.length,100);assert.equal(second.records.length,35);assert.ok(first.records.every(row=>row.isClientMeeting));
+ const exported=await loadVerifiedSummaryExport({scope:()=> 'A',leads:async()=>[{meetingCode:'L1',meetingTitle:'1st Meeting'}],leadSearch:async()=>assert.fail('No keyword search'),clients:(keyword,view,signal)=>source.search(keyword,view,signal)}, {search:'',filters},new AbortController().signal);
+ assert.equal(exported.length,135);assert.ok(exported.every(row=>row.isClientMeeting));assert.equal(lists,1,'reuse the same session-scoped verified snapshot');
+ source.clear();await source.search('',filters);assert.equal(lists,2);
 });

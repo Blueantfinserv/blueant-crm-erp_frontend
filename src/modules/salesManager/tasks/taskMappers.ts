@@ -4,6 +4,7 @@ import type { ClientWorkFollowResponse } from '../../../types/crm';
 import type { SalesTask } from './types/tasks';
 import { formatDate, formatTimestamp } from './taskDateUtils';
 import { getTaskSchedule } from './taskMeetingSelectors';
+import { taskLastUpdatedDate } from './overdueTasks';
 
 export const meetingTitleOrder = (title: string) => {
   const match = title.match(/^(\d+)/);
@@ -31,7 +32,8 @@ export const mapLeadToSalesTask = (lead: LeadResponse, index: number, meetingNex
     hasLocationPin: false,
     taskLabel: 'PROSPECTS',
     remarks: lead.remarks ?? 'No remarks available.',
-    lastUpdated: formatTimestamp(lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt),
+    lastUpdated: formatTimestamp(taskLastUpdatedDate(lead)),
+    lastUpdatedAt: taskLastUpdatedDate(lead),
     nextFollowUpDate: formatDate(nextPlanDate),
     nextPlanDate,
     schedule: getTaskSchedule(nextPlanDate),
@@ -127,7 +129,8 @@ export const mapMeetingToSalesTask = (
   ),
   taskLabel: meeting.meetingTitle ?? '',
   remarks: meeting.remarks ?? 'No remarks available.',
-  lastUpdated: formatTimestamp(lastMeetingDate ?? lead?.assignmentDate ?? lead?.assignedDate ?? lead?.assignedAt),
+  lastUpdated: formatTimestamp(taskLastUpdatedDate(lead, lastMeetingDate)),
+  lastUpdatedAt: taskLastUpdatedDate(lead, lastMeetingDate),
   nextFollowUpDate: formatDate(meeting.meetingDate),
   nextPlanDate: meeting.meetingDate,
   schedule: getTaskSchedule(meeting.meetingDate),

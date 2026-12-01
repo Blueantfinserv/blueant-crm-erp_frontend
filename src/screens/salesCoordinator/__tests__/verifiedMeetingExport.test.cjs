@@ -33,12 +33,15 @@ test('existing Excel-compatible CSV download preserves quoted and multiline valu
  csv.downloadCsv(headers,rows([{clientName:'Name, quoted "value"',remarks:'Line 1\nLine 2'}]),'verified-meetings-test');
  const content=await blob.text();assert.ok(content.includes('"Name, quoted ""value"""'));assert.ok(content.includes('"Line 1\nLine 2"'));assert.equal(fileName,'verified-meetings-test.csv');assert.ok(clicked&&revoked);
 });
-test('active PC export uses four-column list-only loader and preserves the password control',()=>{
+test('active PC export loads all matching lists and enriches only requested client export fields, preserving password control',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../../SalesCoordinatorScreen.tsx'),'utf8');
  const handler=source.slice(source.indexOf('  const exportVerifiedMeetings ='),source.indexOf('  const salesPersonNamesByCode ='));
  assert.ok(handler.includes('loadVerifiedSummaryExport'));
- assert.ok(handler.includes('verifiedSummaryExportRows(records)'));
- assert.doesNotMatch(handler,/resolveVerifiedExportPans|hydrateCoordinatorClientMeeting|mobilePageItems|getProfile|getMeeting\(/);
+ assert.ok(handler.includes('verifiedSummaryExportRows(exportRecords)'));
+ assert.ok(handler.includes('resolveVerifiedSummaryExportFields(records'));
+ assert.ok(handler.includes('clientMeetingApi.getProfile(code, signal)'));
+ assert.ok(handler.includes('clientMeetingApi.getMeeting(code, signal)'));
+ assert.doesNotMatch(handler,/resolveVerifiedExportPans|hydrateCoordinatorClientMeeting|mobilePageItems/);
  assert.ok(source.includes('<VerifiedMeetingsExportButton'));
  assert.match(source, /\{tab === 'responses' \? <VerifiedMeetingSearchControls/);
 });

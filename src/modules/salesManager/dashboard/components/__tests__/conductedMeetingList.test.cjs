@@ -9,7 +9,12 @@ const output = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const exportedFunctions = {};
-new Function('exports', output)(exportedFunctions);
+new Function('require', 'exports', output)(name => {
+  if (name === '../../tasks/taskMappers') {
+    return { meetingTitleOrder: title => Number(title.match(/^(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY) };
+  }
+  throw new Error(`Unexpected dependency: ${name}`);
+}, exportedFunctions);
 
 test('conducted meetings remain visible regardless of verification status, but scheduled and not conducted are excluded', () => {
   const { mergeConductedMeetings, filterConductedMeetingsForEmployee } = exportedFunctions;
@@ -109,23 +114,68 @@ test('custom meeting range includes both boundaries and older dates using calend
   assert.equal(matches('2026-01-15', '2026-01-20', '2026-01-10'), false);
 });
 
+test('meeting-number counts include distinct leads with exactly N verified conducted meetings', () => {
+  const { getCompletedMeetingCounts, getLeadsByCompletedMeetingCount } = exportedFunctions;
+  const records = [
+    { meetingCode: 'A1', leadId: 1, meetingDate: '2026-11-01', verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED' },
+    { meetingCode: 'A1', leadId: 1, meetingDate: '2026-11-01', verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED' },
+    { meetingCode: 'A2', leadId: 1, meetingDate: '2026-11-02', verificationStatus: 'VERIFIED', meetingStatus: 'COMPLETED' },
+    { meetingCode: 'B1', leadId: 2, meetingDate: '2026-11-03', verificationStatus: 'VERIFIED', meetingStatus: 'COMPLETED' },
+    { meetingCode: 'C1', leadId: 3, meetingDate: '2026-11-04', verificationStatus: 'PENDING', meetingConducted: 'CONDUCTED' },
+    { meetingCode: 'D1', leadId: 4, meetingDate: '2026-11-05', verificationStatus: 'VERIFIED', meetingConducted: 'NOT_CONDUCTED' },
+  ];
+
+  assert.deepEqual(getCompletedMeetingCounts(records), [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(getLeadsByCompletedMeetingCount(records, 2).map(meeting => meeting.leadId), [1]);
+});
+
+test('completed meeting bars use the next scheduled meeting badge and count distinct leads', () => {
+  const { getCompletedMeetingCountsFromScheduledMeetings, getLeadsByNextScheduledMeetingNumber } = exportedFunctions;
+  const leads = Array.from({ length: 21 }, (_, index) => ({
+    leadId: index + 1,
+    leadCode: `L${index + 1}`,
+    mobileNumber: String(index + 1).padStart(3, '0'),
+  }));
+  const actionableMeetings = leads.map((lead, index) => ({
+    meetingCode: `${lead.leadCode}-M2`,
+    ...lead,
+    meetingNumber: 1,
+    meetingTitle: '2nd Meeting',
+    meetingStatus: 'SCHEDULED',
+    meetingDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
+  }));
+  actionableMeetings.push({
+    meetingCode: 'L22-M3',
+    leadId: 22,
+    leadCode: 'L22',
+    mobileNumber: '022',
+    meetingNumber: 2,
+    meetingTitle: '3rd Meeting',
+    meetingStatus: 'SCHEDULED',
+    meetingDate: '2026-11-22',
+  });
+
+  assert.deepEqual(getCompletedMeetingCountsFromScheduledMeetings(actionableMeetings, leads).slice(0, 4), [21, 1, 0, 0]);
+  assert.deepEqual(getLeadsByNextScheduledMeetingNumber(actionableMeetings, leads, 1).map(meeting => meeting.leadId), leads.map(lead => lead.leadId));
+});
+
 test('custom date retains older conducted records and filters without reloading the shared dashboard sources', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.doesNotMatch(source, /if \(!period \|\| !meetingDate\)/);
   assert.match(source, /if \(period === 'custom'\) return matchesConductedMeetingDateRange\(item.dateValue, customRange.from, customRange.to\)/);
   assert.match(source, /setCustomRange\(draftRange\); setPeriod\('custom'\); setCalendarOpen\(false\)/);
   assert.match(source, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
-  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, list.id, showRemovedLeads, userId\]\)/);
+  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, list.id, meetingNumber, showRemovedLeads, userId\]\)/);
 });
 
-test('verified-list filtering was replaced by conducted rows from the scoped meeting and client-history sources', () => {
+test('conducted rows use scoped history while meeting-number lists use scheduled badges', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.match(source, /\.\.\.meetingService.getPendingVerificationMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getVerifiedMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getConductedMeetingSource\(\)/);
   assert.match(source, /mergeConductedMeetings\(prospectMeetings, clientMeetings\)/);
   assert.match(source, /filterConductedMeetingsForEmployee\([\s\S]*flatMap\(\(\{ history \}\) => history\)[\s\S]*employeeCode/);
-  assert.doesNotMatch(source, /meetingService\.getVerifiedMeetings\(\)\s*\.filter\(\(meeting\) => meeting\.verificationStatus/);
+  assert.match(source, /list\.id === 'meeting-number-list'[\s\S]*?getActionableTaskMeetings\(meetingService\.getState\(\)\.meetings, leads\)[\s\S]*?getLeadsByNextScheduledMeetingNumber/);
   assert.match(source, /loadClientTaskQueue\(/);
   assert.match(source, /clientHistoryService\.getSnapshot\(code\)\.history/);
   assert.match(source, /onProgress:\s*\(progress\)/);

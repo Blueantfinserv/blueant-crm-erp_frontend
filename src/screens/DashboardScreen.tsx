@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { dashboardGreeting, nextGreetingDelay } from '../modules/salesManager/dashboard/greeting';
+import { isOverdueTaskDate, previousVerifiedMeetingDate, taskLastUpdatedDate } from '../modules/salesManager/tasks/overdueTasks';
 import { theme } from '../theme/theme';
 import { AuthRole, AuthUser } from '../types/auth';
 import { NavigationItem } from '../navigation/navigationConfig';
@@ -12,18 +14,23 @@ import { AdditionalPerformanceSection } from '../components/superAdminDashboard/
 import { dashboardLeaderboardCards, dashboardSecondaryPerformanceGroups, dashboardTeamPerformanceGroups } from './dashboard/dashboardData';
 import { useDashboardDatePicker } from './dashboard/useDashboardDatePicker';
 import { TodayOverviewSection } from '../modules/salesManager/dashboard/components/TodayOverviewSection';
-import { todayOverviewData } from '../modules/salesManager/dashboard/mock/todayOverviewData';
+import { todayOverviewData, smTaskOverviewCards } from '../modules/salesManager/dashboard/mock/todayOverviewData';
 import { SalesActivitySection } from '../modules/salesManager/dashboard/components/SalesActivitySection';
 import { salesActivityData } from '../modules/salesManager/dashboard/mock/salesActivityData';
+import { MeetingStatusTrendsSection } from '../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
+import { buildMeetingTrends } from '../modules/salesManager/dashboard/meetingTrends';
+import { LeadMeetingPerformanceSection } from '../modules/salesManager/dashboard/components/LeadMeetingPerformanceSection';
 import { DashboardListsSection } from '../modules/salesManager/dashboard/components/DashboardListsSection';
 import { dashboardListsData } from '../modules/salesManager/dashboard/mock/dashboardListsData';
-import { DashboardListCard, SalesActivityCard } from '../modules/salesManager/dashboard/types/dashboard';
+import { DashboardListCard, DashboardListPeriod, DashboardListSelection, DashboardTaskFilter, SalesActivityCard } from '../modules/salesManager/dashboard/types/dashboard';
 import { ConversionPerformanceSection } from '../modules/salesManager/dashboard/components/ConversionPerformanceSection';
 import { conversionPerformanceData } from '../modules/salesManager/dashboard/mock/conversionPerformanceData';
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
-import { isConductedMeeting } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getCompletedMeetingCountsFromScheduledMeetings, isConductedMeeting } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getClientConversionDate } from '../modules/salesManager/dashboard/components/clientConversionDate';
 import { leadSearchService } from '../services/LeadSearchService';
+import { clientCreatedService } from '../services/ClientCreatedService';
 import type { MeetingQueueState } from '../types/meeting';
 import type { LeadSearchState } from '../types/lead';
 import { getActionableTaskMeetings, getTaskSchedule, isHiddenCompletedLead, isRemovedLead } from '../modules/salesManager/tasks/taskMeetingSelectors';
@@ -43,8 +50,8 @@ type Props = {
   onMenuItemPress: (item: NavigationItem) => void;
   dashboardState?: 'loading' | 'success' | 'empty' | 'error';
   onRetryDashboard?: () => void;
-  onOpenDashboardList?: (listId: DashboardListCard['id']) => void;
-  onOpenTaskFilter?: (filter: 'Today' | 'Pending') => void;
+  onOpenDashboardList?: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
+  onOpenTaskFilter?: (filter: DashboardTaskFilter) => void;
   experience: FrontendExperience;
 };
 
@@ -76,19 +83,89 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   const isError = dashboardState === 'error';
   const [meetingState, setMeetingState] = useState<MeetingQueueState>(() => meetingService.getState());
   const [leadState, setLeadState] = useState<LeadSearchState>(() => leadSearchService.getState());
+  const [clientCreatedState, setClientCreatedState] = useState(() => clientCreatedService.getState());
+  const [greeting, setGreeting] = useState(() => dashboardGreeting(new Date()));
+  const greetingTextRef = useRef<Text>(null);
+  const greetingLabel = `${greeting}${user?.fullName?.trim() ? `, ${user.fullName.trim().split(/\s+/)[0]}` : ''} 👋`;
+  const greetingMaxFontSize = width >= 1024 ? 22 : width < 360 ? 22 : width < 768 ? 24 : 28;
+
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || role !== 'SALES_MANAGER') return;
+    const element = greetingTextRef.current as unknown as HTMLElement | null;
+    const container = element?.parentElement;
+    if (!element || !container) return;
+    let disposed = false;
+    let lastWidth = -1;
+    const fit = (force = false) => {
+      if (disposed || (!force && container.clientWidth === lastWidth)) return;
+      lastWidth = container.clientWidth;
+      if (!lastWidth) return;
+      element.style.fontSize = `${greetingMaxFontSize}px`;
+      // React Native Web does not implement adjustsFontSizeToFit. Measure the
+      // actual text, including the emoji, rather than estimating by name length.
+      if (element.scrollWidth > element.clientWidth) {
+        element.style.fontSize = `${Math.max(1, Math.floor(greetingMaxFontSize * (element.clientWidth - 2) / element.scrollWidth))}px`;
+      }
+    };
+    fit();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : undefined;
+    observer?.observe(container);
+    void document.fonts?.ready.then(() => fit(true)).catch(() => undefined);
+    return () => { disposed = true; observer?.disconnect(); };
+  }, [greetingLabel, greetingMaxFontSize, width, role]);
+
+  useEffect(() => {
+    if (role !== 'SALES_MANAGER') return;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      setGreeting(dashboardGreeting(now));
+      timer = setTimeout(update, nextGreetingDelay(now) + 50);
+    };
+    update();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') update();
+    });
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [role]);
 
   useEffect(() => {
     if (!isSalesWorkspace) return;
     const refreshCycle = Symbol('dashboard refresh');
+    let disposed = false;
     const unsubscribeMeetings = meetingService.subscribe(setMeetingState);
     const unsubscribeLeads = leadSearchService.subscribe(setLeadState);
-    void meetingService.loadMeetings(refreshCycle);
-    void leadSearchService.loadLeads(refreshCycle);
+    // App establishes the authenticated employee scope in its parent effect.
+    // Start after that effect so its reset cannot invalidate these initial reads.
+    void Promise.resolve().then(() => {
+      if (disposed) return;
+      if (!meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
+      if (!leadSearchService.getState().isLoading) void leadSearchService.loadLeads(refreshCycle);
+    });
     return () => {
+      disposed = true;
       unsubscribeMeetings();
       unsubscribeLeads();
     };
-  }, [isSalesWorkspace]);
+  }, [isSalesWorkspace, user?.id, user?.employeeId]);
+
+  useEffect(() => {
+    if (role !== 'SALES_MANAGER') return;
+    let disposed = false;
+    const unsubscribe = clientCreatedService.subscribe(setClientCreatedState);
+    void Promise.resolve().then(() => {
+      if (disposed || clientCreatedService.getState().isLoading) return;
+      void clientCreatedService.loadClients(
+        typeof user?.id === 'number' ? user.id : undefined,
+        user?.employeeId,
+      );
+    });
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, [role, user?.employeeId, user?.id]);
 
   const salesOverviewCards = useMemo(() => {
     const actionableMeetings = getActionableTaskMeetings(meetingState.meetings, leadState.leads);
@@ -123,12 +200,30 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       + actionableLeads.filter((lead) => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Today')).length;
     const pendingTasks = actionableMeetings.filter((meeting) => getTaskSchedule(meeting.meetingDate) === 'Pending').length
       + actionableLeads.filter((lead) => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Pending')).length;
+    if (role === 'SALES_MANAGER') {
+      const overdueTasks = actionableMeetings.filter(meeting => {
+        const lead = leadState.leads.find(candidate => (
+          (meeting.leadId !== undefined && candidate.leadId === meeting.leadId)
+          || (Boolean(meeting.leadCode) && candidate.leadCode === meeting.leadCode)
+        ));
+        return isOverdueTaskDate(taskLastUpdatedDate(lead, previousVerifiedMeetingDate(meeting, meetingHistory)));
+      }).length + actionableLeads.filter(lead => isOverdueTaskDate(taskLastUpdatedDate(lead))).length;
+      const futureTasks = actionableMeetings.filter(meeting => getTaskSchedule(meeting.meetingDate) === 'Future 3 Days').length
+        + actionableLeads.filter(lead => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Future 3 Days')).length;
+      const allTasks = actionableLeads.length + actionableMeetings.length;
+      const cards = smTaskOverviewCards({ today: todayTasks, overdue: overdueTasks, taskToDo: todayTasks + pendingTasks, future: futureTasks, allTasks });
+      // A fresh read must not hide values already available for this account.
+      const waitingForLeads = (leadState.isLoading || leadState.error) && !leadState.timestamp && leadState.leads.length === 0;
+      const waitingForMeetings = (meetingState.isLoading || meetingState.error) && !meetingState.timestamp && meetingState.meetings.length === 0;
+      return waitingForLeads || waitingForMeetings
+        ? cards.map(card => card.scoreDetails ? card : { ...card, value: '—' }) : cards;
+    }
     return todayOverviewData.map((card) => {
       if (card.id === 'todays-meetings') return { ...card, value: todayTasks };
       if (card.id === 'pending-meetings') return { ...card, value: pendingTasks };
       return card;
     });
-  }, [leadState.leads, meetingState.meetings]);
+  }, [leadState.leads, leadState.timestamp, leadState.isLoading, leadState.error, meetingState.meetings, meetingState.timestamp, meetingState.isLoading, meetingState.error, role]);
 
   const salesActivityCards = useMemo<readonly SalesActivityCard[]>(() => {
     const today = new Date();
@@ -165,16 +260,117 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
     });
   }, [leadState.leads, meetingState.meetings]);
 
+  const leadMeetingPerformance = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekStart = new Date(today);
+    weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+    const asDate = (value?: string) => {
+      const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+    };
+    const countDates = (values: readonly (string | undefined)[]) => values.reduce((counts, value) => {
+      const date = asDate(value);
+      if (!date) return counts;
+      if (date.getTime() === today.getTime()) counts.today += 1;
+      if (date >= weekStart && date <= today) counts.week += 1;
+      if (date >= thisMonthStart && date <= today) counts.thisMonth += 1;
+      if (date >= lastMonthStart && date <= lastMonthEnd) counts.lastMonth += 1;
+      return counts;
+    }, { today: 0, week: 0, thisMonth: 0, lastMonth: 0 });
+    const meetingHistory = [
+      ...meetingService.getPendingVerificationMeetings(),
+      ...meetingService.getVerifiedMeetings(),
+      ...meetingService.getConductedMeetingSource(),
+    ];
+    const clientDates = clientCreatedState.leads.map((lead) => getClientConversionDate(lead, meetingHistory));
+    const verifiedMeetings = meetingService.getVerifiedMeetings()
+      .filter((meeting) => meeting.verificationStatus === 'VERIFIED' || Boolean(meeting.verifiedBy))
+      .filter(isConductedMeeting);
+    const meetings = countDates(verifiedMeetings.map((meeting) => meeting.meetingDate));
+    const clients = countDates(clientDates);
+    const waitingForClients = (clientCreatedState.isLoading || clientCreatedState.error !== null)
+      && clientCreatedState.leads.length === 0;
+    const waitingForMeetings = (meetingState.isLoading || meetingState.error !== null)
+      && !meetingState.timestamp && verifiedMeetings.length === 0;
+
+    return {
+      clientMetrics: [
+        { label: 'This Week', value: waitingForClients ? '—' : clients.week, target: 2, period: 'thisWeek' as DashboardListPeriod },
+        { label: 'This Month', value: waitingForClients ? '—' : clients.thisMonth, target: 8, period: 'thisMonth' as DashboardListPeriod },
+        { label: 'Last Month', value: waitingForClients ? '—' : clients.lastMonth, target: 8, period: 'lastMonth' as DashboardListPeriod },
+      ],
+      meetingMetrics: [
+        { label: 'Today', value: waitingForMeetings ? '—' : meetings.today, target: 8, period: 'today' as DashboardListPeriod },
+        { label: 'This Week', value: waitingForMeetings ? '—' : meetings.week, target: 40, period: 'thisWeek' as DashboardListPeriod },
+        { label: 'Last Month', value: waitingForMeetings ? '—' : meetings.lastMonth, target: 160, period: 'lastMonth' as DashboardListPeriod },
+      ],
+      meetingCounts: waitingForMeetings ? Array<number | null>(10).fill(null)
+        : getCompletedMeetingCountsFromScheduledMeetings(
+          getActionableTaskMeetings(meetingState.meetings, leadState.leads),
+          leadState.leads,
+        ),
+      clientError: clientCreatedState.error,
+      meetingError: meetingState.error,
+    };
+  }, [clientCreatedState, leadState, meetingState]);
+
+  const meetingTrends = useMemo(() => role === 'SALES_MANAGER' ? buildMeetingTrends({
+    leads: leadState.leads,
+    clients: clientCreatedState.leads,
+    meetings: meetingService.getVerifiedMeetings(),
+    conversionHistory: [...meetingService.getPendingVerificationMeetings(), ...meetingService.getVerifiedMeetings(), ...meetingService.getConductedMeetingSource()],
+    employeeCode: user?.employeeId,
+    userId: user?.id,
+    leadsReady: !leadState.isLoading && !leadState.error,
+    meetingsReady: !meetingState.isLoading && !meetingState.error,
+    clientsReady: !clientCreatedState.isLoading && !clientCreatedState.error,
+  }) : null, [role, leadState, meetingState, clientCreatedState, user?.id, user?.employeeId]);
+
   if (!isSuperAdmin) {
     return (
       <View style={styles.container}>
         <View style={styles.shell}>
           {isSalesWorkspace ? (
             <>
-              <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} />
-              <SalesActivitySection cards={salesActivityCards} />
-              <DashboardListsSection cards={dashboardListsData} onOpenList={onOpenDashboardList} />
-              <ConversionPerformanceSection data={conversionPerformanceData} />
+              {role === 'SALES_MANAGER' ? (
+                <View style={[styles.smTopRow, width < 1024 && styles.smTopStack, width < 768 && styles.smTopPhone]}>
+                <View style={[styles.greeting, width >= 1024 && styles.greetingInline, width < 768 && styles.greetingMobile]}>
+                  <Text ref={greetingTextRef} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[
+                    styles.greetingText,
+                    width < 1024 && styles.greetingTextTablet,
+                    width < 768 && styles.greetingTextMobile,
+                    width < 360 && styles.greetingTextNarrow,
+                    width >= 1024 && styles.greetingTextInline,
+                  ]}>
+                    {greetingLabel}
+                  </Text>
+                </View>
+                <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} dashboardLayout />
+                </View>
+              ) : <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} />}
+              {role === 'SALES_MANAGER' ? (
+                <>
+                  <LeadMeetingPerformanceSection
+                    clientMetrics={leadMeetingPerformance.clientMetrics}
+                    meetingMetrics={leadMeetingPerformance.meetingMetrics}
+                    meetingCounts={leadMeetingPerformance.meetingCounts}
+                    clientError={leadMeetingPerformance.clientError}
+                    meetingError={leadMeetingPerformance.meetingError}
+                    onOpenList={onOpenDashboardList}
+                  />
+                  {meetingTrends ? <MeetingStatusTrendsSection data={meetingTrends} /> : null}
+                </>
+              ) : (
+                <>
+                  <SalesActivitySection cards={salesActivityCards} />
+                  <DashboardListsSection cards={dashboardListsData} onOpenList={onOpenDashboardList} />
+                </>
+              )}
+              {role !== 'SALES_MANAGER' ? <ConversionPerformanceSection data={conversionPerformanceData} /> : null}
             </>
           ) : (
             <>
@@ -358,6 +554,31 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
 }
 
 const styles = StyleSheet.create({
+  smTopRow: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
+  smTopStack: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
+  smTopPhone: { marginTop: -12, paddingTop: 0, paddingBottom: 4, gap: 8 },
+  greetingInline: { width: 'auto', flexBasis: '23%', maxWidth: 320, flexShrink: 1, paddingVertical: 0 },
+  greetingTextInline: { fontSize: 22, lineHeight: 30 },
+  greeting: {
+    width: '100%',
+    minWidth: 0,
+    minHeight: 64,
+    justifyContent: 'center',
+    paddingVertical: 12,
+  },
+  greetingMobile: { minHeight: 44, paddingVertical: 6 },
+  greetingText: {
+    color: theme.colors.text,
+    fontSize: 30,
+    lineHeight: 40,
+    fontWeight: '800',
+    textAlign: 'left',
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  greetingTextTablet: { fontSize: 28, lineHeight: 38 },
+  greetingTextMobile: { fontSize: 24, lineHeight: 32 },
+  greetingTextNarrow: { fontSize: 22, lineHeight: 30 },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

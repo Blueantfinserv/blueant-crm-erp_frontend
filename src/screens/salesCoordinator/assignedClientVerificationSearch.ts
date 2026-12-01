@@ -47,7 +47,9 @@ export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
     const names = filters.employeeName?.split('|').map(name => name.trim()).filter(Boolean) ?? [];
     const searched = names.length ? [] : await searchClientVerifications(deps.searchPage, keyword, filters, signal, employees);
     check();
-    if (!names.length || names.every(name => searched.some(entry => matchesEmployee(entry, name, employees)))) return searched;
+    const needsClientTypeFallback = !searched.length && Boolean(filters.meetingTitle?.split('|')
+      .some(value => value.trim().toLowerCase() === 'client meeting'));
+    if (!needsClientTypeFallback && (!names.length || names.every(name => searched.some(entry => matchesEmployee(entry, name, employees))))) return searched;
     if (!snapshot) {
       const first = await deps.verifiedPage(0, VERIFIED_ASSIGNED_PAGE_SIZE, signal); check();
       if (!Array.isArray(first.content)) throw new Error('Verified client list response is incomplete.');
@@ -76,7 +78,7 @@ export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
       check();
       if (entry.verificationStatus && entry.verificationStatus !== 'VERIFIED') continue;
       const assignedToMatches = names.filter(name => matchesEmployee(entry, name, employees));
-      if (!assignedToMatches.length) continue;
+      if (names.length && !assignedToMatches.length) continue;
       if (!entry.meetingCode) throw new Error('Client meeting identity is missing.');
       const record = { ...entry, assignedToMatches };
       const projected = asFilterRecord(record);

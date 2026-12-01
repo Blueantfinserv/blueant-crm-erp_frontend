@@ -106,3 +106,43 @@ test('undefined verifier metadata stays unknown without any detail fallback',asy
  const result=await h.search({keyword:'Arpit'});assert.equal(reads,0);assert.equal(result[0].verifiedBy,undefined);
  await h.search({keyword:'Arp'});assert.equal(reads,0);
 });
+
+
+test('same-day range reconciles missing statuses against one verified list without individual details',async()=>{
+ let lists=0;const calls=[];
+ const rows=[{meetingCode:'V1',leadId:1,meetingDate:'2026-12-01'},
+  {meetingCode:'P1',leadId:2,meetingDate:'2026-12-01'},
+  {meetingCode:'R1',leadId:3,meetingDate:'2026-12-01',verificationStatus:'REJECTED'},
+  {meetingCode:'V1',leadId:1,meetingDate:'2026-12-01'}];
+ const h=create({scope:()=> 'A',search:async()=>assert.fail('No paginated search needed'),searchByDate:async date=>{calls.push(date);return rows;},
+  verified:async()=>{lists++;return[{meetingCode:'V1',leadId:1},{meetingCode:'R1',leadId:3,verificationStatus:'VERIFIED'}];}});
+ const result=await h.search({meetingDate:'range:2026-12-01,2026-12-01'});
+ assert.deepEqual(calls,['2026-12-01']);assert.equal(lists,1);
+ assert.deepEqual(result.map(row=>row.meetingCode),['V1']);assert.equal(result[0].verificationStatus,'VERIFIED');
+});
+
+test('single-day missing-status reconciliation fails safely on identity mismatch or verified-list failure',async()=>{
+ for(const verified of [async()=>[{meetingCode:'V1',leadId:2}],async()=>{throw Error('HTTP 403');}]){
+  const h=create({scope:()=> 'A',search:async()=>assert.fail('No search'),searchByDate:async()=>[{meetingCode:'V1',leadId:1}],verified});
+  await assert.rejects(h.search({meetingDate:'2026-12-01'}),/identity mismatch|HTTP 403/);
+ }
+});
+
+test('single-day reconciliation supports the existing paginated VERIFIED search when no bulk reader is provided',async()=>{
+ const calls=[];const h=create({scope:()=> 'A',searchByDate:async()=>[{meetingCode:'V2'}],search:async(body,page,size)=>{
+ calls.push([body,page,size]);return{content:[{meetingCode:'V'+(page+1)}],totalPages:2};
+ }});
+ assert.deepEqual((await h.search({meetingDate:'2026-12-01'})).map(row=>row.meetingCode),['V2']);
+ assert.deepEqual(calls.map(call=>call[1]),[0,1]);assert.ok(calls.every(call=>call[0].verificationStatus==='VERIFIED'&&call[2]===100));
+});
+
+test('cancelled or obsolete same-day lookups cannot publish results after verification reconciliation',async()=>{
+ const controller=new AbortController();let release;const gate=new Promise(resolve=>{release=resolve;});
+ const h=create({scope:()=> 'A',search:async()=>assert.fail('No search'),searchByDate:async()=>[{meetingCode:'V1'}],verified:async()=>gate});
+ const request=h.search({meetingDate:'2026-12-01'},controller.signal);
+ const rejected=assert.rejects(request,{name:'AbortError'});
+ await new Promise(resolve=>setImmediate(resolve));controller.abort();release([{meetingCode:'V1'}]);await rejected;
+ let scope='A';
+ const changed=create({scope:()=>scope,search:async()=>assert.fail('No search'),searchByDate:async()=>[{meetingCode:'V1'}],verified:async()=>{scope='B';return[{meetingCode:'V1'}];}});
+ await assert.rejects(changed.search({meetingDate:'2026-12-01'}),{name:'AbortError'});
+});

@@ -14,6 +14,7 @@ export type SalesManagerTasksProps = {
   taskToDoMode?: boolean;
   todaysTaskMode?: boolean;
   pendingTaskMode?: boolean;
+  overdueTaskMode?: boolean;
   future3DaysTaskMode?: boolean;
   allLeadsMode?: boolean;
 };

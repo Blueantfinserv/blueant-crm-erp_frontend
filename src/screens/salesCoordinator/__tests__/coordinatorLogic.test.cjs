@@ -398,3 +398,42 @@ test('searched verified meetings retain sales notes and PC answers without fetch
   assert.equal(result.clientCode,'C1'); assert.equal(result.remarks,'RM note'); assert.equal(result.meetingRemarks,'RM note');
   assert.equal(result.verificationRemarks,'PC note'); assert.equal(result.blueantAppUsed,'YES');assert.equal(result.meetingMode,'PHONE');assert.equal(result.businessItems[0].amount,0);
 });
+
+
+test('assigned lead pages run three at a time and retain backend order despite out-of-order completion',async()=>{
+ const active=new Map(),calls=[];let peak=0;
+ const data=createLoader({'/leadSearch':{leadSearchApi:{search:async({page,size,sortBy,sortDirection})=>{
+  calls.push(page);assert.equal(size,100);assert.equal(sortBy,'assignedAt');assert.equal(sortDirection,'DESC');
+  if(!page)return{data:{totalPages:6,content:[{leadId:0,assignedByCoordinator:true}]}};
+  return new Promise(resolve=>{active.set(page,()=>{active.delete(page);resolve({data:{content:[{leadId:page,assignedByCoordinator:true}]}});});peak=Math.max(peak,active.size);});
+ }}},'/lead':{leadApi:{}},'/clientMeeting':{clientMeetingApi:{}}})('coordinatorData');
+ const progress=[];const request=data.loadCoordinatorAssignedLeads(value=>progress.push(value));
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(calls,[0,1,2,3]);
+ active.get(3)();await new Promise(resolve=>setImmediate(resolve));assert.ok(active.has(4));
+ active.get(2)();await new Promise(resolve=>setImmediate(resolve));assert.ok(active.has(5));
+ active.get(5)();active.get(4)();active.get(1)();
+ const result=await request;assert.equal(peak,3);assert.deepEqual(result.map(row=>row.leadId),[0,1,2,3,4,5]);
+ assert.equal(new Set(calls).size,6);assert.equal(progress.at(-1),1);assert.ok(progress.every((value,i)=>!i||value>=progress[i-1]));
+});
+
+test('assigned lead cancellation stops queued pages without delivering a partial list',async()=>{
+ const controller=new AbortController(),releases=[],calls=[];
+ const data=createLoader({'/leadSearch':{leadSearchApi:{search:async({page})=>{
+ calls.push(page);if(!page)return{data:{totalPages:20,content:[]}};
+ return new Promise(resolve=>releases.push(()=>resolve({data:{content:[]}})));
+ }}},'/lead':{leadApi:{}},'/clientMeeting':{clientMeetingApi:{}}})('coordinatorData');
+ const request=data.loadCoordinatorAssignedLeads(undefined,controller.signal);
+ const rejected=assert.rejects(request,{name:'AbortError'});
+ await new Promise(resolve=>setImmediate(resolve));controller.abort();releases.forEach(resolve=>resolve());await rejected;
+ assert.deepEqual(calls,[0,1,2,3]);
+});
+
+
+test('meeting type filter recognizes client-source rows independently of missing/stale title and matches stages exactly',()=>{
+ const filter=createLoader({})('coordinatorFilters').filterMeetingRecords;
+ const records=[{meetingCode:'C1',isClientMeeting:true},{meetingCode:'C2',isClientMeeting:true,meetingTitle:'FOLLOW_UP'},
+ {meetingCode:'L1',meetingTitle:'1st Meeting'},{meetingCode:'L21',meetingTitle:'21st Meeting'}];
+ assert.deepEqual(filter(records,{meetingTitle:'Client Meeting'}).map(row=>row.meetingCode),['C1','C2']);
+ assert.deepEqual(filter(records,{meetingTitle:'1st Meeting'}).map(row=>row.meetingCode),['L1']);
+ assert.deepEqual(filter(records,{meetingTitle:'Client Meeting|1st Meeting'}).map(row=>row.meetingCode),['C1','C2','L1']);
+});

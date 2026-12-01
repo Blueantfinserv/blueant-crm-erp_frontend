@@ -7,9 +7,10 @@ import { SalesActivityCard } from './SalesActivityCard';
 type Props = {
   cards: readonly SalesActivityCardData[];
   onActionPress?: (actionId: string) => void;
+  showHeading?: boolean;
 };
 
-export const SalesActivitySection = memo(function SalesActivitySection({ cards, onActionPress }: Props) {
+export const SalesActivitySection = memo(function SalesActivitySection({ cards, onActionPress, showHeading = true }: Props) {
   const { width } = useWindowDimensions();
   const layout = useMemo<'mobile' | 'tablet' | 'desktop'>(() => {
     if (width >= 1200) return 'desktop';
@@ -19,9 +20,11 @@ export const SalesActivitySection = memo(function SalesActivitySection({ cards, 
 
   return (
     <View style={styles.section}>
-      <View style={styles.heading}>
-        <Text style={styles.title}>Sales Activity</Text>
-      </View>
+      {showHeading ? (
+        <View style={styles.heading}>
+          <Text style={styles.title}>Sales Activity</Text>
+        </View>
+      ) : null}
       <View style={styles.grid}>
         {cards.map((card) => (
           <SalesActivityCard key={card.id} card={card} layout={layout} onActionPress={onActionPress} />

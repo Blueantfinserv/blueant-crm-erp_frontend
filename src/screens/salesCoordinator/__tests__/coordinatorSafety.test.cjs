@@ -92,6 +92,7 @@ test('export list failure cancels remaining work and produces no download', asyn
   const ctx = { verifiedExportInFlight: { current: false }, Platform: { OS: 'web' }, backgroundControllers: { current: new Set() }, mounted: { current: true },
     verifiedView: { current: { search: '', filters: {} } }, verifiedPager: { loadAll: async () => Array.from({ length: 20 }, (_, i) => ({ meetingCode: 'M'+i })) }, matchesVerifiedMeetingSearch: () => true, filterMeetingRecords: rows => rows, setExportingVerified() {}, setVerifiedExportProgress() {}, setVerifiedExportError: value => { error = value; }, clientMeetingApi: {}, visibleVerifiedMeetings: Array.from({ length: 20 }, (_, i) => ({ meetingCode: 'M'+i })),
     useRef: value => ({current:value}), useCallback: value => value,
+    SecureStorageService: { getSessionScope: () => 'user:session' },
     loadVerifiedSummaryExport: async(reads, view, signal) => { calls++; signals.push(signal); throw Error('HTTP 403'); },
     downloadCsv: () => { downloads++; },
   };

@@ -145,7 +145,7 @@ export function TopNavigation({
         </View>
       ) : null}
 
-      <Modal visible={openMenu !== null} transparent animationType="fade" onRequestClose={closeMenu}>
+      <Modal visible={openMenu !== null} transparent animationType="none" onRequestClose={closeMenu}>
         <View style={styles.modalBackdrop}>
           <Pressable accessibilityLabel="Close menu" onPress={closeMenu} style={StyleSheet.absoluteFill} />
           <View nativeID="blueant-navigation-menu" style={[styles.dropdown, isCompact && styles.dropdownCompact]}>
@@ -163,11 +163,11 @@ export function TopNavigation({
                       key={key}
                       disabled={disabled}
                       onPress={() => {
-                        if (isSalesPersonMenu) {
-                          if (key === 'profile') handleProfilePress();
-                          else onSalesPersonMenuSelect?.(key);
+                        if (isSalesPersonMenu && key === 'profile') {
+                          handleProfilePress();
                         } else {
-                          onTabPress(tab);
+                          if (isSalesPersonMenu) onSalesPersonMenuSelect?.(key);
+                          else onTabPress(tab);
                         }
                         closeMenu();
                       }}

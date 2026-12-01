@@ -113,7 +113,7 @@ export const FILTER_COLUMNS: { key: keyof MeetingColumnFilter; label: string }[]
 export const VERIFIED_FILTER_OPTIONS = {
   // Existing SC display names must remain selectable on lead-only pages too.
   employeeName: ['Divya Gupta', 'Monika Soni'],
-  meetingTitle: ['Intro Meeting', '1st Meeting', '2nd Meeting', '3rd Meeting', 'Client Meeting'],
+  meetingTitle: ['Intro Meeting', '1st Meeting', '2nd Meeting', '3rd Meeting', '4th Meeting', '5th Meeting', '6th Meeting', '7th Meeting', '8th Meeting', '9th Meeting', '10th Meeting', 'Client Meeting'],
   employeeRole: ['RM', 'SM', 'SC'],
   meetingConducted: ['CONDUCTED', 'NOT_CONDUCTED'],
 } as const;

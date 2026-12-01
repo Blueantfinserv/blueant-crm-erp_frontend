@@ -13,18 +13,18 @@ import type { SalesManagerTasksProps } from './types/screen';
 
 export { matchesAssignmentTaskFilter } from './taskDateUtils';
 
-export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateNewLead, onUpdateMeeting, onOpenLeadDetails, includeClientTasks = false, initialTaskType = 'Today', allTaskMode = false, taskToDoMode = false, todaysTaskMode = false, pendingTaskMode = false, future3DaysTaskMode = false, allLeadsMode = false }: SalesManagerTasksProps) {
+export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateNewLead, onUpdateMeeting, onOpenLeadDetails, includeClientTasks = false, initialTaskType = 'Today', allTaskMode = false, taskToDoMode = false, todaysTaskMode = false, pendingTaskMode = false, overdueTaskMode = false, future3DaysTaskMode = false, allLeadsMode = false }: SalesManagerTasksProps) {
   const { isDark } = useAppTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 700;
   const cardWidth: `${number}%` = width >= 1200 ? '31%' : width >= 700 ? '48%' : '100%';
-  const { hasCompleteData, taskDataComplete, clientLoading, clientError, clientProgress, search, setSearch, taskType, setTaskType, taskStage, setTaskStage, leadFilter, setLeadFilter, meetingFilter, setMeetingFilter, allTaskFilter, setAllTaskFilter, futureDayFilter, setFutureDayFilter, openDropdown, setOpenDropdown, searchFocused, setSearchFocused, isRefreshing, leadState, meetingState, meetingFilterOptions, allTaskFilterOptions, refreshTasks, getLeadFilterCount, getMeetingFilterCount, filteredTasks } = useSalesManagerTasks({ active, historyCycle, includeClientTasks, initialTaskType, allTaskMode, taskToDoMode, todaysTaskMode, pendingTaskMode, future3DaysTaskMode, allLeadsMode });
+  const { hasCompleteData, taskDataComplete, clientLoading, clientError, clientProgress, search, setSearch, taskType, setTaskType, taskStage, setTaskStage, leadFilter, setLeadFilter, meetingFilter, setMeetingFilter, allTaskFilter, setAllTaskFilter, futureDayFilter, setFutureDayFilter, openDropdown, setOpenDropdown, searchFocused, setSearchFocused, isRefreshing, leadState, meetingState, meetingFilterOptions, allTaskFilterOptions, refreshTasks, getLeadFilterCount, getMeetingFilterCount, filteredTasks } = useSalesManagerTasks({ active, historyCycle, includeClientTasks, initialTaskType, allTaskMode, taskToDoMode, todaysTaskMode, pendingTaskMode, overdueTaskMode, future3DaysTaskMode, allLeadsMode });
 
   const header = (<View style={styles.stickyHeader}>
           <View style={styles.headerCard}>
             <View style={[styles.heading, isMobile && styles.mobileHeading]}>
               <View style={[styles.headingCopy, isMobile && styles.mobileHeadingCopy]}>
-                <Text style={styles.title}>{allTaskMode ? 'All Task' : allLeadsMode ? 'All Prospects' : taskToDoMode ? 'Task To Do' : todaysTaskMode ? "Today's Task" : pendingTaskMode ? 'Pending Task' : future3DaysTaskMode ? 'Future 3 Days' : 'Your Tasks'}</Text>
+                <Text style={styles.title}>{overdueTaskMode ? 'Overdue Task' : allTaskMode ? 'All Task' : allLeadsMode ? 'All Prospects' : taskToDoMode ? 'Task To Do' : todaysTaskMode ? "Today's Task" : pendingTaskMode ? 'Pending Task' : future3DaysTaskMode ? 'Future 3 Days' : 'Your Tasks'}</Text>
               </View>
               <View style={[styles.headingActions, isMobile && styles.mobileHeadingActions]}>
                 <Pressable
@@ -292,8 +292,8 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
               <Text style={styles.emptyTitle}>Loading more task data</Text>
             </View> : <View style={styles.emptyState}>
               <Icon source="clipboard-search-outline" size={30} color={theme.colors.subtle} />
-              <Text style={styles.emptyTitle}>{allLeadsMode && !search ? 'No prospects assigned' : allLeadsMode ? 'No matching prospects found' : pendingTaskMode && !search ? 'No pending tasks' : future3DaysTaskMode && !search ? 'No tasks scheduled' : 'No matching tasks found'}</Text>
-              <Text style={styles.emptyText}>{pendingTaskMode && !search ? 'There are no pending tasks.' : future3DaysTaskMode && !search ? `There are no tasks scheduled for ${futureDayFilter.toLowerCase()}.` : 'Try changing the search.'}</Text>
+              <Text style={styles.emptyTitle}>{overdueTaskMode && !search ? 'No overdue tasks' : allLeadsMode && !search ? 'No prospects assigned' : allLeadsMode ? 'No matching prospects found' : pendingTaskMode && !search ? 'No pending tasks' : future3DaysTaskMode && !search ? 'No tasks scheduled' : 'No matching tasks found'}</Text>
+              <Text style={styles.emptyText}>{overdueTaskMode && !search ? 'No unfinished tasks are overdue by more than 15 days.' : pendingTaskMode && !search ? 'There are no pending tasks.' : future3DaysTaskMode && !search ? `There are no tasks scheduled for ${futureDayFilter.toLowerCase()}.` : 'Try changing the search.'}</Text>
             </View>}
       columns={width >= 1200 ? 3 : width >= 700 ? 2 : 1} width={cardWidth}
       highlightTaskLabel={allTaskMode || taskToDoMode || todaysTaskMode || pendingTaskMode || future3DaysTaskMode || allLeadsMode}
@@ -345,8 +345,8 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
           ) : (
             <View style={styles.emptyState}>
               <Icon source="clipboard-search-outline" size={30} color={theme.colors.subtle} />
-              <Text style={styles.emptyTitle}>{allLeadsMode && !search ? 'No prospects assigned' : allLeadsMode ? 'No matching prospects found' : pendingTaskMode && !search ? 'No pending tasks' : future3DaysTaskMode && !search ? 'No tasks scheduled' : 'No matching tasks found'}</Text>
-              <Text style={styles.emptyText}>{pendingTaskMode && !search ? 'There are no pending tasks.' : future3DaysTaskMode && !search ? `There are no tasks scheduled for ${futureDayFilter.toLowerCase()}.` : 'Try changing the search.'}</Text>
+              <Text style={styles.emptyTitle}>{overdueTaskMode && !search ? 'No overdue tasks' : allLeadsMode && !search ? 'No prospects assigned' : allLeadsMode ? 'No matching prospects found' : pendingTaskMode && !search ? 'No pending tasks' : future3DaysTaskMode && !search ? 'No tasks scheduled' : 'No matching tasks found'}</Text>
+              <Text style={styles.emptyText}>{overdueTaskMode && !search ? 'No unfinished tasks are overdue by more than 15 days.' : pendingTaskMode && !search ? 'There are no pending tasks.' : future3DaysTaskMode && !search ? `There are no tasks scheduled for ${futureDayFilter.toLowerCase()}.` : 'Try changing the search.'}</Text>
             </View>
           )}
         </View>

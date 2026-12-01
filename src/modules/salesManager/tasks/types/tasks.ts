@@ -34,6 +34,7 @@ export interface SalesTask {
   taskLabel: string;
   remarks: string;
   lastUpdated: string;
+  lastUpdatedAt?: string;
   nextFollowUpDate: string;
   nextPlanDate?: string;
   schedule: TaskScheduleFilter;

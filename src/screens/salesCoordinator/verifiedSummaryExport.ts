@@ -1,15 +1,102 @@
 import type { MeetingResponse, MeetingSummary, PageResponse } from '../../types/meeting';
-import type { ClientMeetingVerificationResponse } from '../../types/crm';
+import type { ClientMeetingVerificationResponse, ClientMeetingResponse, ClientProfileResponse } from '../../types/crm';
 import type { MeetingColumnFilter } from './coordinatorTypes';
 import { filterMeetingRecords } from './coordinatorFilters';
 import { matchesVerifiedMeetingSearch } from './verifiedMeetingSearch';
 import { normalizeLeadMeetingFields } from './verifiedLeadSearch';
 
-export const VERIFIED_SUMMARY_EXPORT_HEADERS = ['Client Name', 'SM/RM/SC Name', 'Meeting Date', 'Conducted Status'] as const;
+const text = (...values: (string | null | undefined)[]) => values.find(value => value?.trim()
+  && !['no provided', 'not provided', 'not available', 'n/a', '—', '-'].includes(value.trim().toLowerCase()))?.trim() ?? '';
+const isClientRecord = (record: MeetingResponse) => Boolean(record.isClientMeeting || record.clientCode);
+const address = (record: MeetingResponse) => isClientRecord(record) ? text(record.residentialAddress) : text(record.residentialAddress, record.address, record.clinicAddress);
+const location = (record: MeetingResponse) => isClientRecord(record) ? text(record.currentCity) : text(record.currentCity, record.location, record.meetingLocation);
+export const VERIFIED_SUMMARY_EXPORT_HEADERS = ['Client Name', 'RM/SC Name', 'PAN Number', 'Address', 'Location'] as const;
 export const verifiedSummaryExportRows = (records: readonly MeetingResponse[]) => records.map(record => [
-  record.clientName ?? '', record.employeeName ?? record.assignedEmployeeName ?? '',
-  record.meetingDate ?? '', record.meetingConducted ?? '',
+  record.clientName ?? '', text(record.employeeName, record.assignedEmployeeName),
+  text(record.panNumber), address(record), location(record),
 ]);
+
+// Export meeting-specific RM/SC address/location; profiles supply PAN only.
+export const resolveVerifiedSummaryExportFields = async (
+  records: readonly MeetingResponse[],
+  reads: {
+    meeting: (code: string, signal: AbortSignal) => Promise<ClientMeetingResponse>;
+    profile: (code: string, signal: AbortSignal) => Promise<ClientProfileResponse>;
+    scope: () => string;
+  },
+  signal: AbortSignal, progress: (message: string) => void = () => undefined,
+): Promise<MeetingResponse[]> => {
+  const owner = reads.scope(), controller = new AbortController();
+  const cancel = () => controller.abort();
+  const check = () => {
+    if (signal.aborted || controller.signal.aborted) throw Object.assign(new Error('Export cancelled.'), { name: 'AbortError' });
+    if (reads.scope() !== owner) throw new Error('Authentication session changed. Please retry the export.');
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  const result = records.map(record => ({ ...record }));
+  const runJobs = async (
+    jobs: [string, MeetingResponse[]][], label: string,
+    load: (code: string, entries: MeetingResponse[]) => Promise<void>,
+  ) => {
+    let next = 0, done = 0;
+    const worker = async () => {
+      while (next < jobs.length) {
+        check();
+        const [code, entries] = jobs[next++];
+        await load(code, entries);
+        check();
+        progress(`${label}: ${++done} of ${jobs.length}`);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  };
+  try {
+    check();
+    const meetings = new Map<string, MeetingResponse[]>();
+    for (const record of result) {
+      if (!isClientRecord(record) || (address(record) && location(record) && (text(record.panNumber) || record.clientCode?.trim()))) continue;
+      const code = record.meetingCode?.trim();
+      if (!code) throw new Error('Meeting code is missing. Cannot safely retrieve the submitted address/location.');
+      const entries = meetings.get(code) ?? [];
+      entries.push(record); meetings.set(code, entries);
+    }
+    await runJobs([...meetings], 'Loading meeting address/location', async (code, entries) => {
+      const detail = await reads.meeting(code, controller.signal);
+      check();
+      if ((detail.meetingCode && detail.meetingCode !== code) || entries.some(record => (
+        (record.clientCode && detail.clientCode && record.clientCode !== detail.clientCode)
+        || (record.clientId != null && detail.clientId != null && record.clientId !== detail.clientId)
+      ))) throw new Error('Meeting/client identity mismatch. Export not downloaded.');
+      for (const record of entries) {
+        // Explicit nulls remain blank, never substituted from a profile or another meeting.
+        if (Object.prototype.hasOwnProperty.call(detail, 'residentialAddress')) record.residentialAddress = detail.residentialAddress;
+        if (Object.prototype.hasOwnProperty.call(detail, 'currentCity')) record.currentCity = detail.currentCity;
+        if (!record.clientCode) record.clientCode = detail.clientCode;
+        if (!text(record.panNumber)) record.panNumber = text(detail.panNumber);
+      }
+    });
+    const clients = new Map<string, MeetingResponse[]>();
+    for (const record of result) {
+      if (!isClientRecord(record) || text(record.panNumber)) continue;
+      const code = record.clientCode?.trim();
+      if (!code) throw new Error('Client code is missing. Cannot safely retrieve PAN for this export.');
+      const entries = clients.get(code) ?? [];
+      entries.push(record); clients.set(code, entries);
+    }
+    await runJobs([...clients], 'Loading client PAN', async (code, entries) => {
+      const profile = await reads.profile(code, controller.signal);
+      check();
+      if ((profile.clientCode && profile.clientCode !== code)
+        || entries.some(record => record.clientId != null && profile.id != null && record.clientId !== profile.id)) {
+        throw new Error('Client profile identity mismatch. Export not downloaded.');
+      }
+      for (const record of entries) if (!text(record.panNumber)) record.panNumber = text(profile.panNumber);
+    });
+    check();
+    return result;
+  } catch (error) { controller.abort(); throw error; }
+  finally { signal.removeEventListener('abort', cancel); }
+};
 
 type Reads = {
   leads: (signal: AbortSignal) => Promise<MeetingResponse[]>;

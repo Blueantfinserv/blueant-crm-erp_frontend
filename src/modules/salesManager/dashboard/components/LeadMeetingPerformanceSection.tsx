@@ -1,0 +1,564 @@
+import { memo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Icon } from 'react-native-paper';
+import { LinearGradient } from 'expo-linear-gradient';
+import { theme } from '../../../../theme/theme';
+import { DashboardListCard, DashboardListPeriod, DashboardListSelection } from '../types/dashboard';
+
+type Metric = {
+  label: string;
+  value: number | string;
+  target?: number;
+  period: DashboardListPeriod;
+};
+
+type MetricCardProps = {
+  title: string;
+  subtitle?: string;
+  icon: string;
+  accent: string;
+  background: string;
+  metrics: readonly Metric[];
+  compact?: boolean;
+  error?: string | null;
+  onSelect: (period: DashboardListPeriod) => void;
+};
+
+type Props = {
+  clientMetrics: readonly Metric[];
+  meetingMetrics: readonly Metric[];
+  meetingCounts: readonly (number | null)[];
+  clientError?: string | null;
+  meetingError?: string | null;
+  onOpenList: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
+};
+
+const meetingLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+const barColors = ['#3B82F6', '#60A5FA', '#70ABF4', '#7DB5F7', '#8ABCF8', '#97C3F9', '#A4CAFA', '#B1D1FB', '#BDD8FC', '#C9DFFC'];
+
+const MetricCard = memo(function MetricCard({
+  title,
+  subtitle,
+  icon,
+  accent,
+  background,
+  metrics,
+  compact = false,
+  error,
+  onSelect,
+}: MetricCardProps) {
+  return (
+    <View style={[styles.metricCard, compact && styles.mobileMetricCard, { backgroundColor: background, borderColor: `${accent}30`, borderLeftColor: accent }]}>
+      <View style={[styles.metricHeader, compact && styles.mobileMetricHeader]}>
+        <View style={styles.metricIdentity}>
+          <View style={[styles.metricIcon, compact && styles.mobileMetricIcon, { backgroundColor: `${accent}13` }]}>
+            <Icon source={icon} size={compact ? 16 : 22} color={accent} />
+          </View>
+          <View style={styles.metricTitleCopy}>
+            <Text numberOfLines={1} style={[styles.metricTitle, compact && styles.mobileMetricTitle]}>{title}</Text>
+            {subtitle ? <Text numberOfLines={1} style={styles.metricSubtitle}>{subtitle}</Text> : null}
+          </View>
+        </View>
+        <Icon source="chevron-right" size={18} color={theme.colors.text} />
+      </View>
+      <View style={styles.metricsRow}>
+        {metrics.map((metric, index) => (
+          <Pressable
+            key={metric.label}
+            accessibilityRole="button"
+            accessibilityLabel={`${metric.label}: ${metric.value}. Open ${title.toLowerCase()} list.`}
+            onPress={() => onSelect(metric.period)}
+            style={({ pressed }) => [
+              styles.metric,
+              compact && styles.mobileMetric,
+              index < metrics.length - 1 && styles.metricDivider,
+              pressed && styles.metricPressed,
+            ]}
+          >
+            <Text numberOfLines={1} style={[styles.metricLabel, compact && styles.mobileMetricLabel]}>{metric.label}</Text>
+            <View style={styles.metricValueRow}>
+              <Text numberOfLines={1} style={[styles.metricValue, compact && styles.mobileMetricValue, { color: accent }]}>{metric.value}</Text>
+              {metric.target !== undefined ? (
+                <Text style={[styles.metricTarget, {
+                  ...(compact ? styles.mobileMetricTarget : {}),
+                  color: typeof metric.value !== 'number'
+                    ? '#64748B'
+                    : metric.value >= metric.target ? '#16A34A' : '#DC2626',
+                }]}>
+                  / {metric.target}
+                </Text>
+              ) : null}
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+    </View>
+  );
+});
+
+export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanceSection({
+  clientMetrics,
+  meetingMetrics,
+  meetingCounts,
+  clientError,
+  meetingError,
+  onOpenList,
+}: Props) {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
+  const isMobile = width < 768;
+  const isTablet = !isDesktop && !isMobile;
+  const graphHeight = isMobile ? 100 : 120;
+  const maxCount = Math.max(30, Math.ceil(Math.max(0, ...meetingCounts.filter((value): value is number => value !== null)) / 5) * 5);
+  const ticks = Array.from({ length: maxCount / 5 + 1 }, (_, index) => maxCount - index * 5);
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeading}>
+        <Icon source="chart-bar" size={23} color="#2563EB" />
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Lead &amp; Meeting Performance</Text>
+      </View>
+      <View style={[styles.content, isDesktop && styles.desktopContent]}>
+        <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isTablet && styles.tabletMetricCards]}>
+          <MetricCard
+            title="Client Created"
+            icon="account-plus-outline"
+            accent="#2563EB"
+            background="#F1F6FF"
+            metrics={clientMetrics}
+            compact={isMobile}
+            error={clientError}
+            onSelect={(period) => onOpenList('client-created-list', { period })}
+          />
+          <MetricCard
+            title="Meeting Conducted"
+            icon="calendar-check-outline"
+            accent="#16A34A"
+            background="#F1FAF3"
+            metrics={meetingMetrics}
+            compact={isMobile}
+            onSelect={(period) => onOpenList('meeting-done-list', { period })}
+          />
+        </View>
+        <View style={[styles.chartColumn, isDesktop && styles.desktopChartColumn]}>
+          <View style={styles.chartHeader}>
+            <Icon source="account-group-outline" size={22} color="#2563EB" />
+            <Text style={styles.chartTitle}>Meeting Count</Text>
+            <Text style={styles.chartSubtitle}></Text>
+          </View>
+          {meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{meetingError}</Text> : null}
+          <View style={[styles.chartBody, isMobile && styles.mobileChartBody]}>
+            <View style={[styles.yAxis, { height: graphHeight }]}>
+              {ticks.map((tick) => (
+                <Text
+                  key={tick}
+                  style={[styles.yAxisLabel, {
+                    bottom: (graphHeight * tick) / maxCount - 7,
+                  }]}
+                >
+                  {tick}
+                </Text>
+              ))}
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={isMobile}
+              style={[styles.chartScroll, isMobile && { minHeight: graphHeight + 36 }]}
+              contentContainerStyle={styles.chartScrollContent}
+            >
+              <View style={[
+                styles.plot,
+                isMobile && styles.mobilePlot,
+                isMobile && { width: Math.max(0, width - 48), flexBasis: Math.max(0, width - 48) },
+              ]}>
+                <View style={[styles.plotGraph, { height: graphHeight }]}>
+                  {ticks.map((tick) => (
+                    <View
+                      key={tick}
+                      pointerEvents="none"
+                      style={[styles.gridLine, { bottom: (graphHeight * tick) / maxCount }]}
+                    />
+                  ))}
+                  <View style={styles.barsRow}>
+                    {meetingLabels.map((label, index) => {
+                      const count = meetingCounts[index] ?? 0;
+                      const isPending = meetingCounts[index] === null;
+                      const isDisabled = isPending || count === 0;
+                      const barHeight = (graphHeight - 24) * count / maxCount;
+                      return (
+                        <Pressable
+                          key={label}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} leads`}${count === 0 ? ', no leads to open' : ''}`}
+                          accessibilityState={{ disabled: isDisabled }}
+                          disabled={isDisabled}
+                          onPress={isDisabled ? undefined : () => onOpenList('meeting-number-list', { meetingNumber: index + 1 })}
+                          style={styles.barColumn}
+                        >
+                          {({ pressed }) => (
+                            <>
+                              <Text style={[styles.barCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
+                              <View style={styles.barBase}>
+                                <LinearGradient
+                                  colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 0, y: 1 }}
+                                  style={[
+                                    styles.bar,
+                                    isMobile && styles.mobileBar,
+                                    pressed && !isDisabled && styles.barGlow,
+                                    {
+                                      height: barHeight,
+                                      backgroundColor: barColors[index],
+                                    },
+                                  ]}
+                                />
+                              </View>
+                            </>
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={styles.xAxis}>
+                  {meetingLabels.map((label) => <Text key={label} style={styles.xAxisLabel}>{label}</Text>)}
+                </View>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  section: {
+    width: '100%',
+    padding: theme.spacing.sm,
+    gap: theme.spacing.xs,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCE7FA',
+    borderRadius: theme.radius.lg,
+    ...theme.shadow.card,
+  },
+  sectionHeading: {
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingBottom: theme.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E7EDF8',
+  },
+  sectionTitle: {
+    color: '#0F172A',
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  content: {
+    width: '100%',
+    gap: theme.spacing.sm,
+  },
+  desktopContent: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  metricCards: {
+    minWidth: 0,
+    gap: theme.spacing.xs,
+  },
+  desktopMetricCards: {
+    flexBasis: '36%',
+    justifyContent: 'space-between',
+  },
+  tabletMetricCards: {
+    flexDirection: 'row',
+  },
+  metricCard: {
+    minWidth: 0,
+    flexGrow: 1,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 6,
+    gap: 2,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: theme.radius.md,
+  },
+  mobileMetricCard: {
+    paddingVertical: 2,
+    gap: 0,
+  },
+  metricHeader: {
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.xs,
+  },
+  mobileMetricHeader: {
+    minHeight: 18,
+  },
+  metricIdentity: {
+    minWidth: 0,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  metricIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileMetricIcon: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  metricTitleCopy: {
+    minWidth: 0,
+    flex: 1,
+  },
+  metricTitle: {
+    color: '#111827',
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '900',
+  },
+  mobileMetricTitle: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  metricSubtitle: {
+    color: '#334155',
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '600',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  metric: {
+    minWidth: 0,
+    flex: 1,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: 3,
+    borderRadius: theme.radius.sm,
+  },
+  mobileMetric: {
+    minHeight: 34,
+    gap: 1,
+    paddingHorizontal: 2,
+  },
+  metricDivider: {
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(100, 116, 139, 0.32)',
+  },
+  metricPressed: {
+    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+  },
+  metricLabel: {
+    color: '#334155',
+    fontSize: 9,
+    lineHeight: 12,
+    fontWeight: '700',
+  },
+  mobileMetricLabel: {
+    fontSize: 7,
+    lineHeight: 9,
+  },
+  metricValue: {
+    fontSize: 20,
+    lineHeight: 23,
+    fontWeight: '900',
+  },
+  mobileMetricValue: {
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  metricValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  metricTarget: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+  },
+  mobileMetricTarget: {
+    fontSize: 8,
+    lineHeight: 10,
+  },
+  errorText: {
+    color: '#B91C1C',
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+  chartColumn: {
+    minWidth: 0,
+    gap: theme.spacing.xs,
+  },
+  desktopChartColumn: {
+    flex: 1,
+    paddingLeft: theme.spacing.md,
+    borderLeftWidth: 1,
+    borderLeftColor: '#B9C9E8',
+  },
+  chartHeader: {
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  chartTitle: {
+    color: '#111827',
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '900',
+  },
+  chartSubtitle: {
+    color: '#1E293B',
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '500',
+  },
+  chartBody: {
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    transform: [{ translateY: 24 }],
+  },
+  mobileChartBody: {
+    marginTop: 20,
+    paddingBottom: 6,
+    transform: [{ translateY: 0 }],
+  },
+  yAxis: {
+    width: 26,
+    position: 'relative',
+  },
+  yAxisLabel: {
+    position: 'absolute',
+    right: 3,
+    color: '#334155',
+    fontSize: 9,
+    lineHeight: 14,
+  },
+  chartScroll: {
+    minWidth: 0,
+    flex: 1,
+  },
+  chartScrollContent: {
+    flexGrow: 1,
+  },
+  plot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  mobilePlot: {
+    minWidth: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  plotGraph: {
+    width: '100%',
+    position: 'relative',
+    justifyContent: 'flex-end',
+  },
+  gridLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 0,
+    borderTopWidth: 0.5,
+    borderTopColor: '#E2EAF6',
+    borderStyle: 'dashed',
+  },
+  barsRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  barColumn: {
+    minWidth: 0,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 2,
+  },
+  barGlow: {
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  barCount: {
+    position: 'absolute',
+    color: '#1D4ED8',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 5,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '800',
+    overflow: 'hidden',
+  },
+  emptyBarCount: {
+    color: '#94A3B8',
+    backgroundColor: '#F8FAFC',
+  },
+  barBase: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  bar: {
+    width: '56%',
+    maxWidth: 54,
+    minHeight: 1,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    overflow: 'hidden',
+  },
+  mobileBar: {
+    width: '52%',
+  },
+  xAxis: {
+    width: '100%',
+    minHeight: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#CBD5E1',
+  },
+  xAxisLabel: {
+    minWidth: 0,
+    flex: 1,
+    color: '#1E293B',
+    textAlign: 'center',
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '600',
+  },
+});

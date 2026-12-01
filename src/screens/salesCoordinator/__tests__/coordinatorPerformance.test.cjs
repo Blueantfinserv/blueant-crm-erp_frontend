@@ -384,3 +384,14 @@ test('progressive pending table never requests optional client profiles',async()
   });
   const rows=await data.loadPendingClientMeetings();assert.equal(rows.length,25);assert.equal(profiles,0);assert.ok(rows.every(row=>row.clientCode==='SAME-CLIENT'));
 });
+
+
+test('Assigned Leads display is independent from Today/Verified loading and errors',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../../SalesCoordinatorScreen.tsx'),'utf8');
+ const snippet=source.slice(source.indexOf('  const contentLoading ='),source.indexOf('  const verifiedListBusy ='));
+ const evaluate=new Function('tab','loading','error','pendingLoading','pendingLoadError','verifiedLoading','verifiedLoadError','loadingProgress','pendingLoadingProgress','verifiedLoadingProgress',snippet+';return{contentLoading,contentError};');
+ assert.deepEqual(evaluate('assignedLeads',true,'Today failure',true,'Pending failure',true,'Verified failure',0,0,0),{contentLoading:false,contentError:null});
+ assert.deepEqual(evaluate('today',true,null,true,'Pending failure',false,null,0,0,0),{contentLoading:true,contentError:'Pending failure'});
+ assert.deepEqual(evaluate('responses',true,null,false,null,true,'Verified failure',0,0,0),{contentLoading:true,contentError:'Verified failure'});
+ assert.match(source,/!contentLoading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !contentError && tab === 'assignedLeads'/);
+});

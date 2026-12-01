@@ -1,0 +1,58 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),ts=require('typescript');
+require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
+const {buildMeetingTrends:build,periodGrowth}=require('../../meetingTrends.ts');
+const now=new Date(2026,11,1,12);
+const lead=(id,extra={})=>({leadId:id,leadCode:'L'+id,assignedUserId:7,assignedEmployeeCode:'SM7',leadStatus:'WORK_IN_PROGRESS',...extra});
+const meeting=(code,id,date='2026-11-15',extra={})=>({meetingCode:code,leadId:id,leadCode:'L'+id,employeeCode:'SM7',meetingDate:date,verificationStatus:'VERIFIED',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED',...extra});
+const input=(extra={})=>({leads:[],clients:[],meetings:[],conversionHistory:[],employeeCode:'SM7',userId:7,...extra});
+
+test('30-calendar-day status uses distinct leads, exactly two/one/zero, with the full eligible denominator',()=>{
+ const leads=[lead(1),lead(1),lead(2),lead(3),lead(4),lead(5,{leadStatus:'REMOVED'}),lead(6,{assignedUserId:8,assignedEmployeeCode:'OTHER'})];
+ const meetings=[meeting('A',1),meeting('A',1),meeting('B',1),meeting('C',2),meeting('D',4),meeting('E',4),meeting('F',4),meeting('G',5),meeting('H',6,'2026-11-15',{employeeCode:'OTHER'})];
+ const result=build(input({leads,meetings}),now);
+ assert.deepEqual(result.status,{total:4,twice:1,once:1,notMet:1});
+ assert.equal(result.status.twice/result.status.total*100,25);
+});
+
+test('last 30 days includes Nov 2 and Dec 1, excludes Nov 1, future, cancelled, not-conducted and rejected rows',()=>{
+ const meetings=[meeting('A',1,'2026-11-02'),meeting('B',2,'2026-12-01'),meeting('OLD',3,'2026-11-01'),meeting('FUTURE',3,'2026-12-02'),meeting('CANCEL',3,'2026-11-15',{meetingStatus:'CANCELLED'}),meeting('NO',3,'2026-11-15',{meetingConducted:'NOT_CONDUCTED'}),meeting('REJECTED',3,'2026-11-15',{verificationStatus:'REJECTED',verifiedBy:'PC'}),meeting('INVALID',3,'2026-11-31')];
+ const result=build(input({leads:[lead(1),lead(2),lead(3)],meetings}),now);
+ assert.deepEqual(result.status,{total:3,twice:0,once:2,notMet:1});
+});
+
+test('stable lead IDs/codes isolate shared mobile/name records and reject conflicting identity',()=>{
+ const result=build(input({leads:[lead(1,{mobileNumber:'999',clientName:'Same'}),lead(2,{mobileNumber:'999',clientName:'Same'})],meetings:[meeting('A',1),meeting('B',1,'2026-11-15',{leadCode:'L2'}),meeting('C',undefined,'2026-11-15',{leadCode:undefined,mobileNumber:'999'})]}),now);
+ assert.deepEqual(result.status,{total:2,twice:0,once:1,notMet:1});
+});
+
+test('monthly trends use last three completed months and compare their total with the previous three',()=>{
+ const dates=['2026-06-01','2026-07-01','2026-08-01','2026-09-01','2026-10-01','2026-10-02','2026-11-01','2026-11-02','2026-11-03','2026-12-01'];
+ const clients=dates.map((date,i)=>lead(i,{leadStatus:'CONVERTED',audit:{updatedAt:date},assignmentDate:'2020-01-01'}));
+ const meetings=dates.map((date,i)=>meeting('M'+i,i,date));
+ const result=build(input({clients:[...clients,clients[0],lead(99,{leadStatus:'CONVERTED',assignedEmployeeCode:'OTHER',assignedUserId:99,audit:{updatedAt:'2026-11-15'}})],meetings:[...meetings,meetings[3]]}),now);
+ for(const trend of [result.clients,result.meetings]){
+  assert.deepEqual(trend.points.map(point=>point.month),['2026-09','2026-10','2026-11']);
+  assert.deepEqual(trend.points.map(point=>point.count),[1,2,3]);assert.equal(trend.growth,100);
+ }
+});
+
+test('client conversions reuse the existing stable conversion history instead of assignment dates',()=>{
+ const result=build(input({clients:[lead(1,{leadStatus:'CONVERTED',assignmentDate:'2026-09-01',audit:{updatedAt:'2026-10-01'}})],conversionHistory:[meeting('CONVERT',1,'2026-11-01',{leadStatus:'CONVERTED_CLIENT'})]}),now);
+ assert.deepEqual(result.clients.points.map(point=>point.count),[0,0,1]);
+});
+
+test('year rollover, leap day and zero/negative growth are handled safely',()=>{
+ assert.deepEqual(build(input(),new Date(2027,0,1)).clients.points.map(point=>point.month),['2026-10','2026-11','2026-12']);
+ assert.deepEqual(build(input(),new Date(2024,2,1)).meetings.points.map(point=>point.month),['2023-12','2024-01','2024-02']);
+ assert.equal(periodGrowth(0,0),0);assert.equal(periodGrowth(4,0),null);assert.equal(periodGrowth(2,4),-50);
+});
+
+test('missing authenticated scope or incomplete reads never expose fabricated zero counts',()=>{
+ const unknown=build(input({employeeCode:undefined}),now);
+ assert.equal(unknown.status.total,null);assert.ok(unknown.meetings.points.every(point=>point.count===null));
+ const loading=build(input({leadsReady:false,meetingsReady:false,clientsReady:false}),now);
+ assert.equal(loading.status.notMet,null);assert.ok(loading.clients.points.every(point=>point.count===null));
+ const empty=build(input(),now);assert.equal(empty.status.total,0);assert.equal(empty.status.notMet,0);
+});

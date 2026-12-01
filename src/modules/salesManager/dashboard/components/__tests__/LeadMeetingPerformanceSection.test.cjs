@@ -1,0 +1,216 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+
+const source = fs.readFileSync(path.join(__dirname, '../LeadMeetingPerformanceSection.tsx'), 'utf8');
+const output = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+const components = {};
+let viewportWidth = 360;
+const element = (type, props) => typeof type === 'function' ? type(props) : ({ type, props });
+const dependencies = {
+  react: { memo: component => component },
+  'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
+  'react-native': {
+    Pressable: 'Pressable',
+    ScrollView: 'ScrollView',
+    StyleSheet: { create: styles => styles },
+    Text: 'Text',
+    View: 'View',
+    useWindowDimensions: () => ({ width: viewportWidth }),
+  },
+  'react-native-paper': { Icon: 'Icon' },
+  'expo-linear-gradient': { LinearGradient: 'LinearGradient' },
+  '../../../../theme/theme': {
+    theme: {
+      colors: { text: '#111827' },
+      spacing: { xs: 4, sm: 8, md: 12 },
+      radius: { sm: 4, md: 8, lg: 12 },
+      shadow: { card: {} },
+    },
+  },
+};
+new Function('require', 'exports', output)((name) => {
+  assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
+  return dependencies[name];
+}, components);
+
+const createTree = (
+  onOpenList = () => {},
+  meetingCounts = Array.from({ length: 10 }, (_, index) => index + 1),
+) => components.LeadMeetingPerformanceSection({
+  clientMetrics: [
+    { label: 'This Week', value: 4, target: 2, period: 'thisWeek' },
+    { label: 'This Month', value: 8, target: 8, period: 'thisMonth' },
+    { label: 'Last Month', value: 6, target: 8, period: 'lastMonth' },
+  ],
+  meetingMetrics: [
+    { label: 'Today', value: 2, target: 8, period: 'today' },
+    { label: 'This Week', value: 5, target: 40, period: 'thisWeek' },
+    { label: 'Last Month', value: 12, target: 160, period: 'lastMonth' },
+  ],
+  meetingCounts,
+  onOpenList,
+});
+
+const collectNodes = (tree) => {
+  const nodes = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    nodes.push(node);
+    const children = typeof node.props?.children === 'function'
+      ? node.props.children({ pressed: false })
+      : node.props?.children;
+    visit(children);
+  };
+  visit(tree);
+  return nodes;
+};
+
+test('all summary metrics and all ten meeting bars navigate independently on mobile', () => {
+  const calls = [];
+  const pressables = collectNodes(createTree((listId, selection) => calls.push({ listId, selection })))
+    .filter(node => node.type === 'Pressable')
+    .map(node => node.props);
+  assert.equal(pressables.length, 16);
+  const targets = collectNodes(createTree())
+    .filter(node => node.type === 'Text'
+      && Array.isArray(node.props.children)
+      && typeof node.props.children[0] === 'string'
+      && node.props.children[0].trim().startsWith('/'));
+  assert.deepEqual(targets.map(node => node.props.style[1].color), [
+    '#16A34A', '#16A34A', '#DC2626', '#DC2626', '#DC2626', '#DC2626',
+  ]);
+  assert.ok(targets.every(node => node.props.style[0].fontSize === 12));
+  const actualValues = collectNodes(createTree()).filter(node => node.type === 'Text'
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.fontSize === 20));
+  assert.equal(actualValues.length, 6);
+  pressables.forEach(pressable => pressable.onPress());
+  assert.deepEqual(calls.slice(0, 3), [
+    { listId: 'client-created-list', selection: { period: 'thisWeek' } },
+    { listId: 'client-created-list', selection: { period: 'thisMonth' } },
+    { listId: 'client-created-list', selection: { period: 'lastMonth' } },
+  ]);
+  assert.deepEqual(calls.slice(3, 6), [
+    { listId: 'meeting-done-list', selection: { period: 'today' } },
+    { listId: 'meeting-done-list', selection: { period: 'thisWeek' } },
+    { listId: 'meeting-done-list', selection: { period: 'lastMonth' } },
+  ]);
+  assert.deepEqual(calls.slice(6), Array.from({ length: 10 }, (_, index) => ({
+    listId: 'meeting-number-list',
+    selection: { meetingNumber: index + 1 },
+  })));
+});
+
+test('responsive structure switches at mobile, tablet, laptop, and desktop widths', () => {
+  for (const [width, isMobile, isTablet, isDesktop] of [
+    [320, true, false, false],
+    [360, true, false, false],
+    [430, true, false, false],
+    [900, false, true, false],
+    [1100, false, false, true],
+    [1280, false, false, true],
+  ]) {
+    viewportWidth = width;
+    const nodes = collectNodes(createTree());
+    const chartScroll = nodes.find(node => node.type === 'ScrollView');
+    const sectionContent = nodes.find(node => node.type === 'View'
+      && Array.isArray(node.props.style)
+      && node.props.style.some(style => style && style.width === '100%' && style.gap === 8));
+    const metricCards = nodes.find(node => node.type === 'View'
+      && Array.isArray(node.props.style)
+      && node.props.style.some(style => style && style.minWidth === 0 && style.gap === 4));
+
+    assert.equal(chartScroll.props.showsHorizontalScrollIndicator, isMobile);
+    if (isMobile) {
+      const mobilePlot = nodes.find(node => node.type === 'View' && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.width === viewportWidth - 48));
+      const plotStyle = Object.assign({}, ...mobilePlot.props.style.filter(Boolean));
+      assert.equal(plotStyle.width, viewportWidth - 48);
+      assert.equal(plotStyle.minWidth, 0);
+      assert.equal(plotStyle.flexBasis, viewportWidth - 48);
+      assert.equal(plotStyle.flexGrow, 0);
+      assert.equal(plotStyle.flexShrink, 0);
+      const mobileBars = nodes.filter(node => node.type === 'LinearGradient'
+        && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.width === '52%'));
+      assert.equal(mobileBars.length, 10);
+      const metricSummaryCards = nodes.filter(node => node.type === 'View'
+        && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.borderLeftWidth === 4));
+      assert.equal(metricSummaryCards.length, 2);
+      assert.ok(metricSummaryCards.every(node => node.props.style.some(style => style && style.paddingVertical === 2)));
+      assert.ok(metricSummaryCards.every(node => node.props.style.some(style => style && style.gap === 0)));
+      assert.ok(chartScroll.props.style.some(style => style && style.minHeight === 136));
+      const mobileGraph = nodes.filter(node => node.type === 'View'
+        && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.height === 100));
+      assert.equal(mobileGraph.length, 2);
+      const body = nodes.find(node => node.type === 'View' && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.marginTop === 20));
+      assert.ok(body.props.style.some(style => style && style.transform?.[0]?.translateY === 0));
+    }
+    assert.equal(nodes.some(node => node.type === 'View'
+      && Array.isArray(node.props.style)
+      && node.props.style.some(style => style && style.width === 620)), false);
+    assert.equal(Boolean(metricCards?.props.style.some(style => style && style.flexDirection === 'row')), isTablet);
+    assert.equal(Boolean(sectionContent?.props.style.some(style => style && style.flexDirection === 'row')), isDesktop);
+    if (!isMobile) {
+      const graphViews = nodes.filter(node => node.type === 'View'
+        && Array.isArray(node.props.style)
+        && node.props.style.some(style => style && style.height === 120));
+      assert.equal(graphViews.length, 2);
+    }
+  }
+});
+
+test('meeting chart uses thinner grid lines and shows the scale through 30', () => {
+  const nodes = collectNodes(createTree(() => {}, [21, 11, 15, 11, 3, 1, 1, 0, 0, 0]));
+  const labels = nodes
+    .filter(node => node.type === 'Text'
+      && Array.isArray(node.props.style)
+      && node.props.style.some(style => style && style.right === 3))
+    .map(node => node.props.children);
+  const gridLines = nodes.filter(node => node.type === 'View'
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.borderTopColor === '#E2EAF6'));
+
+  assert.deepEqual(labels, [30, 25, 20, 15, 10, 5, 0]);
+  const positions = nodes.filter(node => node.type === 'Text'
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.right === 3))
+    .map(node => node.props.style.find(style => typeof style?.bottom === 'number').bottom);
+  assert.deepEqual(positions, [113, 93, 73, 53, 33, 13, -7]);
+  assert.ok(positions.slice(1).every((position, index) => positions[index] - position === 20));
+  assert.equal(gridLines.length, 7);
+  assert.ok(gridLines.every(node => node.props.style.some(style => style && style.borderTopWidth === 0.5 && style.borderStyle === 'dashed')));
+});
+
+test('zero-count bars are disabled and the pressed nonzero bar glows only while pressed', () => {
+  const calls = [];
+  const counts = Array(10).fill(0);
+  counts[8] = 3;
+  const treeNodes = collectNodes(createTree((listId, selection) => calls.push({ listId, selection }), counts));
+  const barPressables = treeNodes.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel.includes('meeting,'));
+
+  assert.equal(barPressables.length, 10);
+  assert.ok(barPressables.slice(0, 8).every(node => node.props.disabled && !node.props.onPress));
+  assert.ok(barPressables[9].props.disabled && !barPressables[9].props.onPress);
+  const getGlowingBars = (nodes) => nodes.filter(node => (node.type === 'View' || node.type === 'LinearGradient')
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.shadowColor === '#2563EB'));
+  const pressedBarNodes = collectNodes(barPressables[8].props.children({ pressed: true }));
+  const releasedBarNodes = collectNodes(barPressables[8].props.children({ pressed: false }));
+  assert.equal(getGlowingBars(pressedBarNodes).length, 1);
+  assert.equal(getGlowingBars(releasedBarNodes).length, 0);
+  barPressables[8].props.onPress();
+  assert.deepEqual(calls, [{ listId: 'meeting-number-list', selection: { meetingNumber: 9 } }]);
+});

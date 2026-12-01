@@ -30,7 +30,7 @@ import { ClientVerificationFields,LeadVerificationPopup } from './salesCoordinat
 import { clientBusinessDefinition,EXCLUDED_TASK_LEAD_STATUSES,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
 import { normalizeClientVerification,searchedClientVerificationRecord,loadVerifiedClientSearchRecords,canRenderClientMeeting,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
 import { downloadCsv,exportDatePart,exportNamePart } from './salesCoordinator/coordinatorExport';
-import { loadVerifiedSummaryExport,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
+import { loadVerifiedSummaryExport,resolveVerifiedSummaryExportFields,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
 import { clientBusinessTypes,clientInvestmentTotal,emptyAssignForm,emptyClientVerificationForm,emptyForm } from './salesCoordinator/coordinatorForms';
 import type { AssignedDateRange,ClientVerificationForm,MeetingColumnFilter,Tab } from './salesCoordinator/coordinatorTypes';
@@ -112,6 +112,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       if (!response.data) throw new Error('Lead meeting search is unavailable.');
       return response.data;
     },
+    verified: signal => meetingService.getVerificationMeetings('VERIFIED', signal),
     searchByDate: async (date, signal) => {
       const response = await meetingApi.getByDate(date, signal);
       if (!response.data) throw new Error('Lead meeting date search is unavailable.');
@@ -263,6 +264,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (verifiedExportInFlight.current) return;
     if (Platform.OS !== 'web') { Alert.alert('Excel export', 'Excel export is currently available on the web version.'); return; }
     verifiedExportInFlight.current = true;
+    const exportScope = SecureStorageService.getSessionScope();
     const controller = new AbortController(); backgroundControllers.current.add(controller);
     setExportingVerified(true);
     setVerifiedExportError(null);
@@ -283,8 +285,15 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           filters.employeeName ? await loadVerifiedEmployeeDirectory() : []),
         scope: () => SecureStorageService.getSessionScope(),
       }, { search: view.search, filters: { ...view.filters } }, controller.signal, setVerifiedExportProgress);
+      if (exportScope !== SecureStorageService.getSessionScope()) throw new Error('Authentication session changed. Please retry the export.');
+      const exportRecords = await resolveVerifiedSummaryExportFields(records, {
+        meeting: (code, signal) => clientMeetingApi.getMeeting(code, signal),
+        profile: (code, signal) => clientMeetingApi.getProfile(code, signal),
+        scope: () => SecureStorageService.getSessionScope(),
+      }, controller.signal, setVerifiedExportProgress);
       if (controller.signal.aborted || !mounted.current) return;
-      downloadCsv(VERIFIED_SUMMARY_EXPORT_HEADERS, verifiedSummaryExportRows(records), `verified-meetings-${localToday()}`);
+      if (exportScope !== SecureStorageService.getSessionScope()) throw new Error('Authentication session changed. Please retry the export.');
+      downloadCsv(VERIFIED_SUMMARY_EXPORT_HEADERS, verifiedSummaryExportRows(exportRecords), `verified-meetings-${localToday()}`);
     } catch (cause) {
       const cancelled = controller.signal.aborted;
       controller.abort();
@@ -981,9 +990,9 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const mobilePageItems = tab === 'responses' ? visibleVerifiedMeetings : mobileMeetings.slice(safeMobilePage * meetingPageSize, (safeMobilePage + 1) * meetingPageSize);
   const hasAssignedFilters = Boolean(assignedSearch || coordinatorFilter || assignedSalesPersonFilter || assignedDateRange.from || assignedDateRange.to);
   const clearAssignedFilters = () => { setAssignedSearch(''); setCoordinatorFilter(''); setAssignedSalesPersonFilter(''); setAssignedDateRange({ from: '', to: '' }); };
-  const contentLoading = tab === 'assign' ? false : tab === 'today' ? pendingLoading : tab === 'responses' ? verifiedLoading : loading;
+  const contentLoading = tab === 'assign' || tab === 'assignedLeads' ? false : tab === 'today' ? pendingLoading : tab === 'responses' ? verifiedLoading : loading;
   const contentLoadingProgress = tab === 'today' ? pendingLoadingProgress : tab === 'responses' ? verifiedLoadingProgress : loadingProgress;
-  const contentError = tab === 'assign' ? null : tab === 'today' ? pendingLoadError : tab === 'responses' ? verifiedLoadError : error;
+  const contentError = tab === 'assign' || tab === 'assignedLeads' ? null : tab === 'today' ? pendingLoadError : tab === 'responses' ? verifiedLoadError : error;
   const verifiedListBusy = tab === 'responses' && !verifiedLoading && !contentError && verifiedSearching;
 
   return <View style={[styles.page, compact && styles.pageCompact]}>
@@ -1031,11 +1040,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       </ScrollView> : <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={tab === 'responses'} stickyHeaderIndices={tab === 'responses' ? [0] : undefined}>
         <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
         {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
-        {contentLoading ? <State key={tab} loading simple={tab === 'today' || tab === 'responses'} progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message="" onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading progress={tabLoadingProgress.assignedLeads ?? 0} message="Loading assigned leads..." onProgressComplete={() => setTabLoading((current) => ({ ...current, assignedLeads: false }))} /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
+        {contentLoading ? <State key={tab} loading simple={tab === 'today' || tab === 'responses'} progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message="" onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading simple message="Loading assigned leads..." /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
         {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate items={compact ? mobilePageItems : visibleTodayMeetings} empty={pendingRefreshInFlight.current && !hasLoaded.current ? 'Loading remaining pending meetings...' : 'No meetings are pending Process Coordinator verification.'} action="Verify Details" onOpen={openVerify} /> : null}
         {!contentLoading && !contentError && tab === 'responses' ? <View pointerEvents={verifiedListBusy ? 'none' : 'auto'} accessibilityElementsHidden={verifiedListBusy} style={verifiedListBusy ? styles.verifiedRowsLoading : undefined}><Cards items={mobilePageItems} empty="No meetings have been verified by the Sales Coordinator yet." action="Details" onOpen={openVerify} verified /></View> : null}
         {!contentLoading && !contentError && tab === 'assign' ? <AssignLeadForm compact={compact} form={assignForm} setForm={setAssignForm} assigning={assigning} message={assignMessage} salesPersonNamesByCode={salesPersonNamesByCode} onSubmit={() => void assignLead()} /> : null}
-        {!loading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !error && tab === 'assignedLeads' ? <><AssignedLeadCards leads={pagedAssignedLeads} onOpen={openLeadHistory} />{!compact ? <Pagination page={assignedLeadsPage} total={visibleAssignedLeads.length} onPageChange={setAssignedLeadsPage} /> : null}</> : null}
+        {!contentLoading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !contentError && tab === 'assignedLeads' ? <><AssignedLeadCards leads={pagedAssignedLeads} onOpen={openLeadHistory} />{!compact ? <Pagination page={assignedLeadsPage} total={visibleAssignedLeads.length} onPageChange={setAssignedLeadsPage} /> : null}</> : null}
       </ScrollView>}
       {verifiedListBusy ? <View style={[styles.verifiedListOverlay, !compact && { top: 44 }]} accessibilityLiveRegion="polite"><View style={styles.verifiedListLoader}><ActivityIndicator accessibilityLabel="Loading verified meetings" size="large" color="#3156C8" /></View></View> : null}
       </View>

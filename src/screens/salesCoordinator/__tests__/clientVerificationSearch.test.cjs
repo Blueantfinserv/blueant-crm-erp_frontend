@@ -155,3 +155,11 @@ test('search failures remain errors, cancellation stops pagination, conflicting 
   assert.equal(calls, 1);
   await assert.rejects(exported.searchClientVerifications(async (_, page) => ({ content: [{ meetingCode: 'M', clientId: page }], totalPages: 2 }), '', {}), /identity mismatch/);
 });
+
+
+test('Verified meeting type options include every standard stage on a lead-only first page in numeric order',()=>{
+ const text=renderAssignedFilter('meetingTitle','',{records:[{meetingTitle:'1st Meeting',employeeRole:'SM'}]});
+ const expected=['Intro Meeting','1st Meeting','2nd Meeting','3rd Meeting','4th Meeting','5th Meeting','6th Meeting','7th Meeting','8th Meeting','9th Meeting','10th Meeting','Client Meeting'];
+ const positions=expected.map(value=>text.indexOf(value));assert.ok(positions.every(position=>position>=0));
+ assert.ok(positions.slice(1).every((position,index)=>position>positions[index]));
+});

@@ -11,6 +11,7 @@ type Props = {
   showRankCircle?: boolean;
   notchPosition?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
   onPress?: () => void;
+  dashboardLayout?: boolean;
 };
 
 const columnBasis: Record<Props['columns'], `${number}%`> = {
@@ -31,9 +32,11 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
   showRankCircle = true,
   notchPosition,
   onPress,
+  dashboardLayout = false,
 }: Props) {
   const { width } = useWindowDimensions();
-  const flexBasis = columns === 6
+  const isCompactDashboard = dashboardLayout && width < 768;
+  const flexBasis = dashboardLayout ? 'auto' : columns === 6
     ? card.featured
       ? width * 0.25 + 60
       : width * 0.15 - 15
@@ -49,37 +52,40 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
 
   if (card.scoreDetails) {
     return (
-      <View style={[styles.scoreGroup, !showRankCircle && styles.scoreGroupWithoutRank, { flexBasis }]}>
+      <View style={[styles.scoreGroup, !showRankCircle && styles.scoreGroupWithoutRank, { flexBasis }, dashboardLayout && styles.smCardShell]}>
         <View
           accessible
-          accessibilityLabel={`${card.title}: ${card.scoreDetails.points} points, rank ${card.scoreDetails.rank}`}
+          accessibilityLabel={dashboardLayout
+            ? `${card.title}: ${card.scoreDetails.points ?? 'unavailable'} points`
+            : `${card.title}: ${card.scoreDetails.points} points, rank ${card.scoreDetails.rank}`}
           style={[
             styles.scoreCard,
             {
               backgroundColor: card.cardBackgroundColor,
               borderColor: `${card.accentColor}24`,
             },
+            dashboardLayout && styles.smScoreCard,
           ]}
         >
           <View style={[styles.iconContainer, { backgroundColor: card.iconBackgroundColor }]}>
             <Icon source={card.icon} size={18} color={card.accentColor} />
           </View>
           <View style={styles.scorePrimary}>
-            <Text numberOfLines={1} style={styles.scoreTitle}>{card.title}</Text>
-            <Text numberOfLines={1} style={[styles.scoreValue, { color: card.accentColor }]}>
-              {card.scoreDetails.points === null ? '-' : `${card.scoreDetails.points} Points`}
+            <Text numberOfLines={dashboardLayout ? 2 : 1} style={[styles.scoreTitle, dashboardLayout && styles.smScoreTitle]}>{card.title}</Text>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.scoreValue, dashboardLayout && styles.smValue, { color: card.accentColor }]}>
+              {card.scoreDetails.points == null ? (dashboardLayout ? '—' : '-') : dashboardLayout ? card.scoreDetails.points : `${card.scoreDetails.points} Points`}
             </Text>
           </View>
-          <View style={[styles.changeBadge, (pointsChange ?? 0) >= 0 ? styles.positiveBadge : styles.negativeBadge]}>
+          <View style={[styles.changeBadge, (pointsChange ?? 0) >= 0 ? styles.positiveBadge : styles.negativeBadge, dashboardLayout && pointsChange === null && styles.smNeutralBadge]}>
             <Icon
-              source={(pointsChange ?? 0) >= 0 ? 'trending-up' : 'trending-down'}
+              source={dashboardLayout && pointsChange === null ? 'minus' : (pointsChange ?? 0) >= 0 ? 'trending-up' : 'trending-down'}
               size={13}
               color={(pointsChange ?? 0) >= 0 ? '#15803D' : '#DC2626'}
             />
             <View>
               <Text style={styles.badgeLabel}>Last Week</Text>
               <Text style={[styles.changeValue, (pointsChange ?? 0) >= 0 ? styles.positiveChange : styles.negativeChange]}>
-                {pointsChangeLabel}
+                {dashboardLayout && pointsChange === null ? '—' : pointsChangeLabel}
               </Text>
             </View>
           </View>
@@ -107,6 +113,8 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
           backgroundColor: notchPosition ? 'transparent' : card.cardBackgroundColor,
           borderColor: notchPosition ? 'transparent' : `${card.accentColor}24`,
         },
+        dashboardLayout && styles.smCard,
+        isCompactDashboard && styles.smCardPhone,
       ]}
     >
       {notchPosition ? (
@@ -133,25 +141,27 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
           styles.iconContainer,
           notchPosition && styles.notchedIconContainer,
           { backgroundColor: card.iconBackgroundColor },
+          dashboardLayout && styles.smIcon,
+          isCompactDashboard && styles.smIconPhone,
         ]}
       >
-        <Icon source={card.icon} size={notchPosition ? 15 : 18} color={card.accentColor} />
+        <Icon source={card.icon} size={notchPosition ? 15 : isCompactDashboard ? 14 : 18} color={card.accentColor} />
       </View>
 
       {
-        <View style={[styles.content, card.featured && styles.featuredContent]}>
+        <View style={[styles.content, card.featured && styles.featuredContent, dashboardLayout && styles.smContent, isCompactDashboard && styles.smContentPhone]}>
           <Text
-            numberOfLines={card.featured ? 1 : 2}
-            style={[styles.title, card.featured && styles.featuredTitle, notchPosition && styles.notchedTitle]}
+            numberOfLines={isCompactDashboard ? 2 : dashboardLayout ? 3 : card.featured ? 1 : 2}
+            style={[styles.title, card.featured && styles.featuredTitle, notchPosition && styles.notchedTitle, dashboardLayout && styles.smCardTitle, isCompactDashboard && styles.smCardTitlePhone]}
           >
             {card.title}
           </Text>
           <Text
             adjustsFontSizeToFit
             numberOfLines={1}
-            style={[styles.value, notchPosition && styles.notchedValue, { color: card.accentColor }]}
+            style={[styles.value, notchPosition && styles.notchedValue, dashboardLayout && styles.smValue, isCompactDashboard && styles.smValuePhone, { color: card.accentColor }]}
           >
-            {card.value}
+            {dashboardLayout && card.value === '-' ? '—' : card.value}
           </Text>
           {card.subtitle ? (
             <Text numberOfLines={1} style={styles.subtitle}>
@@ -163,6 +173,24 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
     </Pressable>
   );
 });
+
+export function RankBlock({ rank, compact = false }: { rank: number | null; compact?: boolean }) {
+  return (
+    <View accessible accessibilityLabel={`Your rank: ${rank ?? 'unavailable'}`} style={[styles.rankBlock, compact && styles.rankBlockPhone]}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%" viewBox="0 0 280 90" preserveAspectRatio="none">
+          <Path d="M90 90 C190 94 252 76 280 43 L280 90 Z" fill="#F5B92F" />
+          <Path d="M0 0 H280 V33 C190 4 90 50 0 30 Z" fill="#FFFFFF" opacity="0.035" />
+        </Svg>
+      </View>
+      <View style={styles.rankTrophy}><Icon source="trophy" size={compact ? 22 : 38} color="#FBBF24" /></View>
+      <View style={styles.rankBlockCopy}>
+        <Text style={[styles.rankBlockLabel, compact && styles.rankBlockLabelPhone]}>Your Rank</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.rankBlockValue, compact && styles.rankBlockValuePhone]}>{rank == null ? '—' : `#${rank}`}</Text>
+      </View>
+    </View>
+  );
+}
 
 function NotchedCardBackground({
   position,
@@ -189,18 +217,44 @@ function NotchedCardBackground({
   );
 }
 
-export function RankingCircle({ rank, compact = false }: { rank: number | null; compact?: boolean }) {
+export function RankingCircle({ rank, compact = false, prominent = false }: { rank: number | null; compact?: boolean; prominent?: boolean }) {
   return (
-    <View style={[styles.rankCircle, compact && styles.rankCircleCompact]}>
+    <View accessible accessibilityLabel={`Rank: ${rank ?? 'unavailable'}`} style={[styles.rankCircle, compact && styles.rankCircleCompact, prominent && styles.smRank, prominent && compact && styles.smRankCompact]}>
       <View pointerEvents="none" style={[styles.rankCircleGlow, compact && styles.rankCircleGlowCompact]} />
-      <Icon source="trophy-outline" size={compact ? 20 : 24} color="#FFFFFF" />
-      <Text style={[styles.rankCircleLabel, compact && styles.rankCircleLabelCompact]}>RANK</Text>
-      <Text style={[styles.rankCircleValue, compact && styles.rankCircleValueCompact]}>{rank === null ? '-' : `#${rank}`}</Text>
+      <Icon source="trophy-outline" size={prominent ? 30 : compact ? 20 : 24} color="#FFFFFF" />
+      <Text style={[styles.rankCircleLabel, compact && styles.rankCircleLabelCompact, prominent && styles.smRankLabel]}>RANK</Text>
+      <Text style={[styles.rankCircleValue, compact && styles.rankCircleValueCompact, prominent && styles.smRankValue]}>{rank == null ? (prominent ? '—' : '-') : `#${rank}`}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  smCardShell: { width: '100%', minHeight: 112 },
+  smCard: { width: '100%', minHeight: 88, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 14, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  smCardPhone: { minHeight: 46, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10 },
+  smIcon: { position: 'absolute', top: 11, left: 7, width: 20, height: 22, backgroundColor: 'transparent' },
+  smIconPhone: { top: 7, left: 4, width: 17, height: 18 },
+  smContent: { alignItems: 'center', gap: 5 },
+  smContentPhone: { gap: 1 },
+  smCardTitle: { width: '100%', paddingLeft: 22, minHeight: 26, color: theme.colors.text, fontSize: 10, lineHeight: 13, fontWeight: '700' },
+  smCardTitlePhone: { paddingLeft: 18, minHeight: 14, fontSize: 8, lineHeight: 9 },
+  smValue: { fontSize: 26, lineHeight: 32, fontWeight: '800' },
+  smValuePhone: { fontSize: 16, lineHeight: 19 },
+  rankBlock: { flex: 1, width: '100%', minWidth: 0, minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#112041', overflow: 'hidden', shadowColor: '#0F172A', shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  rankBlockPhone: { minHeight: 46, gap: 4, padding: 3, borderRadius: 10 },
+  rankTrophy: { flexShrink: 1 },
+  rankBlockCopy: { minWidth: 0, flexShrink: 1 },
+  rankBlockLabel: { color: '#F1F5FF', fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  rankBlockLabelPhone: { fontSize: 8, lineHeight: 10 },
+  rankBlockValue: { color: '#FBBF24', fontSize: 32, lineHeight: 36, fontWeight: '800' },
+  rankBlockValuePhone: { fontSize: 20, lineHeight: 22 },
+  smScoreCard: { minHeight: 112, paddingHorizontal: 14, borderRadius: 18, shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  smScoreTitle: { fontSize: 10, lineHeight: 14 },
+  smNeutralBadge: { borderColor: '#DCE7E0', backgroundColor: '#F8FAF9' },
+  smRank: { width: 128, height: 128, borderRadius: 64 },
+  smRankCompact: { width: 112, height: 112, borderRadius: 56 },
+  smRankLabel: { fontSize: 10, lineHeight: 14 },
+  smRankValue: { fontSize: 28, lineHeight: 32 },
   card: {
     minWidth: 0,
     minHeight: 60,

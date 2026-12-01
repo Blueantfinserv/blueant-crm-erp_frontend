@@ -4,7 +4,12 @@ export type TodayOverviewIconName =
   | 'account-plus-outline'
   | 'file-document-outline'
   | 'headset'
-  | 'star-four-points-outline';
+  | 'star-four-points-outline'
+  | 'alert-outline'
+  | 'format-list-checks'
+  | 'account-multiple-outline';
+
+export type DashboardTaskFilter = 'Today' | 'Pending' | 'Overdue' | 'Task To Do' | 'Future 3 Days' | 'All Task';
 
 export interface TodayOverviewCard {
   id: string;
@@ -65,6 +70,11 @@ export type SalesActivityCard = SalesSummaryCard | QuickActionsCard;
 
 export type DashboardListPeriod = 'today' | 'thisWeek' | 'thisMonth' | 'lastMonth';
 
+export type DashboardListSelection = {
+  period?: DashboardListPeriod;
+  meetingNumber?: number;
+};
+
 export interface DashboardListItem {
   id: string;
   primaryText: string;
@@ -76,7 +86,7 @@ export interface DashboardListItem {
 }
 
 export interface DashboardListCard {
-  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list';
+  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list';
   title: string;
   icon: TodayOverviewIconName;
   accentColor: string;

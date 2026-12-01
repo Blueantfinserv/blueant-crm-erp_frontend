@@ -53,3 +53,14 @@ export const todayOverviewData: readonly TodayOverviewCard[] = [
     },
   },
 ];
+
+export function smTaskOverviewCards(counts: { today: number; overdue: number; taskToDo: number; future: number; allTasks: number }): readonly TodayOverviewCard[] {
+  return [
+    { ...todayOverviewData[0], value: counts.today },
+    { ...todayOverviewData[1], title: 'Overdue Task', value: counts.overdue, icon: 'alert-outline', accentColor: '#DC2626', iconBackgroundColor: '#FFF1F2', cardBackgroundColor: '#FFF5F6' },
+    { id: 'task-to-do', title: 'Task To Do', value: counts.taskToDo, icon: 'format-list-checks', accentColor: '#0F172A', iconBackgroundColor: '#EFF6FF', cardBackgroundColor: '#F8FAFF' },
+    { id: 'future-3-days', title: 'Future 3 Days', value: counts.future, icon: 'calendar-clock', accentColor: '#EA8800', iconBackgroundColor: '#FFF7ED', cardBackgroundColor: '#FFFAF3' },
+    { id: 'all-task', title: 'All Task', value: counts.allTasks, icon: 'account-multiple-outline', accentColor: '#0062FF', iconBackgroundColor: '#EFF6FF', cardBackgroundColor: '#F4F8FF' },
+    todayOverviewData[4],
+  ];
+}

@@ -5,6 +5,7 @@ type DetailReader = (code: string, signal?: AbortSignal) => Promise<MeetingRespo
 type Dependencies = {
   search: (body: MeetingSearchRequest, page: number, size: number, signal?: AbortSignal) => Promise<PageResponse<MeetingSummary>>;
   searchByDate?: (date: string, signal?: AbortSignal) => Promise<MeetingResponse[]>;
+  verified?: (signal?: AbortSignal) => Promise<MeetingResponse[]>;
   scope: () => string;
 };
 const SEARCH_PAGE_SIZE = 100;
@@ -95,10 +96,44 @@ export const createVerifiedLeadSearch = (deps: Dependencies) => {
       const rows = await deps.searchByDate(fromDate, signal);
       check();
       if (!Array.isArray(rows)) throw new Error('Lead meeting date search response is incomplete.');
+      const statusOf = (record: MeetingResponse) => (record as Detail).verification?.verificationStatus ?? record.verificationStatus;
+      let verifiedByCode = new Map<string, MeetingResponse>();
+      if (rows.some(record => statusOf(record) == null)) {
+        // /by-date may omit PC verification fields. Establish verification by
+        // membership in the existing VERIFIED list, never by meeting completion.
+        let verified: MeetingResponse[];
+        if (deps.verified) {
+          verified = await deps.verified(signal);
+        } else {
+          const body: MeetingSearchRequest = { verificationStatus: 'VERIFIED' };
+          const first = await deps.search(body, 0, SEARCH_PAGE_SIZE, signal);
+          check();
+          if (!Array.isArray(first.content)) throw new Error('Verified lead list is incomplete.');
+          const remaining = await batch(Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, index) => async () => {
+            check();
+            const page = await deps.search(body, index + 1, SEARCH_PAGE_SIZE, signal);
+            check();
+            if (!Array.isArray(page.content)) throw new Error('Verified lead list page is incomplete.');
+            return page.content;
+          }));
+          verified = [...first.content, ...remaining.flat()];
+        }
+        check();
+        if (!Array.isArray(verified)) throw new Error('Verified lead list is incomplete.');
+        verifiedByCode = new Map(verified.filter(record => record.meetingCode && !record.isClientMeeting
+          && (statusOf(record) == null || statusOf(record) === 'VERIFIED')).map(record => [record.meetingCode!, record]));
+      }
       const records = rows.filter(record => {
-        const status = (record as Detail).verification?.verificationStatus ?? record.verificationStatus;
-        if (status === undefined) throw new Error('Lead meeting date search response omitted verification status.');
-        return status === 'VERIFIED';
+        if (!record.meetingCode) throw new Error('Lead meeting identity is missing.');
+        const status = statusOf(record);
+        if (status != null) return status === 'VERIFIED';
+        const verified = verifiedByCode.get(record.meetingCode);
+        if (!verified) return false;
+        if (record.leadId != null && verified.leadId != null && record.leadId !== verified.leadId
+          || record.leadCode && verified.leadCode && record.leadCode !== verified.leadCode) {
+          throw new Error('Lead verification identity mismatch.');
+        }
+        return true;
       }).map(record => ({ ...normalizeVerifiedLeadRecord(record), verificationStatus: 'VERIFIED' as const, isClientMeeting: false }));
       const order = new Map(known.map((record, index) => [record.meetingCode, index]));
       return [...new Map(records.map(record => [record.meetingCode, record])).values()]

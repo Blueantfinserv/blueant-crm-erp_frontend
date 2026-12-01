@@ -1,5 +1,8 @@
 import type { DashboardListItem } from '../types/dashboard';
 import type { ClientMeetingResponse, ClientWorkFollowResponse } from '../../../../types/crm';
+import type { LeadResponse } from '../../../../types/lead';
+import type { MeetingResponse } from '../../../../types/meeting';
+import { meetingTitleOrder } from '../../tasks/taskMappers';
 
 /** Match the API's calendar date without converting it through UTC. */
 export function matchesConductedMeetingDateRange(value: string | undefined, from: string, to: string): boolean {
@@ -13,6 +16,8 @@ export type ConductedMeetingRecord = {
   meetingCode?: string;
   meetingNumber?: number;
   meetingStatus?: string;
+  verificationStatus?: string;
+  verifiedBy?: string;
   meetingConducted?: string;
   meetingDate?: string;
   employeeCode?: string;
@@ -101,6 +106,77 @@ export const mergeConductedMeetings = (...groups: readonly ConductedMeetingRecor
   });
   return [...records.values()].filter(isConductedMeeting);
 };
+
+const leadIdentity = (meeting: ConductedMeetingRecord) => (
+  meeting.leadId !== undefined ? `lead:${meeting.leadId}`
+    : meeting.leadCode?.trim() ? `lead-code:${meeting.leadCode.trim()}`
+      : meeting.clientCode?.trim() ? `client:${meeting.clientCode.trim()}`
+        : meeting.mobileNumber?.replace(/\D/g, '') ? `phone:${meeting.mobileNumber.replace(/\D/g, '')}`
+          : null
+);
+
+export const getLeadsByCompletedMeetingCount = (
+  verifiedMeetings: readonly ConductedMeetingRecord[],
+  completedMeetingCount: number,
+) => {
+  const meetingsByLead = new Map<string, ConductedMeetingRecord[]>();
+  const verified = verifiedMeetings.filter((meeting) => (
+    meeting.verificationStatus === 'VERIFIED' || Boolean(meeting.verifiedBy)
+  ));
+  mergeConductedMeetings(verified).forEach((meeting) => {
+    const key = leadIdentity(meeting);
+    if (!key) return;
+    const meetings = meetingsByLead.get(key) ?? [];
+    meetings.push(meeting);
+    meetingsByLead.set(key, meetings);
+  });
+
+  return [...meetingsByLead.values()]
+    .filter((meetings) => meetings.length === completedMeetingCount)
+    .map((meetings) => meetings.reduce((latest, meeting) => (
+      String(meeting.meetingDate ?? '') > String(latest.meetingDate ?? '') ? meeting : latest
+    )));
+};
+
+export const getCompletedMeetingCounts = (
+  verifiedMeetings: readonly ConductedMeetingRecord[],
+  maxMeetingCount = 10,
+) => Array.from({ length: maxMeetingCount }, (_, index) => (
+  getLeadsByCompletedMeetingCount(verifiedMeetings, index + 1).length
+));
+
+export const getLeadsByNextScheduledMeetingNumber = (
+  actionableMeetings: readonly MeetingResponse[],
+  leads: readonly LeadResponse[],
+  completedMeetingCount: number,
+) => {
+  const seenLeads = new Set<string>();
+  return actionableMeetings.filter((meeting) => {
+    if (meetingTitleOrder(meeting.meetingTitle ?? '') !== completedMeetingCount + 1) return false;
+    const matchingLead = leads.find((lead) => (
+      (meeting.leadId !== undefined && lead.leadId === meeting.leadId)
+      || (Boolean(meeting.leadCode) && lead.leadCode === meeting.leadCode)
+    ));
+    const leadId = matchingLead?.leadId ?? meeting.leadId;
+    const leadCode = matchingLead?.leadCode?.trim() || meeting.leadCode?.trim();
+    const mobileNumber = matchingLead?.mobileNumber?.replace(/\D/g, '')
+      || meeting.mobileNumber?.replace(/\D/g, '');
+    const identity = leadId !== undefined ? `lead:${leadId}`
+      : leadCode ? `lead-code:${leadCode}`
+        : mobileNumber ? `phone:${mobileNumber}` : null;
+    if (!identity || seenLeads.has(identity)) return false;
+    seenLeads.add(identity);
+    return true;
+  });
+};
+
+export const getCompletedMeetingCountsFromScheduledMeetings = (
+  actionableMeetings: readonly MeetingResponse[],
+  leads: readonly LeadResponse[],
+  maxMeetingCount = 10,
+) => Array.from({ length: maxMeetingCount }, (_, index) => (
+  getLeadsByNextScheduledMeetingNumber(actionableMeetings, leads, index + 1).length
+));
 
 export const toConductedMeetingListItem = (
   meeting: ConductedMeetingRecord,

@@ -30,7 +30,8 @@ import type { ModuleItem, ModuleKey, TopTabItem, TopTabKey } from './src/layout/
 import { ComingSoon } from './src/components/ComingSoon';
 import { DashboardListScreen } from './src/modules/salesManager/dashboard/components/DashboardListScreen';
 import { dashboardListsData } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
-import type { DashboardListCard } from './src/modules/salesManager/dashboard/types/dashboard';
+import { meetingNumberListData } from './src/modules/salesManager/dashboard/mock/meetingNumberListData';
+import type { DashboardListCard, DashboardListSelection } from './src/modules/salesManager/dashboard/types/dashboard';
 import { SalesManagerTasksScreen } from './src/modules/salesManager/tasks/SalesManagerTasksScreen';
 import { ClientWorkFollowScreen } from './src/screens/ClientWorkFollowScreen';
 import { ClientMeetingScheduleForm } from './src/components/ClientMeetingScheduleForm';
@@ -63,7 +64,7 @@ type ScreenState =
   | 'coming-soon'
   | NavigationRoute;
 
-type SalesTaskView = 'all-task' | 'task-to-do' | 'today-task' | 'pending-task' | 'future-3-days' | 'all-leads';
+type SalesTaskView = 'all-task' | 'task-to-do' | 'today-task' | 'pending-task' | 'overdue-task' | 'future-3-days' | 'all-leads';
 
 export default function App() {
   useEffect(() => {
@@ -135,6 +136,7 @@ function AppShell() {
   const [activeModule, setActiveModule] = useState<ModuleKey>('sales');
   const [comingSoonModule, setComingSoonModule] = useState<string>('Module');
   const [selectedDashboardListId, setSelectedDashboardListId] = useState<DashboardListCard['id'] | null>(null);
+  const [selectedDashboardListSelection, setSelectedDashboardListSelection] = useState<DashboardListSelection | null>(null);
   const [leadForm, setLeadForm] = useState<{
     type: 'new-lead' | 'meeting';
     lead?: SalesTask;
@@ -221,6 +223,7 @@ function AppShell() {
     clientCreatedService.reset();
     setFollowups(defaultFollowupItems);
     setSelectedDashboardListId(null);
+    setSelectedDashboardListSelection(null);
     setSelectedSalesTask(null);
     setClientMeetingTask(null);
     clientHistoryReloadCycle.current = undefined;
@@ -347,7 +350,7 @@ function AppShell() {
       { key: 'today-task', label: "Today's Task" },
       { key: 'pending-task', label: 'Pending Task' },
       { key: 'future-3-days', label: 'Future 3 Days' },
-      { key: 'all-leads', label: 'All Prospects' },
+      ...(backendRole === 'SALES_MANAGER' ? [] : [{ key: 'all-leads', label: 'All Prospects' }]),
       ...(backendRole === 'RELATIONSHIP_MANAGER' || backendRole === 'SALES_COORDINATOR' ? [{ key: 'all-clients', label: 'All Clients' }] : []),
       { key: 'profile', label: 'My Profile' },
     ] as const;
@@ -432,7 +435,8 @@ function AppShell() {
               allTaskMode={salesTaskView === 'all-task'}
               taskToDoMode={salesTaskView === 'task-to-do'}
               todaysTaskMode={salesTaskView === 'today-task'}
-              pendingTaskMode={salesTaskView === 'pending-task'}
+              pendingTaskMode={salesTaskView === 'pending-task' || salesTaskView === 'overdue-task'}
+              overdueTaskMode={salesTaskView === 'overdue-task'}
               future3DaysTaskMode={salesTaskView === 'future-3-days'}
               allLeadsMode={salesTaskView === 'all-leads'}
               onCreateNewLead={() => setLeadForm({ type: 'new-lead' })}
@@ -498,13 +502,14 @@ function AppShell() {
               user={auth.user}
               onMenuItemPress={(item) => navigate(item.route)}
               onLogout={() => runAction(() => auth.logout(), 'login')}
-              onOpenDashboardList={(listId) => {
+              onOpenDashboardList={(listId, selection) => {
                 setSelectedDashboardListId(listId);
+                setSelectedDashboardListSelection(selection ?? null);
                 navigate('dashboard-list');
               }}
               onOpenTaskFilter={(filter) => {
-                setSalesTaskView(filter === 'Today' ? 'today-task' : 'pending-task');
-                setSalesTaskFilter(filter);
+                setSalesTaskView(filter === 'Today' ? 'today-task' : filter === 'Pending' ? 'pending-task' : filter === 'Overdue' ? 'overdue-task' : filter === 'Task To Do' ? 'task-to-do' : filter === 'Future 3 Days' ? 'future-3-days' : 'all-task');
+                if (filter === 'Today' || filter === 'Pending' || filter === 'Future 3 Days') setSalesTaskFilter(filter);
                 setSalesTaskScreenKey((current) => current + 1);
                 navigate('leads');
               }}
@@ -515,18 +520,23 @@ function AppShell() {
           { salesMenu: true, scrollable: experience !== 'SALES_COORDINATOR' && experience !== 'CRM_ONBOARDING' }
         );
       case 'dashboard-list': {
-        const selectedList = dashboardListsData.find((list) => list.id === selectedDashboardListId);
+        const selectedList = selectedDashboardListId === 'meeting-number-list'
+          ? meetingNumberListData
+          : dashboardListsData.find((list) => list.id === selectedDashboardListId);
         if (!selectedList) {
           return null;
         }
 
         return renderShell(
           <DashboardListScreen
+            key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
             list={selectedList}
             includeClientMeetings={auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR'}
             userName={auth.user?.fullName ?? 'Salesperson'}
             userId={typeof auth.user?.id === 'number' ? auth.user.id : undefined}
             employeeCode={auth.user?.employeeId}
+            initialPeriod={selectedDashboardListSelection?.period}
+            meetingNumber={selectedDashboardListSelection?.meetingNumber}
             onBack={goBack}
           />,
           { salesMenu: true, scrollable: false, onModulePress: (module) => { setActiveModule(module.key); navigate('dashboard'); } }
@@ -554,7 +564,8 @@ function AppShell() {
               allTaskMode={salesTaskView === 'all-task'}
               taskToDoMode={salesTaskView === 'task-to-do'}
               todaysTaskMode={salesTaskView === 'today-task'}
-              pendingTaskMode={salesTaskView === 'pending-task'}
+              pendingTaskMode={salesTaskView === 'pending-task' || salesTaskView === 'overdue-task'}
+              overdueTaskMode={salesTaskView === 'overdue-task'}
               future3DaysTaskMode={salesTaskView === 'future-3-days'}
               allLeadsMode={salesTaskView === 'all-leads'}
               onCreateNewLead={() => setLeadForm({ type: 'new-lead' })}
@@ -618,7 +629,7 @@ function AppShell() {
       default:
         return null;
     }
-  }, [coordinatorTab, viewportWidth, activeModule, activeTab, auth, backendRole, comingSoonModule, experience, followups, message, salesTaskFilter, salesTaskScreenKey, salesTaskView, screen, selectedDashboardListId, selectedSalesTask]);
+  }, [coordinatorTab, viewportWidth, activeModule, activeTab, auth, backendRole, comingSoonModule, experience, followups, message, salesTaskFilter, salesTaskScreenKey, salesTaskView, screen, selectedDashboardListId, selectedDashboardListSelection, selectedSalesTask]);
 
   return (
     <SafeAreaView style={[styles.root, isDark && Platform.OS !== 'web' && styles.rootDark]}>

@@ -40,7 +40,7 @@ function runner() {
     if (name.endsWith('/LeadSearchService')) return { leadSearchService: leads };
     if (name.endsWith('/MeetingService')) return { meetingService: meetings };
     if (name.endsWith('/LeadService')) return { leadService: { getState: () => ({}), subscribe: () => () => {} } };
-    if (name.endsWith('/ClientHistoryService')) return { clientHistoryService: {subscribeInvalidatedHistory:()=>()=>{}} };
+    if (name.endsWith('/ClientHistoryService')) return { clientHistoryService: {subscribeInvalidatedHistory:()=>()=>{},subscribeClientChange:()=>()=>{}} };
     if (name === '../clientTaskData') return { loadClientTaskQueue: options => { const request = deferred(); clients.push({ request, options }); return request.promise; } };
     return local(name);
   }, exports);
@@ -149,6 +149,53 @@ test('virtualized rows preserve all records, duplicate identities, complete sear
   const { filterSalesTasks } = local('../taskFilters');
   const filtered = filterSalesTasks({ tasks: records, allLeadTasks: [], allTaskMode: true, allTaskFilter: 'All Task', search: 'Client 750' });
   assert.deepEqual(exports.buildTaskRows(filtered, 3).flatMap(row => row.tasks ?? []), [records[750]]);
+});
+
+test('opening a large task list uses per-client meeting indexes and preserves prior meeting details', () => {
+  const r = runner();
+  const count = 500;
+  const leads = Array.from({ length: count }, (_, index) => ({
+    leadId: index + 1,
+    leadCode: `L${index + 1}`,
+    clientName: `Client ${index + 1}`,
+  }));
+  const meetings = leads.flatMap((lead, index) => [
+    {
+      id: index * 2 + 1,
+      meetingCode: `M${index + 1}-1`,
+      leadId: lead.leadId,
+      leadCode: lead.leadCode,
+      meetingNumber: 1,
+      meetingDate: '2026-11-10',
+      meetingStatus: 'COMPLETED',
+      verificationStatus: 'VERIFIED',
+      address: `Prior location ${index + 1}`,
+      latitude: 12,
+      longitude: 77,
+    },
+    {
+      id: index * 2 + 2,
+      meetingCode: `M${index + 1}-2`,
+      leadId: lead.leadId,
+      leadCode: lead.leadCode,
+      meetingNumber: 2,
+      meetingDate: '2026-12-02',
+      meetingStatus: 'SCHEDULED',
+      meetingType: 'FOLLOW_UP',
+    },
+  ]);
+  r.leads.set({ leads, isLoading: false, error: null });
+  r.meetings.set({ meetings, isLoading: false, error: null });
+
+  const started = performance.now();
+  const result = r.render(true);
+  const elapsed = performance.now() - started;
+  const taskList = result.filteredTasks;
+
+  assert.equal(taskList.length, count);
+  assert.ok(elapsed < 600, `task-list derivation took ${elapsed.toFixed(1)} ms`);
+  assert.equal(taskList[0].lastUpdatedAt, '2026-11-10');
+  assert.equal(taskList[0].locationText, 'Prior location 1');
 });
 
 test('App keeps the same keyed RM/SC list during Details and leaves SM on its existing route', () => {
