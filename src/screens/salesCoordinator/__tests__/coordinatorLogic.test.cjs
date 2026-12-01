@@ -141,11 +141,23 @@ const pure = createLoader();
 const utils = pure('coordinatorUtils');
 const forms = pure('coordinatorForms');
 const filters = pure('coordinatorFilters');
+const coordinatorConstants = pure('coordinatorConstants');
 
 test('conducted filter matches exact status and supports multiple choices', () => {
   const rows = [{ meetingCode: 'yes', meetingConducted: 'CONDUCTED' }, { meetingCode: 'no', meetingConducted: 'NOT_CONDUCTED' }];
   assert.deepEqual(filters.filterMeetingRecords(rows, { meetingConducted: 'CONDUCTED' }).map(r => r.meetingCode), ['yes']);
   assert.equal(filters.filterMeetingRecords(rows, { meetingConducted: 'CONDUCTED|NOT_CONDUCTED' }).length, 2);
+});
+test('verified Joined filter offers Self and Someone and matches legacy Someone values', () => {
+  const rows = [
+    { meetingCode: 'self', aloneWith: 'SELF' },
+    { meetingCode: 'someone', aloneWith: 'SOMEONE' },
+    { meetingCode: 'someone-else', meetingWith: 'SOMEONE_ELSE' },
+    { meetingCode: 'with-someone', meetingWith: 'WITH_SOMEONE' },
+  ];
+  assert.deepEqual(coordinatorConstants.VERIFIED_FILTER_OPTIONS.aloneWith, ['Self', 'Someone']);
+  assert.deepEqual(filters.filterMeetingRecords(rows, { aloneWith: 'Self' }).map(row => row.meetingCode), ['self']);
+  assert.deepEqual(filters.filterMeetingRecords(rows, { aloneWith: 'Someone' }).map(row => row.meetingCode), ['someone', 'someone-else', 'with-someone']);
 });
 test('date range, employee name and role filters keep existing boundaries', () => {
   const rows = [{ meetingCode: 'a', meetingDate: '2026-10-01', employeeName: 'Rajat Gupta', employeeRole: 'SALES_MANAGER' },

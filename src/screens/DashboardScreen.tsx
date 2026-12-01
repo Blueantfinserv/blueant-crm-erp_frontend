@@ -19,6 +19,7 @@ import { SalesActivitySection } from '../modules/salesManager/dashboard/componen
 import { salesActivityData } from '../modules/salesManager/dashboard/mock/salesActivityData';
 import { MeetingStatusTrendsSection } from '../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
 import { buildMeetingTrends } from '../modules/salesManager/dashboard/meetingTrends';
+import type { MeetingStatusCategory } from '../modules/salesManager/dashboard/meetingTrends';
 import { LeadMeetingPerformanceSection } from '../modules/salesManager/dashboard/components/LeadMeetingPerformanceSection';
 import { DashboardListsSection } from '../modules/salesManager/dashboard/components/DashboardListsSection';
 import { dashboardListsData } from '../modules/salesManager/dashboard/mock/dashboardListsData';
@@ -51,6 +52,7 @@ type Props = {
   dashboardState?: 'loading' | 'success' | 'empty' | 'error';
   onRetryDashboard?: () => void;
   onOpenDashboardList?: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
+  onOpenMeetingStatus?: (category: MeetingStatusCategory) => void;
   onOpenTaskFilter?: (filter: DashboardTaskFilter) => void;
   experience: FrontendExperience;
 };
@@ -62,7 +64,7 @@ const insightCards = [
   'Reserved for future portfolio health widgets and exception monitoring panels.',
 ];
 
-export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuItems, experience, dashboardState = 'success', onRetryDashboard = () => {}, onOpenDashboardList = () => {}, onOpenTaskFilter = () => {} }: Props) {
+export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuItems, experience, dashboardState = 'success', onRetryDashboard = () => {}, onOpenDashboardList = () => {}, onOpenMeetingStatus = () => {}, onOpenTaskFilter = () => {} }: Props) {
   const { width } = useWindowDimensions();
   const isCompactAnalyticsLayout = width < 768;
   const period = 'Current Week';
@@ -362,7 +364,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
                     meetingError={leadMeetingPerformance.meetingError}
                     onOpenList={onOpenDashboardList}
                   />
-                  {meetingTrends ? <MeetingStatusTrendsSection data={meetingTrends} /> : null}
+                  {meetingTrends ? <MeetingStatusTrendsSection data={meetingTrends} onSelectStatus={onOpenMeetingStatus} /> : null}
                 </>
               ) : (
                 <>

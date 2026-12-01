@@ -29,7 +29,7 @@ import { AppShell as ErpShell } from './src/layout/AppShell';
 import type { ModuleItem, ModuleKey, TopTabItem, TopTabKey } from './src/layout/navigationTypes';
 import { ComingSoon } from './src/components/ComingSoon';
 import { DashboardListScreen } from './src/modules/salesManager/dashboard/components/DashboardListScreen';
-import { dashboardListsData } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
+import { dashboardListsData, meetingStatusListCard } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
 import { meetingNumberListData } from './src/modules/salesManager/dashboard/mock/meetingNumberListData';
 import type { DashboardListCard, DashboardListSelection } from './src/modules/salesManager/dashboard/types/dashboard';
 import { SalesManagerTasksScreen } from './src/modules/salesManager/tasks/SalesManagerTasksScreen';
@@ -250,7 +250,9 @@ function AppShell() {
     }
     if (auth.isAuthenticated && auth.user?.role) {
       if (screen === 'splash' || screen === 'login') {
-        setScreen(isSalesWorkspaceExperience(experience) ? 'leads' : 'dashboard');
+        setScreen(auth.user.role === 'SALES_MANAGER'
+          ? 'dashboard'
+          : isSalesWorkspaceExperience(experience) ? 'leads' : 'dashboard');
       }
       return;
     }
@@ -289,6 +291,28 @@ function AppShell() {
     if (previous) {
       setScreen(previous);
     }
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || screen !== 'dashboard-list'
+      || !selectedDashboardListSelection?.meetingStatusCategory) return;
+    const handleBrowserBack = () => {
+      setSelectedDashboardListId(null);
+      setSelectedDashboardListSelection(null);
+      goBack();
+    };
+    window.addEventListener('popstate', handleBrowserBack);
+    return () => window.removeEventListener('popstate', handleBrowserBack);
+  }, [screen, selectedDashboardListSelection?.meetingStatusCategory]);
+
+  const backFromMeetingStatusList = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.history.state?.meetingStatusListing) {
+      window.history.back();
+      return;
+    }
+    setSelectedDashboardListId(null);
+    setSelectedDashboardListSelection(null);
+    goBack();
   };
 
   const openLegalPage = (next: LegalPageKind) => {
@@ -507,6 +531,14 @@ function AppShell() {
                 setSelectedDashboardListSelection(selection ?? null);
                 navigate('dashboard-list');
               }}
+              onOpenMeetingStatus={(category) => {
+                setSelectedDashboardListId('meeting-status-list');
+                setSelectedDashboardListSelection({ meetingStatusCategory: category });
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.history.pushState({ meetingStatusListing: true }, '', window.location.href);
+                }
+                navigate('dashboard-list');
+              }}
               onOpenTaskFilter={(filter) => {
                 setSalesTaskView(filter === 'Today' ? 'today-task' : filter === 'Pending' ? 'pending-task' : filter === 'Overdue' ? 'overdue-task' : filter === 'Task To Do' ? 'task-to-do' : filter === 'Future 3 Days' ? 'future-3-days' : 'all-task');
                 if (filter === 'Today' || filter === 'Pending' || filter === 'Future 3 Days') setSalesTaskFilter(filter);
@@ -522,7 +554,9 @@ function AppShell() {
       case 'dashboard-list': {
         const selectedList = selectedDashboardListId === 'meeting-number-list'
           ? meetingNumberListData
-          : dashboardListsData.find((list) => list.id === selectedDashboardListId);
+          : selectedDashboardListId === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory
+            ? meetingStatusListCard(selectedDashboardListSelection.meetingStatusCategory)
+            : dashboardListsData.find((list) => list.id === selectedDashboardListId);
         if (!selectedList) {
           return null;
         }
@@ -532,12 +566,12 @@ function AppShell() {
             key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
             list={selectedList}
             includeClientMeetings={auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR'}
-            userName={auth.user?.fullName ?? 'Salesperson'}
             userId={typeof auth.user?.id === 'number' ? auth.user.id : undefined}
             employeeCode={auth.user?.employeeId}
             initialPeriod={selectedDashboardListSelection?.period}
             meetingNumber={selectedDashboardListSelection?.meetingNumber}
-            onBack={goBack}
+            meetingStatusCategory={selectedDashboardListSelection?.meetingStatusCategory}
+            onBack={selectedDashboardListSelection?.meetingStatusCategory ? backFromMeetingStatusList : goBack}
           />,
           { salesMenu: true, scrollable: false, onModulePress: (module) => { setActiveModule(module.key); navigate('dashboard'); } }
         );

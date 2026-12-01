@@ -165,7 +165,7 @@ test('custom date retains older conducted records and filters without reloading 
   assert.match(source, /if \(period === 'custom'\) return matchesConductedMeetingDateRange\(item.dateValue, customRange.from, customRange.to\)/);
   assert.match(source, /setCustomRange\(draftRange\); setPeriod\('custom'\); setCalendarOpen\(false\)/);
   assert.match(source, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
-  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, list.id, meetingNumber, showRemovedLeads, userId\]\)/);
+  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingStatusCategory, showRemovedLeads, userId\]\)/);
 });
 
 test('conducted rows use scoped history while meeting-number lists use scheduled badges', () => {
@@ -180,6 +180,12 @@ test('conducted rows use scoped history while meeting-number lists use scheduled
   assert.match(source, /clientHistoryService\.getSnapshot\(code\)\.history/);
   assert.match(source, /onProgress:\s*\(progress\)/);
   assert.match(source, /getConductedMeetingSource\(\)/);
+});
+
+test('dashboard list headings are compact and omit helper lines', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
+  assert.doesNotMatch(source, /PERSONAL ACTIVITY|Activity assigned to|Leads with Meeting/);
+  assert.match(source, /compactTitle: \{ fontSize: 14, lineHeight: 18/);
 });
 
 test('SM conducted list includes verified history absent from the queue without accessing client history', async () => {
@@ -229,6 +235,11 @@ test('SM conducted list includes verified history absent from the queue without 
     './conductedMeetingList': exportedFunctions,
     './clientConversionDate': {},
     '../../tasks/taskMeetingSelectors': {},
+    '../meetingTrends': { buildMeetingStatusLeadGroups: () => null },
+    '../meetingStatusListUtils': {
+      filterMeetingStatusListItems: items => items,
+      paginateMeetingStatusListItems: items => ({ items, currentPage: 0, totalPages: 1 }),
+    },
   };
   const screen = {};
   new Function('require', 'exports', compiled)(name => {

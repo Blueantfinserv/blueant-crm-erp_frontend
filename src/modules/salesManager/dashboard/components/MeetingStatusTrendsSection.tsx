@@ -1,8 +1,8 @@
 import { memo, useId } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import type { MeetingTrends, MonthlyTrend } from '../meetingTrends';
+import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend } from '../meetingTrends';
 
 const dash = '\u2014';
 function Trend({ title, icon, color, data, compact, stacked = false }: {
@@ -34,26 +34,44 @@ function Trend({ title, icon, color, data, compact, stacked = false }: {
   </View>;
 }
 
-export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSection({ data }: { data: MeetingTrends }) {
+export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSection({
+  data,
+  onSelectStatus,
+}: {
+  data: MeetingTrends;
+  onSelectStatus?: (category: MeetingStatusCategory) => void;
+}) {
   const { width } = useWindowDimensions();
   const stacked = width < 1024, mobile = width < 768, compact = width < 1200;
-  const tiles = [
-    { label: 'Twice Met', value: data.status.twice, icon: 'check-circle', color: '#1266F1', background: '#F0F6FF', border: '#C6DAFF', wave: '#77AEFF' },
-    { label: 'Once Met', value: data.status.once, icon: 'calendar-check-outline', color: '#8754F7', background: '#F5F0FF', border: '#DFD1FF', wave: '#BB97FF' },
-    { label: 'Not Met', value: data.status.notMet, icon: 'close-circle', color: '#EF4444', background: '#FFF3F3', border: '#FFD6D9', wave: '#FFA5AC' },
+  const tiles: { key: MeetingStatusCategory; label: string; value: number | null; icon: string; color: string; background: string; border: string; wave: string }[] = [
+    { key: 'twice', label: 'Twice Met', value: data.status.twice, icon: 'check-circle', color: '#1266F1', background: '#F0F6FF', border: '#C6DAFF', wave: '#77AEFF' },
+    { key: 'once', label: 'Once Met', value: data.status.once, icon: 'calendar-check-outline', color: '#8754F7', background: '#F5F0FF', border: '#DFD1FF', wave: '#BB97FF' },
+    { key: 'notMet', label: 'Not Met', value: data.status.notMet, icon: 'close-circle', color: '#EF4444', background: '#FFF3F3', border: '#FFD6D9', wave: '#FFA5AC' },
   ];
   return <View style={[styles.row, stacked && styles.stacked]}>
     <View style={[styles.card, stacked ? styles.fullCard : styles.statusCard, compact && styles.compactCard]}>
       <View style={styles.parentHeading}><Icon source="clock-outline" size={21} color="#1245B9" /><Text accessibilityRole="header" style={styles.parentTitle}>Last 30 Days {dash} Meeting Status</Text></View>
       <View style={[styles.tiles, mobile && styles.mobileTiles]}>{tiles.map(tile => {
         return <View key={tile.label} style={styles.tileSlot}>
-          <View style={[styles.tile, mobile && styles.mobileTile, { backgroundColor: tile.background, borderColor: tile.border }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${tile.label}: ${tile.value ?? 'unavailable'} ${tile.value === 1 ? 'lead' : 'leads'} in the last 30 days`}
+          accessibilityState={{ disabled: !onSelectStatus || tile.value === null }}
+          disabled={!onSelectStatus || tile.value === null}
+          onPress={() => onSelectStatus?.(tile.key)}
+          style={({ pressed }) => [
+            styles.tile,
+            mobile && styles.mobileTile,
+            { backgroundColor: tile.background, borderColor: tile.border },
+            pressed && styles.tilePressed,
+          ]}
+        >
             <Svg pointerEvents="none" style={styles.wave} width="100%" height={27} viewBox="0 0 100 27" preserveAspectRatio="none"><Path d="M0 13 Q25 2 50 14 T100 12 L100 27 H0 Z" fill={tile.wave} /></Svg>
             <View style={[styles.tileCopy, mobile && styles.mobileTileCopy]}><Icon source={tile.icon} size={mobile ? 18 : 21} color={tile.color} />
               <Text style={styles.tileLabel}>{tile.label}</Text>
               <Text style={[styles.tileCount, mobile && styles.mobileTileCount]}>{tile.value === null ? dash : tile.value.toLocaleString('en-IN')}</Text>
             </View>
-          </View>
+        </Pressable>
         </View>;
       })}</View>
     </View>
@@ -79,6 +97,7 @@ const styles = StyleSheet.create({
   tileSlot: { flex: 1, minWidth: 0 },
   tile: { width: '100%', height: 112, borderWidth: 1, borderRadius: 15, overflow: 'hidden', transform: [{ skewX: '-8deg' }], shadowColor: '#7391CD', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 3 },
   mobileTile: { height: 87 },
+  tilePressed: { opacity: 0.82, transform: [{ skewX: '-8deg' }, { scale: 0.98 }] },
   mobileTileCopy: { gap: 0, paddingBottom: 9 },
   mobileTileCount: { fontSize: 22, lineHeight: 25 },
   tileCopy: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingBottom: 13, transform: [{ skewX: '8deg' }] },

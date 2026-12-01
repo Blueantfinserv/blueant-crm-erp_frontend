@@ -11,6 +11,12 @@ import { InlineCalendar } from './CoordinatorCalendars';
 import { State } from './CoordinatorControls';
 
 const isTestEmployeeName = (name: string) => ['test rm', 'test sc'].includes(name.trim().toLowerCase());
+const joinedOption = (value: string) => {
+  const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (normalized === 'SELF') return 'Self';
+  if (['SOMEONE', 'SOMEONE_ELSE', 'WITH_SOMEONE'].includes(normalized)) return 'Someone';
+  return '';
+};
 
 export function MeetingTableHeader({ verified = false, taskOnly = false, hideMeetingDate = false, records, filters, onFiltersChange, loadAssignedEmployeeNames }: { verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; records: readonly MeetingResponse[]; filters: MeetingColumnFilter; onFiltersChange: React.Dispatch<React.SetStateAction<MeetingColumnFilter>>; loadAssignedEmployeeNames?: (onDirectoryNames?: (names: string[]) => void) => Promise<string[]> }) {
   const [openFilter, setOpenFilter] = useState<keyof MeetingColumnFilter | null>(null);
@@ -28,7 +34,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     : verified ? FILTER_COLUMNS.filter((column) => column.key !== 'leadStatus') : FILTER_COLUMNS)
     .filter((column) => !hideMeetingDate || column.key !== 'meetingDate'), [hideMeetingDate, taskOnly, verified]);
   const dropdownKeys: (keyof MeetingColumnFilter)[] = taskOnly ? ['employeeName', 'employeeRole'] : verified
-    ? ['employeeName', 'employeeRole', 'meetingTitle', 'meetingConducted', 'meetingDate']
+    ? ['employeeName', 'employeeRole', 'meetingTitle', 'meetingConducted', 'meetingDate', 'aloneWith']
     : ['employeeName', 'employeeRole', 'meetingTitle', 'leadStatus', 'meetingConducted'];
   const optionsByColumn = useMemo(() => {
     const options = new Map<keyof MeetingColumnFilter, string[]>();
@@ -37,9 +43,10 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       const currentValues = records.map(record => String(
         key === 'meetingTitle' ? record.isClientMeeting ? 'Client Meeting' : record.meetingTitle ?? record.meetingType ?? ''
           : key === 'employeeRole' ? meetingRole(record)
+            : key === 'aloneWith' ? record.aloneWith ?? record.meetingWith ?? ''
             : record[key as keyof MeetingResponse] ?? '',
-      )).filter(Boolean);
-      const selectedValues = (filters[key] ?? '').split('|').filter(value => Boolean(value)
+      )).map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(Boolean);
+      const selectedValues = (filters[key] ?? '').split('|').map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(value => Boolean(value)
         && !(key === 'employeeName' && isTestEmployeeName(value))
         && !(key === 'employeeName' && !verified && !taskOnly));
       const knownValues = verified ? [
@@ -101,7 +108,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     const query = choiceSearch.trim();
     const matching = options.filter(option => option.toLowerCase().includes(query.toLowerCase()));
     // Role is an enum, unlike an employee-name search. Do not submit free text.
-    if (openFilter === 'employeeRole') return matching;
+    if (openFilter === 'employeeRole' || openFilter === 'aloneWith') return matching;
     return options.some(option => option.toLowerCase() === query.toLowerCase())
       || (openFilter === 'employeeName' && isTestEmployeeName(query))
       ? matching
@@ -119,10 +126,10 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       {!taskOnly ? <Pressable onPress={() => onFiltersChange({})} style={[styles.clearFilters, verified && styles.verifiedActionColumn]}><Text style={styles.clearFiltersText}>Clear</Text></Pressable> : null}
     </View>
     {openFilter ? <Modal transparent visible animationType="fade" onRequestClose={() => setOpenFilter(null)}><Pressable style={styles.filterBackdrop} onPress={() => setOpenFilter(null)}><Pressable style={styles.filterPopover} onPress={() => undefined}>
-      <View style={styles.filterPopoverTitle}><View><Text style={styles.filterPopoverTitleText}>{dateFilterOpen ? 'MEETING DATE RANGE' : columns.find((column) => column.key === openFilter)?.label}</Text><Text style={styles.filterPopoverHint}>{dateFilterOpen ? 'Choose a start and end date' : verified ? 'Select values or type any value' : 'Select one or more values'}</Text></View><Pressable onPress={() => setOpenFilter(null)}><Icon source="close" size={18} color="#64748B" /></Pressable></View>
+      <View style={styles.filterPopoverTitle}><View><Text style={styles.filterPopoverTitleText}>{dateFilterOpen ? 'MEETING DATE RANGE' : columns.find((column) => column.key === openFilter)?.label}</Text><Text style={styles.filterPopoverHint}>{dateFilterOpen ? 'Choose a start and end date' : openFilter === 'aloneWith' ? 'Select Self or Someone' : verified ? 'Select values or type any value' : 'Select one or more values'}</Text></View><Pressable onPress={() => setOpenFilter(null)}><Icon source="close" size={18} color="#64748B" /></Pressable></View>
       {dateFilterOpen
         ? <View style={styles.dateRangeFields}>{(['from', 'to'] as const).map((target) => <View key={target}><Text style={styles.dateRangeLabel}>{target === 'from' ? 'From date' : 'To date'}</Text><Pressable onPress={() => setDateTarget(target)} style={styles.datePickerButton}><Icon source="calendar-outline" size={16} color="#3156C8" /><Text style={styles.datePickerText}>{dateRange[target] || 'Choose date'}</Text></Pressable></View>)}{dateTarget ? <InlineCalendar value={dateRange[dateTarget]} onSelect={(value) => { setDateRange((current) => ({ ...current, [dateTarget]: value })); setDateTarget(null); }} /> : null}</View>
-        : <>{verified ? <TextInput value={choiceSearch} onChangeText={setChoiceSearch} placeholder="Search or type a value" placeholderTextColor="#94A3B8" autoCapitalize="words" autoCorrect={false} style={styles.filterSearchInput} /> : null}{openFilter === 'employeeName' && directoryLoading ? <Text style={styles.filterPopoverHint}>Loading verified assigned employee names...</Text> : null}{openFilter === 'employeeName' && directoryError ? <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text> : null}<ScrollView style={styles.filterChoices}>{visibleChoices.map((option) => { const checked = draftChoices.includes(option); const custom = verified && !optionsFor(openFilter).some(value => value.toLowerCase() === option.toLowerCase()); return <Pressable key={option} onPress={() => setDraftChoices((items) => checked ? items.filter((item) => item !== option) : [...items, option])} style={[styles.filterChoice, checked && styles.filterChoiceSelected]}><View style={[styles.filterCheckbox, checked && styles.filterCheckboxSelected]}>{checked ? <Icon source="check" size={13} color="#FFFFFF" /> : null}</View><Text style={[styles.filterChoiceText, checked && styles.filterChoiceTextSelected]}>{custom ? `Use "${option}"` : option.replace(/_/g, ' ')}</Text></Pressable>; })}</ScrollView></>}
+        : <>{verified && openFilter !== 'aloneWith' ? <TextInput value={choiceSearch} onChangeText={setChoiceSearch} placeholder="Search or type a value" placeholderTextColor="#94A3B8" autoCapitalize="words" autoCorrect={false} style={styles.filterSearchInput} /> : null}{openFilter === 'employeeName' && directoryLoading ? <Text style={styles.filterPopoverHint}>Loading verified assigned employee names...</Text> : null}{openFilter === 'employeeName' && directoryError ? <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text> : null}<ScrollView style={styles.filterChoices}>{visibleChoices.map((option) => { const checked = draftChoices.includes(option); const custom = verified && !optionsFor(openFilter).some(value => value.toLowerCase() === option.toLowerCase()); return <Pressable key={option} onPress={() => setDraftChoices((items) => checked ? items.filter((item) => item !== option) : [...items, option])} style={[styles.filterChoice, checked && styles.filterChoiceSelected]}><View style={[styles.filterCheckbox, checked && styles.filterCheckboxSelected]}>{checked ? <Icon source="check" size={13} color="#FFFFFF" /> : null}</View><Text style={[styles.filterChoiceText, checked && styles.filterChoiceTextSelected]}>{custom ? `Use "${option}"` : option.replace(/_/g, ' ')}</Text></Pressable>; })}</ScrollView></>}
       <View style={styles.filterActions}>
         <Pressable onPress={() => dateFilterOpen ? setDateRange({ from: '', to: '' }) : setDraftChoices([])} style={styles.filterReset}><Text style={styles.filterResetText}>Clear</Text></Pressable>
         <Pressable onPress={() => { onFiltersChange((current) => ({ ...current, [openFilter]: dateFilterOpen ? (dateRange.from || dateRange.to ? `range:${dateRange.from},${dateRange.to}` : '') : draftChoices.join('|') })); setOpenFilter(null); }} style={styles.filterApply}><Text style={styles.filterApplyText}>Apply</Text></Pressable>

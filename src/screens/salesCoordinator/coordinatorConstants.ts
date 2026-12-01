@@ -115,5 +115,6 @@ export const VERIFIED_FILTER_OPTIONS = {
   employeeName: ['Divya Gupta', 'Monika Soni'],
   meetingTitle: ['Intro Meeting', '1st Meeting', '2nd Meeting', '3rd Meeting', '4th Meeting', '5th Meeting', '6th Meeting', '7th Meeting', '8th Meeting', '9th Meeting', '10th Meeting', 'Client Meeting'],
   employeeRole: ['RM', 'SM', 'SC'],
+  aloneWith: ['Self', 'Someone'],
   meetingConducted: ['CONDUCTED', 'NOT_CONDUCTED'],
 } as const;

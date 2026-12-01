@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
-const {buildMeetingTrends:build,periodGrowth}=require('../../meetingTrends.ts');
+const {buildMeetingTrends:build,buildMeetingStatusLeadGroups,periodGrowth}=require('../../meetingTrends.ts');
 const now=new Date(2026,11,1,12);
 const lead=(id,extra={})=>({leadId:id,leadCode:'L'+id,assignedUserId:7,assignedEmployeeCode:'SM7',leadStatus:'WORK_IN_PROGRESS',...extra});
 const meeting=(code,id,date='2026-11-15',extra={})=>({meetingCode:code,leadId:id,leadCode:'L'+id,employeeCode:'SM7',meetingDate:date,verificationStatus:'VERIFIED',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED',...extra});
@@ -14,6 +14,13 @@ test('30-calendar-day status uses distinct leads, exactly two/one/zero, with the
  const result=build(input({leads,meetings}),now);
  assert.deepEqual(result.status,{total:4,twice:1,once:1,notMet:1});
  assert.equal(result.status.twice/result.status.total*100,25);
+ const groups=buildMeetingStatusLeadGroups({leads,meetings,employeeCode:'SM7',userId:7},now);
+ assert.deepEqual(Object.fromEntries(Object.entries(groups).map(([category,records])=>[category,records.map(record=>record.leadId)])),{
+  twice:[1],once:[2],notMet:[3],
+ });
+ assert.equal(groups.twice.length,result.status.twice);
+ assert.equal(groups.once.length,result.status.once);
+ assert.equal(groups.notMet.length,result.status.notMet);
 });
 
 test('last 30 days includes Nov 2 and Dec 1, excludes Nov 1, future, cancelled, not-conducted and rejected rows',()=>{

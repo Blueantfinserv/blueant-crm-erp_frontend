@@ -14,15 +14,18 @@ import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clie
 import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByNextScheduledMeetingNumber } from './conductedMeetingList';
 import { getActionableTaskMeetings, isRemovedLead } from '../../tasks/taskMeetingSelectors';
 import { getClientConversionDate } from './clientConversionDate';
+import { buildMeetingStatusLeadGroups } from '../meetingTrends';
+import type { MeetingStatusCategory } from '../meetingTrends';
+import { paginateMeetingStatusListItems } from '../meetingStatusListUtils';
 
 type Props = {
   list: DashboardListCard;
-  userName: string;
   userId?: number;
   employeeCode?: string;
   includeClientMeetings?: boolean;
   initialPeriod?: DashboardListPeriod;
   meetingNumber?: number;
+  meetingStatusCategory?: MeetingStatusCategory;
   onBack: () => void;
 };
 
@@ -89,7 +92,7 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userName, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, onBack }: Props) {
+export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
@@ -98,7 +101,9 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [liveLeadItems, setLiveLeadItems] = useState(list.items);
   const [showRemovedLeads, setShowRemovedLeads] = useState(false);
-  const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list', 'meeting-number-list'].includes(list.id);
+  const [statusPage, setStatusPage] = useState(0);
+  const isMeetingStatusList = list.id === 'meeting-status-list';
+  const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list', 'meeting-number-list', 'meeting-status-list'].includes(list.id);
   const [loading, setLoading] = useState(isLiveList);
   const liveClientMeetingEntriesRef = useRef(new Map<string, { client: ClientWorkFollowResponse; history: ClientMeetingResponse[] }>());
   const meetingHistoryLoadingRef = useRef(false);
@@ -125,7 +130,27 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
     const validHistoryScope = () => !disposed && historyScope !== null && clientHistoryService.isCurrentScope(historyScope);
     const refresh = () => {
       const leads = leadSearchService.getState().leads;
-      if (list.id === 'lead-collected-list') {
+      if (isMeetingStatusList) {
+        const category = meetingStatusCategory;
+        const groups = category ? buildMeetingStatusLeadGroups({
+          leads,
+          meetings: meetingService.getVerifiedMeetings(),
+          employeeCode,
+          userId,
+          leadsReady: !leadSearchService.getState().isLoading && !leadSearchService.getState().error,
+          meetingsReady: !meetingService.getState().isLoading && !meetingService.getState().error,
+        }) : null;
+        const matchingLeads = groups && category ? groups[category] : [];
+        const meetingCount = category === 'twice' ? 2 : category === 'once' ? 1 : 0;
+        setLiveLeadItems(matchingLeads.map(lead => ({
+          id: lead.uniqueLeadId ?? lead.leadCode ?? String(lead.leadId),
+          primaryText: lead.clientName ?? 'Unnamed prospect',
+          secondaryText: [lead.leadStatus, lead.leadStage].filter(Boolean).join(' · ') || 'Prospect',
+          mobileNumber: lead.mobileNumber ?? lead.alternateMobileNumber,
+          dateLabel: `${meetingCount} valid ${meetingCount === 1 ? 'meeting' : 'meetings'}`,
+          period: 'lastMonth',
+        })));
+      } else if (list.id === 'lead-collected-list') {
         setLiveLeadItems(leads
           .filter((lead) => showRemovedLeads ? isRemovedLead(lead.leadStatus) : !isRemovedLead(lead.leadStatus))
           .map((lead) => toLeadListItem(lead, lead.assignmentDate ?? lead.assignedDate ?? lead.assignedAt)));
@@ -181,14 +206,14 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
         });
         setLiveLeadItems(items);
       }
-      const stateError = list.id === 'meeting-done-list' || list.id === 'meeting-number-list'
-        ? meetingService.getState().error ?? meetingHistoryErrorRef.current
+      const stateError = list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList
+        ? meetingService.getState().error ?? (isMeetingStatusList ? leadSearchService.getState().error : null) ?? meetingHistoryErrorRef.current
         : list.id === 'client-created-list'
           ? clientCreatedService.getState().error
           : leadSearchService.getState().error;
-      const stateLoading = list.id === 'meeting-done-list' || list.id === 'meeting-number-list'
+      const stateLoading = list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList
         ? meetingService.getState().isLoading || meetingHistoryLoadingRef.current
-          || (list.id === 'meeting-number-list' && leadSearchService.getState().isLoading)
+          || ((list.id === 'meeting-number-list' || isMeetingStatusList) && leadSearchService.getState().isLoading)
         : list.id === 'client-created-list'
           ? clientCreatedService.getState().isLoading
           : leadSearchService.getState().isLoading;
@@ -209,10 +234,10 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
         if (history !== undefined) publishHistory(client, history);
       });
     }
-    const unsubscribeLeads = list.id === 'lead-collected-list' || list.id === 'meeting-number-list'
+    const unsubscribeLeads = list.id === 'lead-collected-list' || list.id === 'meeting-number-list' || isMeetingStatusList
       ? leadSearchService.subscribe(refresh) : () => {};
     const unsubscribeMeetings = meetingService.subscribe(
-      list.id === 'meeting-done-list' || list.id === 'meeting-number-list' ? scheduleRefresh : refresh,
+      list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList ? scheduleRefresh : refresh,
     );
     const unsubscribeCreatedClients = list.id === 'client-created-list' ? clientCreatedService.subscribe(refresh) : () => {};
     const unsubscribeClientHistory = list.id === 'meeting-done-list' && includeClientMeetings
@@ -271,6 +296,9 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
     } else if (list.id === 'meeting-number-list') {
       if (!meetingService.getState().timestamp) void meetingService.loadMeetings(refreshCycle);
       if (!leadSearchService.getState().timestamp) void leadSearchService.loadLeads(refreshCycle);
+    } else if (isMeetingStatusList) {
+      if (!meetingService.getState().timestamp && !meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
+      if (!leadSearchService.getState().timestamp && !leadSearchService.getState().isLoading) void leadSearchService.loadLeads(refreshCycle);
     } else if (!leadSearchService.getState().timestamp) {
       void leadSearchService.loadLeads(refreshCycle);
     }
@@ -282,8 +310,8 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
       unsubscribeCreatedClients();
       unsubscribeClientHistory();
     };
-  }, [employeeCode, includeClientMeetings, isLiveList, list.id, meetingNumber, showRemovedLeads, userId]);
-  const visibleItems = useMemo(() => {
+  }, [employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingStatusCategory, showRemovedLeads, userId]);
+  const periodFilteredItems = useMemo(() => {
     if (!showPeriodSelector) return liveLeadItems;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -301,6 +329,13 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
       return date >= lastMonthStart && date <= lastMonthEnd;
     });
   }, [liveLeadItems, period, showPeriodSelector, customRange]);
+  const matchingStatusItems = periodFilteredItems;
+  const statusPageResult = paginateMeetingStatusListItems(matchingStatusItems, statusPage);
+  const safeStatusPage = statusPageResult.currentPage;
+  const statusPageCount = statusPageResult.totalPages;
+  const visibleItems = isMeetingStatusList
+    ? statusPageResult.items
+    : matchingStatusItems;
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -322,16 +357,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
                   <Icon source={list.icon} size={22} color={list.accentColor} />
                 </View>
                 <View style={styles.headingCopy}>
-                  <View style={styles.eyebrowRow}>
-                    <View style={[styles.eyebrowDot, { backgroundColor: list.accentColor }]} />
-                    <Text style={[styles.eyebrowText, { color: list.accentColor }]}>PERSONAL ACTIVITY</Text>
-                  </View>
-                  <Text numberOfLines={1} style={styles.title}>{list.title}</Text>
-                  <Text numberOfLines={1} style={styles.subtitle}>
-                    {list.id === 'meeting-number-list'
-                      ? `Leads with Meeting ${(meetingNumber ?? 0) + 1} scheduled (${meetingNumber ?? 0} completed)`
-                      : `Activity assigned to ${userName}`}
-                  </Text>
+                  <Text numberOfLines={isMeetingStatusList ? 2 : 1} style={[styles.title, isCompactHeader && styles.compactTitle]}>{list.title}</Text>
                 </View>
               </View>
 
@@ -354,7 +380,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
                       ]}
                     >
                       <View style={[styles.periodDot, { backgroundColor: isActive ? '#FFFFFF' : option.color }]} />
-                      <Text style={[styles.periodText, { color: isActive ? '#FFFFFF' : option.color }]}>
+                      <Text style={[styles.periodText, isMobile && styles.mobilePeriodText, { color: isActive ? '#FFFFFF' : option.color }]}>
                         {option.label}
                       </Text>
                     </Pressable>
@@ -372,8 +398,8 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
                     }]}
                   >
                     <Icon source="calendar-month-outline" size={16} color={period === 'custom' ? '#FFFFFF' : '#0F766E'} />
-                    <Text style={[styles.periodText, { color: period === 'custom' ? '#FFFFFF' : '#0F766E' }]}>
-                      {period === 'custom' ? `${customRange.from} – ${customRange.to}` : 'Custom Date Range'}
+                    <Text style={[styles.periodText, isMobile && styles.mobilePeriodText, { color: period === 'custom' ? '#FFFFFF' : '#0F766E' }]}>
+                      {isMobile ? 'Custom' : period === 'custom' ? `${customRange.from} – ${customRange.to}` : 'Custom Date Range'}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -402,7 +428,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
             <Text style={styles.listHeading}>{list.metricLabel}</Text>
           </View>
           <View style={[styles.recordCountBadge, { backgroundColor: `${list.accentColor}14` }]}>
-            <Text style={[styles.listPeriod, { color: list.accentColor }]}>{visibleItems.length} records</Text>
+            <Text style={[styles.listPeriod, { color: list.accentColor }]}>{isMeetingStatusList ? matchingStatusItems.length : visibleItems.length} records</Text>
           </View>
         </View>
 
@@ -412,7 +438,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
               <ActivityIndicator size="small" color={list.accentColor} />
               <Text style={styles.emptyDescription}>Loading records...</Text>
             </View>
-          ) : loadError && !((list.id === 'meeting-done-list' || list.id === 'meeting-number-list') && liveLeadItems.length) ? (
+          ) : loadError && !((list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList) && liveLeadItems.length) ? (
             <View style={styles.emptyState}>
               <Icon source="alert-circle-outline" size={30} color="#DC2626" />
               <Text style={styles.emptyTitle}>Records could not be loaded</Text>
@@ -420,7 +446,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
             </View>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => {
-              const rowColor = rowColors[index % rowColors.length];
+              const rowColor = rowColors[((isMeetingStatusList ? safeStatusPage * 10 : 0) + index) % rowColors.length];
 
               return (
               <View
@@ -437,6 +463,7 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
                 <View style={[styles.recordCopy, isMobile && styles.mobileRecordCopy]}>
                   <Text style={styles.primaryText}>{item.primaryText}</Text>
                   <Text style={styles.secondaryText}>{item.secondaryText}</Text>
+                  {isMeetingStatusList && item.mobileNumber ? <Text style={styles.remarksText}>{item.mobileNumber}</Text> : null}
                   {list.id === 'meeting-done-list' ? <Text numberOfLines={2} style={styles.remarksText}>Remarks: {item.remarks}</Text> : null}
                 </View>
                 <View style={[styles.dateBadge, isMobile && styles.mobileDateBadge, { backgroundColor: rowColor.soft }]}>
@@ -454,6 +481,36 @@ export function DashboardListScreen({ list, userName, userId, employeeCode, incl
             </View>
           )}
         </View>
+        {isMeetingStatusList && matchingStatusItems.length > 0 ? (
+          <View style={styles.statusPagination}>
+            <Text style={styles.statusPaginationText}>
+              Showing {safeStatusPage * 10 + 1}–{Math.min((safeStatusPage + 1) * 10, matchingStatusItems.length)} of {matchingStatusItems.length}
+            </Text>
+            <View style={styles.statusPaginationActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous page"
+                accessibilityState={{ disabled: safeStatusPage === 0 }}
+                disabled={safeStatusPage === 0}
+                onPress={() => setStatusPage(current => Math.max(0, current - 1))}
+                style={[styles.statusPageButton, safeStatusPage === 0 && styles.statusPageButtonDisabled]}
+              >
+                <Text style={styles.statusPageButtonText}>Previous</Text>
+              </Pressable>
+              <Text style={styles.statusPaginationText}>{safeStatusPage + 1} / {statusPageCount}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next page"
+                accessibilityState={{ disabled: safeStatusPage >= statusPageCount - 1 }}
+                disabled={safeStatusPage >= statusPageCount - 1}
+                onPress={() => setStatusPage(current => Math.min(statusPageCount - 1, current + 1))}
+                style={[styles.statusPageButton, safeStatusPage >= statusPageCount - 1 && styles.statusPageButtonDisabled]}
+              >
+                <Text style={styles.statusPageButtonText}>Next</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         </View>
       </ScrollView>
       <Modal transparent visible={calendarOpen} animationType="fade" onRequestClose={() => setCalendarOpen(false)}>
@@ -579,26 +636,24 @@ const styles = StyleSheet.create({
   },
   pageIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   headingCopy: { minWidth: 0, flex: 1 },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  eyebrowDot: { width: 5, height: 5, borderRadius: 3 },
-  eyebrowText: { fontSize: 8, lineHeight: 11, fontWeight: '900', letterSpacing: 0.8 },
   title: { color: theme.colors.text, fontSize: 20, lineHeight: 26, fontWeight: '900' },
-  subtitle: { color: theme.colors.muted, fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  compactTitle: { fontSize: 14, lineHeight: 18, letterSpacing: -0.2 },
   periodSelector: {
     flexShrink: 0, marginLeft: 'auto', flexDirection: 'row', padding: 4, gap: 4, borderRadius: theme.radius.md,
     backgroundColor: 'rgba(255,255,255,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     zIndex: 1,
   },
   compactPeriodSelector: { marginLeft: 0, alignSelf: 'flex-end' },
-  mobilePeriodSelector: { width: '100%', marginLeft: 0, flexWrap: 'wrap' },
+  mobilePeriodSelector: { width: '100%', marginLeft: 0, flexWrap: 'nowrap', gap: 2, padding: 3 },
   periodButton: {
     minWidth: 82, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     borderWidth: 1, borderColor: 'transparent', borderRadius: theme.radius.sm,
   },
-  mobilePeriodButton: { minWidth: 0, flexGrow: 1, flexBasis: '45%', paddingHorizontal: theme.spacing.xs },
+  mobilePeriodButton: { minWidth: 0, flex: 1, flexBasis: 0, paddingHorizontal: 2, paddingVertical: 6, gap: 3 },
   periodDot: { width: 6, height: 6, borderRadius: 3 },
   periodText: { color: theme.colors.muted, fontSize: 11, lineHeight: 15, fontWeight: '800' },
+  mobilePeriodText: { fontSize: 8, lineHeight: 10, flexShrink: 1 },
   removedLeadsButton: {
     flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm,
@@ -652,4 +707,31 @@ const styles = StyleSheet.create({
   emptyState: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs },
   emptyTitle: { color: theme.colors.text, fontSize: 13, fontWeight: '800' },
   emptyDescription: { color: theme.colors.muted, fontSize: 10, fontWeight: '600' },
+  statusPagination: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  statusPaginationActions: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  statusPaginationText: { color: theme.colors.muted, fontSize: 11, fontWeight: '700' },
+  statusPageButton: {
+    minWidth: 74,
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surface,
+  },
+  statusPageButtonDisabled: { opacity: 0.45 },
+  statusPageButtonText: { color: theme.colors.primary, fontSize: 10, fontWeight: '800' },
 });

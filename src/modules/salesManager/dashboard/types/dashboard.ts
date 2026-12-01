@@ -73,6 +73,7 @@ export type DashboardListPeriod = 'today' | 'thisWeek' | 'thisMonth' | 'lastMont
 export type DashboardListSelection = {
   period?: DashboardListPeriod;
   meetingNumber?: number;
+  meetingStatusCategory?: 'twice' | 'once' | 'notMet';
 };
 
 export interface DashboardListItem {
@@ -80,13 +81,14 @@ export interface DashboardListItem {
   primaryText: string;
   secondaryText: string;
   remarks?: string;
+  mobileNumber?: string;
   dateLabel: string;
   dateValue?: string;
   period: DashboardListPeriod;
 }
 
 export interface DashboardListCard {
-  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list';
+  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list' | 'meeting-status-list';
   title: string;
   icon: TodayOverviewIconName;
   accentColor: string;
