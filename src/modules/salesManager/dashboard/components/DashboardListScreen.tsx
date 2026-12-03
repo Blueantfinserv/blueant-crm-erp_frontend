@@ -379,7 +379,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                   <Icon source={list.icon} size={22} color={list.accentColor} />
                 </View>
                 <View style={styles.headingCopy}>
-                  <Text numberOfLines={isMeetingStatusList ? 2 : 1} style={[styles.title, isCompactHeader && styles.compactTitle]}>{includeClientMeetings && list.id === 'meeting-number-list' ? 'Client Meeting Count' : list.title}</Text>
+                  <Text numberOfLines={isMeetingStatusList ? 2 : 1} style={[styles.title, isCompactHeader && styles.compactTitle]}>{list.id === 'meeting-number-list' ? 'Meeting Frequency' : list.title}</Text>
                 </View>
               </View>
 

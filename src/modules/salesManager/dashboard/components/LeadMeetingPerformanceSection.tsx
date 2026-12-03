@@ -176,7 +176,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           <View style={styles.chartHeader}>
             <View style={styles.chartIdentity}>
               <Icon source="account-group-outline" size={22} color="#2563EB" />
-              <Text style={styles.chartTitle}>Meeting Count</Text>
+              <Text style={styles.chartTitle}>Meeting Frequency</Text>
             </View>
             <View testID="total-meeting-count" accessible accessibilityLabel={`Total Meeting Count: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
               <Text style={styles.totalBadgeLabel}>Total Meeting Count</Text>
