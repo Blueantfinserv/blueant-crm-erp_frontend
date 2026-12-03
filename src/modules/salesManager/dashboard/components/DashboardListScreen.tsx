@@ -13,6 +13,7 @@ import type { ClientMeetingResponse,ClientWorkFollowResponse } from '../../../..
 import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clientTaskData';
 import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByNextScheduledMeetingNumber } from './conductedMeetingList';
 import { getActionableTaskMeetings, isRemovedLead } from '../../tasks/taskMeetingSelectors';
+import { getClientsByConductedMeetingCount } from './conductedMeetingList';
 import { getClientConversionDate } from './clientConversionDate';
 import { buildMeetingStatusLeadGroups } from '../meetingTrends';
 import type { MeetingStatusCategory } from '../meetingTrends';
@@ -27,6 +28,7 @@ type Props = {
   meetingNumber?: number;
   meetingStatusCategory?: MeetingStatusCategory;
   onBack: () => void;
+  externalState?: { loading: boolean; error: string | null };
 };
 
 const toCalendarDate = (value?: string) => {
@@ -92,7 +94,7 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack }: Props) {
+export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack, externalState }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
@@ -104,21 +106,28 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
   const [statusPage, setStatusPage] = useState(0);
   const isMeetingStatusList = list.id === 'meeting-status-list';
   const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list', 'meeting-number-list', 'meeting-status-list'].includes(list.id);
-  const [loading, setLoading] = useState(isLiveList);
+  const [internalLoading, setLoading] = useState(isLiveList);
+  const loading = externalState?.loading ?? internalLoading;
   const liveClientMeetingEntriesRef = useRef(new Map<string, { client: ClientWorkFollowResponse; history: ClientMeetingResponse[] }>());
   const meetingHistoryLoadingRef = useRef(false);
   const meetingHistoryErrorRef = useRef<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [internalError, setLoadError] = useState<string | null>(null);
+  const loadError = externalState?.error ?? internalError;
   const isMobile = width < 600;
   const isCompactHeader = width < 980;
   const showPeriodSelector = list.id === 'meeting-done-list' || list.id === 'client-created-list';
   const periods = list.id === 'client-created-list' ? clientPeriods : meetingPeriods;
 
   useEffect(() => {
+    if (list.id === 'other-meeting-list') setLiveLeadItems(list.items);
+  }, [list.id, list.items]);
+
+  useEffect(() => {
     if (!isLiveList) return;
     const refreshCycle = Symbol('dashboard list refresh');
+    const needsClientHistory = includeClientMeetings && (list.id === 'meeting-done-list' || list.id === 'meeting-number-list');
     let disposed = false;
-    if (list.id === 'meeting-done-list') liveClientMeetingEntriesRef.current = new Map();
+    if (list.id === 'meeting-done-list' || needsClientHistory) liveClientMeetingEntriesRef.current = new Map();
     meetingHistoryLoadingRef.current = false;
     meetingHistoryErrorRef.current = null;
     const dateFormatter = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -158,6 +167,18 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
         setLiveLeadItems(clientCreatedService.getState().leads
           .map((lead) => toLeadListItem(lead, getClientCreatedDate(lead))));
       } else if (list.id === 'meeting-number-list') {
+        if (includeClientMeetings) {
+          const records = [...liveClientMeetingEntriesRef.current.values()].flatMap(({ client, history }) => history.map(meeting => ({
+            ...meeting, clientCode: meeting.clientCode ?? client.clientCode, clientName: meeting.clientName ?? client.clientName,
+          })));
+          const matching = getClientsByConductedMeetingCount(filterConductedMeetingsForEmployee(records, employeeCode), meetingNumber ?? 0);
+          setLiveLeadItems(matching.map(meeting => ({
+            ...toConductedMeetingListItem(meeting, 'lastMonth', `${meetingNumber} meetings conducted`),
+            id: meeting.clientCode ?? meeting.meetingCode ?? '',
+            secondaryText: `${meetingNumber} meetings conducted`,
+            mobileNumber: meeting.mobileNumber,
+          })));
+        } else {
         const actionableMeetings = getActionableTaskMeetings(meetingService.getState().meetings, leads);
         const completedMeetingCount = meetingNumber ?? 0;
         const matchingMeetings = meetingNumber
@@ -178,6 +199,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           );
           return { ...item, secondaryText: `Meeting ${completedMeetingCount + 1} scheduled · ${completedMeetingCount} completed` };
         }));
+        }
       } else {
         const clientEntries = [...liveClientMeetingEntriesRef.current.values()];
         const clientNames = new Map(clientEntries.flatMap(({ client }) => (
@@ -228,7 +250,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
       const code = client.clientCode?.trim();
       if (code) liveClientMeetingEntriesRef.current.set(code, { client, history });
     };
-    if (list.id === 'meeting-done-list' && includeClientMeetings) {
+    if (needsClientHistory) {
       getCachedClientTaskClients().forEach(client => {
         const history = client.clientCode ? clientHistoryService.getSnapshot(client.clientCode).history : undefined;
         if (history !== undefined) publishHistory(client, history);
@@ -240,13 +262,13 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
       list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList ? scheduleRefresh : refresh,
     );
     const unsubscribeCreatedClients = list.id === 'client-created-list' ? clientCreatedService.subscribe(refresh) : () => {};
-    const unsubscribeClientHistory = list.id === 'meeting-done-list' && includeClientMeetings
+    const unsubscribeClientHistory = needsClientHistory
       ? clientHistoryService.subscribeInvalidatedHistory((code, history) => {
         const entry = liveClientMeetingEntriesRef.current.get(code);
         if (entry && validHistoryScope()) { publishHistory(entry.client, history); scheduleRefresh(); }
       }) : () => {};
     refresh();
-    if (list.id === 'meeting-done-list') {
+    if (list.id === 'meeting-done-list' || needsClientHistory) {
       if (!meetingService.getState().timestamp && !meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
       meetingHistoryLoadingRef.current = includeClientMeetings;
       meetingHistoryErrorRef.current = null;
@@ -357,7 +379,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                   <Icon source={list.icon} size={22} color={list.accentColor} />
                 </View>
                 <View style={styles.headingCopy}>
-                  <Text numberOfLines={isMeetingStatusList ? 2 : 1} style={[styles.title, isCompactHeader && styles.compactTitle]}>{list.title}</Text>
+                  <Text numberOfLines={isMeetingStatusList ? 2 : 1} style={[styles.title, isCompactHeader && styles.compactTitle]}>{includeClientMeetings && list.id === 'meeting-number-list' ? 'Client Meeting Count' : list.title}</Text>
                 </View>
               </View>
 

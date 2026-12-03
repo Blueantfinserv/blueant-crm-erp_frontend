@@ -10,10 +10,29 @@ const text = (...values: (string | null | undefined)[]) => values.find(value => 
 const isClientRecord = (record: MeetingResponse) => Boolean(record.isClientMeeting || record.clientCode);
 const address = (record: MeetingResponse) => isClientRecord(record) ? text(record.residentialAddress) : text(record.residentialAddress, record.address, record.clinicAddress);
 const location = (record: MeetingResponse) => isClientRecord(record) ? text(record.currentCity) : text(record.currentCity, record.location, record.meetingLocation);
-export const VERIFIED_SUMMARY_EXPORT_HEADERS = ['Client Name', 'RM/SC Name', 'PAN Number', 'Address', 'Location'] as const;
+export const VERIFIED_SUMMARY_EXPORT_HEADERS = [
+  'Client Name', 'SM/RM/SC Name', 'PAN Number', 'Address', 'Location',
+  'Business Generated', 'SIP STP Start', 'Lumpsum Switch / Change', 'Change of Broker', 'Meeting Date',
+] as const;
+const normalizeBusiness = (value?: string) => value?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
+const exportBusinessAmount = (record: MeetingResponse, aliases: readonly string[]): number | '' => {
+  if (record.businessGenerated?.trim().toUpperCase() !== 'YES') return '';
+  const items = (record.businessItems ?? []).filter(item => (
+    aliases.includes(normalizeBusiness(item.businessType)) || aliases.includes(normalizeBusiness(item.displayName))
+  ) && typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount >= 0);
+  return items.length ? items.reduce((paise, item) => paise + Math.round(item.amount! * 100), 0) / 100 : '';
+};
+const needsBusinessDetails = (record: MeetingResponse) => !text(record.businessGenerated)
+  || (record.businessGenerated?.trim().toUpperCase() === 'YES' && !record.businessItems?.length)
+  || !text(record.meetingDate);
 export const verifiedSummaryExportRows = (records: readonly MeetingResponse[]) => records.map(record => [
   record.clientName ?? '', text(record.employeeName, record.assignedEmployeeName),
   text(record.panNumber), address(record), location(record),
+  record.businessGenerated?.trim().toUpperCase() === 'YES' ? 'Yes' : record.businessGenerated?.trim().toUpperCase() === 'NO' ? 'No' : '',
+  exportBusinessAmount(record, ['sipstpstart']),
+  exportBusinessAmount(record, ['lumpsumswitchchange', 'lumpsum']),
+  exportBusinessAmount(record, ['changeofbroker', 'brokerchange']),
+  text(record.meetingDate),
 ]);
 
 // Export meeting-specific RM/SC address/location; profiles supply PAN only.
@@ -54,13 +73,13 @@ export const resolveVerifiedSummaryExportFields = async (
     check();
     const meetings = new Map<string, MeetingResponse[]>();
     for (const record of result) {
-      if (!isClientRecord(record) || (address(record) && location(record) && (text(record.panNumber) || record.clientCode?.trim()))) continue;
+      if (!isClientRecord(record) || (address(record) && location(record) && (text(record.panNumber) || record.clientCode?.trim()) && !needsBusinessDetails(record))) continue;
       const code = record.meetingCode?.trim();
       if (!code) throw new Error('Meeting code is missing. Cannot safely retrieve the submitted address/location.');
       const entries = meetings.get(code) ?? [];
       entries.push(record); meetings.set(code, entries);
     }
-    await runJobs([...meetings], 'Loading meeting address/location', async (code, entries) => {
+    await runJobs([...meetings], 'Loading meeting details', async (code, entries) => {
       const detail = await reads.meeting(code, controller.signal);
       check();
       if ((detail.meetingCode && detail.meetingCode !== code) || entries.some(record => (
@@ -73,6 +92,9 @@ export const resolveVerifiedSummaryExportFields = async (
         if (Object.prototype.hasOwnProperty.call(detail, 'currentCity')) record.currentCity = detail.currentCity;
         if (!record.clientCode) record.clientCode = detail.clientCode;
         if (!text(record.panNumber)) record.panNumber = text(detail.panNumber);
+        if (Object.prototype.hasOwnProperty.call(detail, 'businessGenerated')) record.businessGenerated = detail.businessGenerated;
+        if (Object.prototype.hasOwnProperty.call(detail, 'businessItems')) record.businessItems = detail.businessItems;
+        if (!text(record.meetingDate)) record.meetingDate = detail.meetingDate;
       }
     });
     const clients = new Map<string, MeetingResponse[]>();

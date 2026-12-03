@@ -16,6 +16,23 @@ new Function('require', 'exports', output)(name => {
   throw new Error(`Unexpected dependency: ${name}`);
 }, exportedFunctions);
 
+test('client meeting buckets count distinct conducted meetings per client', () => {
+  const { getClientsByConductedMeetingCount, filterConductedMeetingsForEmployee } = exportedFunctions;
+  const records = [
+    { clientCode: 'A', meetingCode: 'A1', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'A', meetingCode: 'A1', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'A', meetingCode: 'A2', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'A', meetingCode: 'A3', meetingStatus: 'SCHEDULED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'B', meetingCode: 'B1', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'B', meetingCode: 'B2', meetingConducted: 'NOT_CONDUCTED', assignedEmployeeCode: 'RM1' },
+    { clientCode: 'C', meetingCode: 'C1', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM2' },
+  ];
+  const scoped = filterConductedMeetingsForEmployee(records, 'RM1');
+  assert.deepEqual(getClientsByConductedMeetingCount(scoped, 1).map(row => row.clientCode), ['B']);
+  assert.deepEqual(getClientsByConductedMeetingCount(scoped, 2).map(row => row.clientCode), ['A']);
+  assert.equal(getClientsByConductedMeetingCount(scoped, 3).length, 0);
+});
+
 test('conducted meetings remain visible regardless of verification status, but scheduled and not conducted are excluded', () => {
   const { mergeConductedMeetings, filterConductedMeetingsForEmployee } = exportedFunctions;
   const scoped = filterConductedMeetingsForEmployee([

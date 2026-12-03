@@ -38,12 +38,12 @@ test('SM KPI configuration uses actual task counts and replaces the old score/pe
   }).outputText;
   const data = {};
   new Function('exports', compiled)(data);
-  const cards = data.smTaskOverviewCards({ today: 6, overdue: 5, taskToDo: 19, future: 18, allTasks: 8240 });
+  const cards = data.smTaskOverviewCards({ today: 6, overdue: 5, pending: 3, taskToDo: 19, future: 18, allTasks: 8240 });
   const metrics = cards.filter(card => !card.scoreDetails);
-  assert.deepEqual(metrics.map(card => card.title), ["Today's Task", 'Overdue Task', 'Task To Do', 'Future 3 Days', 'All Task']);
-  assert.deepEqual(metrics.map(card => card.value), [6, 5, 19, 18, 8240]);
+  assert.deepEqual(metrics.map(card => card.title), ["Today's Task", 'Overdue Task', 'Pending Task', 'Task To Do', 'Future 3 Days', 'All Task']);
+  assert.deepEqual(metrics.map(card => card.value), [6, 5, 3, 19, 18, 8240]);
   assert.equal(cards.find(card => card.scoreDetails).scoreDetails.rank, null);
-  const empty = data.smTaskOverviewCards({ today: 0, overdue: 0, taskToDo: 0, future: 0, allTasks: 0 });
+  const empty = data.smTaskOverviewCards({ today: 0, overdue: 0, pending: 0, taskToDo: 0, future: 0, allTasks: 0 });
   assert.ok(empty.filter(card => !card.scoreDetails).every(card => card.value === 0));
 });
 
@@ -114,7 +114,7 @@ test('dashboard loading survives the parent account-scope reset after child effe
   cleanup();
 });
 
-test('all five dashboard cards populate from actual task selectors and due dates', () => {
+test('dashboard task cards populate from actual task selectors and due dates', () => {
   const load = relative => {
     const exports = {};
     const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, relative), 'utf8'), {
@@ -139,17 +139,53 @@ test('all five dashboard cards populate from actual task selectors and due dates
   const declaration = screen.match(/const salesOverviewCards = useMemo\(\(\) => \{[\s\S]*?\}, \[leadState.leads[^\]]*\]\);/)?.[0];
   assert.ok(declaration);
   const compiled = ts.transpileModule(declaration, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const evaluate = (leadOverrides = {}, meetingOverrides = {}) => new Function('useMemo', 'leadState', 'meetingState', 'meetingService', 'getActionableTaskMeetings', 'getTaskSchedule', 'matchesAssignmentTaskFilter', 'isHiddenCompletedLead', 'isRemovedLead', 'isOverdueTaskDate', 'previousVerifiedMeetingDate', 'taskLastUpdatedDate', 'smTaskOverviewCards', 'todayOverviewData', 'role', compiled + '\nreturn salesOverviewCards;')(
+  const evaluate = (leadOverrides = {}, meetingOverrides = {}, role = 'SALES_MANAGER') => new Function('useMemo', 'leadState', 'meetingState', 'meetingService', 'getActionableTaskMeetings', 'getTaskSchedule', 'matchesAssignmentTaskFilter', 'isHiddenCompletedLead', 'isRemovedLead', 'isOverdueTaskDate', 'previousVerifiedMeetingDate', 'taskLastUpdatedDate', 'smTaskOverviewCards', 'todayOverviewData', 'role', 'isLayoutOnlyDashboard', compiled + '\nreturn salesOverviewCards;')(
     callback => callback(), { leads, ...leadOverrides }, { meetings, ...meetingOverrides }, { getPendingVerificationMeetings: () => [], getVerifiedMeetings: () => [] },
     selectors.getActionableTaskMeetings, selectors.getTaskSchedule, dates.matchesAssignmentTaskFilter,
-    selectors.isHiddenCompletedLead, selectors.isRemovedLead, overdue.isOverdueTaskDate, overdue.previousVerifiedMeetingDate, overdue.taskLastUpdatedDate, data.smTaskOverviewCards, data.todayOverviewData, 'SALES_MANAGER',
+    selectors.isHiddenCompletedLead, selectors.isRemovedLead, overdue.isOverdueTaskDate, overdue.previousVerifiedMeetingDate, overdue.taskLastUpdatedDate, data.smTaskOverviewCards, data.todayOverviewData, role,
+    role === 'RELATIONSHIP_MANAGER' || role === 'SALES_COORDINATOR',
   );
   const values = cards => cards.filter(card => !card.scoreDetails).map(card => card.value);
-  assert.deepEqual(values(evaluate()), [2, 1, 4, 2, 6]);
-  assert.deepEqual(values(evaluate({ isLoading: true }, { isLoading: true })), [2, 1, 4, 2, 6], 'background refresh keeps existing numbers');
-  assert.deepEqual(values(evaluate({ error: 'Offline' }, { error: 'Offline' })), [2, 1, 4, 2, 6], 'failed refresh keeps existing numbers');
+  assert.deepEqual(values(evaluate()), [2, 1, 1, 4, 2, 6]);
+  assert.deepEqual(values(evaluate({ isLoading: true }, { isLoading: true })), [2, 1, 1, 4, 2, 6], 'background refresh keeps existing numbers');
+  assert.deepEqual(values(evaluate({ error: 'Offline' }, { error: 'Offline' })), [2, 1, 1, 4, 2, 6], 'failed refresh keeps existing numbers');
   assert.ok(values(evaluate({ leads: [], isLoading: true }, { meetings: [], isLoading: true })).every(value => value === '—'), 'first load does not claim zero');
-  assert.deepEqual(values(evaluate({ leads: [], timestamp: 'loaded', isLoading: true }, { meetings: [], timestamp: 'loaded', isLoading: true })), [0, 0, 0, 0, 0], 'successfully loaded empty accounts retain zero during refresh');
+  assert.deepEqual(values(evaluate({ leads: [], timestamp: 'loaded', isLoading: true }, { meetings: [], timestamp: 'loaded', isLoading: true })), [0, 0, 0, 0, 0, 0], 'successfully loaded empty accounts retain zero during refresh');
+});
+
+test('RM and SC dashboards show only the four requested task counts', () => {
+  const load = relative => {
+    const exports = {};
+    const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, relative), 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+    new Function('exports', js)(exports);
+    return exports;
+  };
+  const selectors = load('../../../tasks/taskMeetingSelectors.ts');
+  const dates = load('../../../tasks/taskDateUtils.ts');
+  const overdue = load('../../../tasks/overdueTasks.ts');
+  const data = load('../../mock/todayOverviewData.ts');
+  const screen = fs.readFileSync(path.join(__dirname, '../../../../../screens/DashboardScreen.tsx'), 'utf8');
+  const declaration = screen.match(/const salesOverviewCards = useMemo\(\(\) => \{[\s\S]*?\}, \[leadState.leads[^\]]*\]\);/)?.[0];
+  assert.ok(declaration);
+  const compiled = ts.transpileModule(declaration, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const evaluate = role => new Function('useMemo', 'leadState', 'meetingState', 'meetingService', 'getActionableTaskMeetings', 'getTaskSchedule', 'matchesAssignmentTaskFilter', 'isHiddenCompletedLead', 'isRemovedLead', 'isOverdueTaskDate', 'previousVerifiedMeetingDate', 'taskLastUpdatedDate', 'smTaskOverviewCards', 'todayOverviewData', 'role', 'isLayoutOnlyDashboard', compiled + '\nreturn salesOverviewCards;')(
+    callback => callback(),
+    { leads: [{ leadId: 1, leadCode: 'L1', leadStatus: 'WORK_IN_PROGRESS', assignmentDate: dates.calendarDateOffset(0) }], timestamp: 'loaded', isLoading: false, error: null },
+    { meetings: [], timestamp: 'loaded', isLoading: false, error: null },
+    { getPendingVerificationMeetings: () => [], getVerifiedMeetings: () => [] },
+    selectors.getActionableTaskMeetings, selectors.getTaskSchedule, dates.matchesAssignmentTaskFilter,
+    selectors.isHiddenCompletedLead, selectors.isRemovedLead, overdue.isOverdueTaskDate, overdue.previousVerifiedMeetingDate, overdue.taskLastUpdatedDate,
+    data.smTaskOverviewCards, data.todayOverviewData, role, true,
+  );
+  for (const role of ['RELATIONSHIP_MANAGER', 'SALES_COORDINATOR']) {
+    const cards = evaluate(role);
+    assert.deepEqual(cards.filter(card => !card.scoreDetails).map(({ id, value }) => [id, value]), [
+      ['todays-meetings', 1], ['pending-meetings', '-'], ['normal-pending-tasks', '-'],
+      ['task-to-do', 1], ['future-3-days', 0], ['all-task', 1],
+    ]);
+  }
 });
 
 test('hamburger navigation and dismissal run in the same event without deferring the destination', () => {

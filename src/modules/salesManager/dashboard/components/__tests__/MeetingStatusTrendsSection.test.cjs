@@ -7,7 +7,7 @@ const element=(type,props)=>typeof type==='function'?type(props):({type,props});
 const dependencies={react:{memo:component=>component,useId:()=>String(++id)},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Pressable:'Pressable',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const exported={};new Function('require','exports',output)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},exported);
-const trend={points:[{month:'2026-09',label:"Sep '26",count:1},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
+const trend={points:[{month:'2026-08',label:"Aug '26",count:1},{month:'2026-09',label:"Sep '26",count:2},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
 const model={status:{total:4,twice:1,once:1,notMet:1},clients:trend,meetings:trend};
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}
 const style=node=>{const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;return Object.assign({},...([value].flat().filter(Boolean)));};
@@ -19,9 +19,9 @@ test('status and trends remain readable across phone, tablet, laptop and desktop
  const trendRow=all.find(node=>node.type==='View'&&Array.isArray(node.props.style)&&node.props.style.some(value=>value&&value.gap===12&&value.flex===1));
  assert.equal(style(trendRow).flexDirection,width<768?'column':'row');
  assert.equal(all.filter(node=>node.type==='Text'&&typeof node.props.children==='string'&&node.props.children.includes('%')).length,0);
- assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,6);
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,8);
  assert.equal(all.filter(node=>node.type==='Text'&&node.props.children==="Sep '26").length,2);
- assert.ok(all.filter(node=>node.type==='Svg').every(node=>node.props.width==='100%'));
+ assert.ok(all.filter(node=>node.type==='Svg'&&node.props.testID!=='meeting-status-pie').every(node=>node.props.width==='100%'));
  }
 });
 
@@ -31,37 +31,83 @@ test('unavailable data displays dashes without drawing false zero charts and SVG
  const full=nodes(exported.MeetingStatusTrendsSection({data:model}));const ids=full.filter(node=>node.type==='LinearGradient').map(node=>node.props.id);assert.equal(new Set(ids).size,2);
 });
 
-test('each entire meeting-status card opens its matching category list',()=>{
+test('SM meeting status renders a pie chart and three buttons that open the matching lists',()=>{
  const opened=[];
  const all=nodes(exported.MeetingStatusTrendsSection({data:model,onSelectStatus:category=>opened.push(category)}));
- const cards=all.filter(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.includes('in the last 30 days'));
- assert.equal(cards.length,3);
- assert.deepEqual(cards.map(node=>node.props.accessibilityLabel),[
-  'Twice Met: 1 lead in the last 30 days',
-  'Once Met: 1 lead in the last 30 days',
-  'Not Met: 1 lead in the last 30 days',
+ const buttons=all.filter(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.includes('Open list.'));
+ assert.equal(buttons.length,3);
+ assert.deepEqual(buttons.map(node=>node.props.accessibilityLabel),[
+  'Twice + Met: 1 lead in the last 30 days. Open list.',
+  'Once Met: 1 lead in the last 30 days. Open list.',
+  'Not Met: 1 lead in the last 30 days. Open list.',
  ]);
- cards.forEach(card=>card.props.onPress());
+ assert.ok(all.some(node=>node.props?.testID==='meeting-status-pie'));
+ assert.equal(all.filter(node=>node.props?.testID==='meeting-status-pie-slice').length,3);
+ assert.equal(all.some(node=>node.props?.testID==='meeting-status-total'),false);
+ buttons.forEach(button=>button.props.onPress());
  assert.deepEqual(opened,['twice','once','notMet']);
 });
 
-test('new analytics section is only inserted inside the SM branch after existing performance',()=>{
- const dashboard=fs.readFileSync(path.join(__dirname,'../../../../../screens/DashboardScreen.tsx'),'utf8');
- const branch=dashboard.slice(dashboard.indexOf("{role === 'SALES_MANAGER' ? (",dashboard.indexOf('return (',dashboard.indexOf('if (!isSuperAdmin)'))));
- const sm=branch.slice(0,branch.indexOf(') : ('));
- assert.ok(sm.indexOf('MeetingStatusTrendsSection')>sm.indexOf('LeadMeetingPerformanceSection'));
- assert.match(dashboard,/const meetingTrends = useMemo\(\(\) => role === 'SALES_MANAGER'/);
+test('RM and SC show Last 2 Months with only Once Met and Not Met at all widths',()=>{
+ for(width of [320,768,1440]){
+  const all=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true}));
+  const cards=all.filter(node=>node.type==='Pressable');
+  assert.equal(cards.length,2);
+  assert.ok(cards[0].props.accessibilityLabel.startsWith('Once Met:'));
+  assert.ok(cards[1].props.accessibilityLabel.startsWith('Not Met:'));
+  assert.ok(cards.every(card=>card.props.accessibilityLabel.endsWith('in the last 2 months')));
+  const heading=all.find(node=>node.type==='Text'&&node.props.accessibilityRole==='header');
+  assert.ok(heading.props.children.includes('Last 2 Months'));
+ }
 });
 
 
-test('compact analytics removes the duplicate heading and reduces mobile status height by thirty percent',()=>{
+test('two-month meeting trend draws two points with a valid path',()=>{
+ const data={...model,meetings:{points:trend.points.slice(2),growth:null}};
+ const all=nodes(exported.MeetingStatusTrendsSection({data,clientStatusLayout:true}));
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,6);
+ assert.ok(all.filter(node=>node.type==='Path').every(node=>!String(node.props.d).match(/undefined|NaN/)));
+});
+
+test('business amounts reuse the same two-point shaded trend with currency formatting',()=>{
+ const all=nodes(exported.Trend({title:'Business Generated Trend',icon:'briefcase-outline',color:'#2563EB',data:{points:[{month:'2026-11',label:"Nov '26",count:500},{month:'2026-12',label:"Dec '26",count:1000}],growth:null},compact:false,formatValue:value=>`₹${value}`}));
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,2);
+ assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹500'));
+ assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹1000'));
+ assert.equal(all.filter(node=>node.type==='Path').length,2);
+});
+
+test('negative business trends keep deduction points and their zero baseline inside the chart',()=>{
+ const all=nodes(exported.Trend({title:'Business Generated Trend',icon:'briefcase-outline',color:'#DC2626',data:{points:[{month:'2026-11',label:"Nov '26",count:-100},{month:'2026-12',label:"Dec '26",count:-200}],growth:null},compact:false,formatValue:value=>`-₹${Math.abs(value)}`}));
+ assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='-₹100'));
+ assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='-₹200'));
+ const points=all.filter(node=>node.props?.testID==='trend-point');
+ assert.equal(points.length,2);
+ assert.ok(points.every(node=>parseFloat(style(node).top)>=0&&parseFloat(style(node).top)<=100));
+ assert.ok(all.filter(node=>node.type==='Path').every(node=>!String(node.props.d).match(/undefined|NaN/)));
+});
+
+test('compact analytics keeps the SM status chart and buttons responsive at mobile and desktop widths',()=>{
  for(width of [320,430,1440]){
  const all=nodes(exported.MeetingStatusTrendsSection({data:model}));
  assert.equal(all.filter(node=>node.type==='Text'&&node.props.children==='Client Created Trend & Meeting Conducted Trend').length,0);
  for(const title of ['Client Created Trend','Meeting Conducted Trend'])assert.equal(all.filter(node=>node.type==='Text'&&node.props.children===title).length,1);
- const tiles=all.filter(node=>(node.type==='View'||node.type==='Pressable')&&style(node).transform?.some(value=>value.skewX==='-8deg'));
- assert.equal(tiles.length,3);assert.ok(tiles.every(node=>style(node).height===(width<768?87:112)));
- const charts=all.filter(node=>node.type==='View'&&node.props.accessible===true);
+ const buttons=all.filter(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.includes('Open list.'));
+ assert.equal(buttons.length,3);
+ assert.ok(buttons.every(button=>style(button).minHeight===25&&style(button).borderRadius===999));
+ assert.ok(buttons.every(button=>style(button).width===142));
+ const pie=all.find(node=>node.props?.testID==='meeting-status-pie');
+ assert.equal(pie.props.width,width<768?112:128);
+ assert.equal(all.some(node=>node.props?.testID==='meeting-status-total'),false);
+ const overview=all.find(node=>node.type==='View'&&style(node).minHeight===104);
+ assert.equal(style(overview).flexDirection,'row');
+ if(width>=1024){
+  assert.equal(style(all.find(node=>node.type==='View'&&style(node).flex===30)).flex,30);
+  assert.equal(style(all.find(node=>node.type==='View'&&style(node).flex===70)).flex,70);
+ }else{
+  assert.ok(all.filter(node=>node.type==='View'&&style(node).width==='100%').length>=2);
+ }
+ const charts=all.filter(node=>node.type==='View'&&node.props.accessible===true&&!node.props.accessibilityLabel?.startsWith('Meeting status pie chart'));
  assert.equal(charts.length,2);assert.ok(charts.every(node=>style(node).height===(width<768?56:64)));
  }
 });

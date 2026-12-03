@@ -5,6 +5,22 @@ import { LEAD_FILTER_OPTIONS, type FutureDayFilter } from './taskConstants';
 import { assignedOnToday, calendarDateFromValue, calendarDateOffset, matchesAssignmentTaskFilter } from './taskDateUtils';
 import { isRemovedLead } from './taskMeetingSelectors';
 import { isOverdueTaskDate } from './overdueTasks';
+import { getTaskSchedule } from './taskMeetingSelectors';
+
+export function getTaskOverviewCounts(tasks: SalesTask[]) {
+  let today = 0, pending = 0, overdue = 0, future = 0;
+  for (const task of tasks) {
+    const date = task.taskKind === 'LEAD' || task.taskKind === 'CLIENT'
+      ? task.nextPlanDate ?? task.assignedAt : task.scheduledAt;
+    const schedule = getTaskSchedule(date);
+    const isOverdue = isOverdueTaskDate(task.lastUpdatedAt);
+    if (schedule === 'Today') today++;
+    if (isOverdue) overdue++;
+    if (!isOverdue && (schedule === 'Pending' || ((task.taskKind === 'LEAD' || task.taskKind === 'CLIENT') && !calendarDateFromValue(date)))) pending++;
+    if (schedule === 'Future 3 Days') future++;
+  }
+  return { today, pending, overdue, future, taskToDo: today + pending + overdue, allTasks: tasks.length };
+}
 
 type TaskFilterInput = {
   tasks: SalesTask[];
@@ -32,7 +48,7 @@ export function getTaskFilterCounts(tasks: SalesTask[], search: string, taskType
     const matchesTaskType = task.taskKind === 'LEAD' || task.taskKind === 'CLIENT'
       ? matchesAssignmentTaskFilter(task.nextPlanDate ?? task.assignedAt, taskType)
       : taskType === 'All Tasks' || task.schedule === taskType;
-    return matchesTaskType;
+    return matchesTaskType && (taskType !== 'Pending' || !isOverdueTaskDate(task.lastUpdatedAt));
   });
   const activeLeads = countableTasks.filter((task) => (
     task.taskKind === 'LEAD' && !isRemovedLead(task.leadStatus)
@@ -79,7 +95,7 @@ export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, al
           matchesAssignmentTaskFilter(task.nextPlanDate ?? task.assignedAt, 'Today') || matchesAssignmentTaskFilter(task.nextPlanDate ?? task.assignedAt, 'Pending')
         )
         : task.schedule === 'Today' || task.schedule === 'Pending';
-      return matchesSearch && matchesTaskToDo;
+      return matchesSearch && (matchesTaskToDo || isOverdueTaskDate(task.lastUpdatedAt));
     }
     if (todaysTaskMode) {
       const matchesTodaysTask = task.taskKind === 'LEAD' || task.taskKind === 'CLIENT'
@@ -91,7 +107,7 @@ export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, al
       const matchesPendingTask = task.taskKind === 'LEAD' || task.taskKind === 'CLIENT'
         ? matchesAssignmentTaskFilter(task.nextPlanDate ?? task.assignedAt, 'Pending')
         : task.schedule === 'Pending';
-      return matchesSearch && matchesPendingTask;
+      return matchesSearch && matchesPendingTask && !isOverdueTaskDate(task.lastUpdatedAt);
     }
     if (future3DaysTaskMode) {
       const offset = futureDayFilter === 'Tomorrow' ? 1 : futureDayFilter === 'Day After Tomorrow' ? 2 : 3;
@@ -111,6 +127,7 @@ export function filterSalesTasks({ allLeadTasks, allLeadsMode, allTaskFilter, al
     const matchesMeeting = taskStage !== 'Meetings'
       || meetingFilter === 'All Meetings'
       || task.meetingTitle === meetingFilter;
-    return matchesSearch && matchesTaskType && matchesStage && matchesLead && matchesMeeting;
+    return matchesSearch && matchesTaskType && matchesStage && matchesLead && matchesMeeting
+      && (taskType !== 'Pending' || !isOverdueTaskDate(task.lastUpdatedAt));
   });
 }

@@ -71,6 +71,11 @@ export class LeadSearchService {
     return promise;
   }
 
+  ensureLoaded(): Promise<void> {
+    if (this.state.timestamp) return Promise.resolve();
+    return this.inFlight?.promise ?? this.loadLeads();
+  }
+
   private async fetchForRefreshCycle() {
     const generation = ++this.requestGeneration;
     const assignedUserId = this.assignedUserId;

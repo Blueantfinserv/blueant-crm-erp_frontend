@@ -19,6 +19,7 @@ export type ClientTaskQueueProgress = {
 };
 
 type ClientTaskQueueOptions = {
+  directoryOnly?: boolean;
   historyOnly?: boolean;
   valid?: () => boolean;
   cycle?: ClientHistoryReadCycle;
@@ -178,6 +179,7 @@ export async function refreshClientRecord(client: ClientWorkFollowResponse, vali
 // Basic client cards are published page-by-page. Complete server summaries render directly;
 // only incomplete (older-backend) records and explicit historyOnly consumers read history.
 export async function loadClientTaskQueue({
+  directoryOnly = false,
   historyOnly = false,
   valid = () => true,
   cycle: requestedCycle,
@@ -264,8 +266,8 @@ export async function loadClientTaskQueue({
     });
     const startIndex = loadedClients;
     // historyOnly consumers always need full history; card loads skip it for complete summaries.
-    const needsHistory = (client: ClientWorkFollowResponse) => historyOnly || !hasCompleteClientSummary(client);
-    const tasks = historyOnly ? [] : pageClients.map((client, offset): SalesTask => (
+    const needsHistory = (client: ClientWorkFollowResponse) => !directoryOnly && (historyOnly || !hasCompleteClientSummary(client));
+    const tasks = historyOnly || directoryOnly ? [] : pageClients.map((client, offset): SalesTask => (
       needsHistory(client) ? {
         ...mapClientToSalesTask(client, loaded.length + offset),
         historyLoadState: client.clientCode?.trim() ? 'loading' : 'error', verificationPending: true,

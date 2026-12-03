@@ -88,7 +88,7 @@ export interface DashboardListItem {
 }
 
 export interface DashboardListCard {
-  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list' | 'meeting-status-list';
+  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list' | 'meeting-status-list' | 'other-meeting-list';
   title: string;
   icon: TodayOverviewIconName;
   accentColor: string;

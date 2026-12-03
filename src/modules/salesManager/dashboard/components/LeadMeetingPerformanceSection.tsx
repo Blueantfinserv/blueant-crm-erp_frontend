@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,8 +8,10 @@ import { DashboardListCard, DashboardListPeriod, DashboardListSelection } from '
 type Metric = {
   label: string;
   value: number | string;
-  target?: number;
+  target?: number | string;
   period: DashboardListPeriod;
+  disabled?: boolean;
+  onPress?: () => void;
 };
 
 type MetricCardProps = {
@@ -21,13 +23,21 @@ type MetricCardProps = {
   metrics: readonly Metric[];
   compact?: boolean;
   error?: string | null;
-  onSelect: (period: DashboardListPeriod) => void;
+  onSelect?: (period: DashboardListPeriod) => void;
 };
 
 type Props = {
   clientMetrics: readonly Metric[];
   meetingMetrics: readonly Metric[];
   meetingCounts: readonly (number | null)[];
+  totalMeetingCount?: number | null;
+  meetingEntityLabel?: string;
+  businessGeneratedLayout?: boolean;
+  businessSummary?: ReactNode;
+  showOtherMeetings?: boolean;
+  otherMeetingCount?: number | null;
+  otherMeetingError?: string | null;
+  onOpenOtherMeetings?: () => void;
   clientError?: string | null;
   meetingError?: string | null;
   onOpenList: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
@@ -59,15 +69,16 @@ const MetricCard = memo(function MetricCard({
             {subtitle ? <Text numberOfLines={1} style={styles.metricSubtitle}>{subtitle}</Text> : null}
           </View>
         </View>
-        <Icon source="chevron-right" size={18} color={theme.colors.text} />
+        {onSelect ? <Icon source="chevron-right" size={18} color={theme.colors.text} /> : null}
       </View>
       <View style={styles.metricsRow}>
         {metrics.map((metric, index) => (
           <Pressable
             key={metric.label}
             accessibilityRole="button"
-            accessibilityLabel={`${metric.label}: ${metric.value}. Open ${title.toLowerCase()} list.`}
-            onPress={() => onSelect(metric.period)}
+            accessibilityLabel={`${metric.label}: ${metric.value}${onSelect && !metric.disabled ? `. Open ${title.toLowerCase()} list.` : ''}`}
+            disabled={!onSelect || metric.disabled}
+            onPress={() => { if (!metric.disabled) { if (metric.onPress) metric.onPress(); else onSelect?.(metric.period); } }}
             style={({ pressed }) => [
               styles.metric,
               compact && styles.mobileMetric,
@@ -83,7 +94,7 @@ const MetricCard = memo(function MetricCard({
                   ...(compact ? styles.mobileMetricTarget : {}),
                   color: typeof metric.value !== 'number'
                     ? '#64748B'
-                    : metric.value >= metric.target ? '#16A34A' : '#DC2626',
+                    : Number(metric.target) === 0 ? '#64748B' : metric.value >= Number(metric.target) ? '#16A34A' : '#DC2626',
                 }]}>
                   / {metric.target}
                 </Text>
@@ -101,6 +112,14 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   clientMetrics,
   meetingMetrics,
   meetingCounts,
+  totalMeetingCount = null,
+  meetingEntityLabel = 'leads',
+  businessGeneratedLayout = false,
+  businessSummary,
+  showOtherMeetings = false,
+  otherMeetingCount = null,
+  otherMeetingError,
+  onOpenOtherMeetings,
   clientError,
   meetingError,
   onOpenList,
@@ -110,8 +129,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   const isMobile = width < 768;
   const isTablet = !isDesktop && !isMobile;
   const graphHeight = isMobile ? 100 : 120;
-  const maxCount = Math.max(30, Math.ceil(Math.max(0, ...meetingCounts.filter((value): value is number => value !== null)) / 5) * 5);
-  const ticks = Array.from({ length: maxCount / 5 + 1 }, (_, index) => maxCount - index * 5);
+  const maxCount = Math.max(100, Math.ceil(Math.max(0, ...meetingCounts.filter((value): value is number => value !== null)) / 20) * 20);
+  const ticks = Array.from({ length: maxCount / 20 + 1 }, (_, index) => maxCount - index * 20);
 
   return (
     <View style={styles.section}>
@@ -121,31 +140,37 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
       </View>
       <View style={[styles.content, isDesktop && styles.desktopContent]}>
         <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isTablet && styles.tabletMetricCards]}>
-          <MetricCard
-            title="Client Created"
-            icon="account-plus-outline"
+          {businessSummary ?? <MetricCard
+            title={businessGeneratedLayout ? 'Business Generated' : 'Client Created'}
+            icon={businessGeneratedLayout ? 'briefcase-outline' : 'account-plus-outline'}
             accent="#2563EB"
             background="#F1F6FF"
             metrics={clientMetrics}
             compact={isMobile}
             error={clientError}
             onSelect={(period) => onOpenList('client-created-list', { period })}
-          />
+          />}
           <MetricCard
             title="Meeting Conducted"
             icon="calendar-check-outline"
             accent="#16A34A"
             background="#F1FAF3"
-            metrics={meetingMetrics}
+            metrics={showOtherMeetings ? [...meetingMetrics, { label: 'Other', value: otherMeetingCount ?? '—', period: 'today', disabled: otherMeetingCount === null || !onOpenOtherMeetings, onPress: onOpenOtherMeetings }] : meetingMetrics}
             compact={isMobile}
+            error={otherMeetingError}
             onSelect={(period) => onOpenList('meeting-done-list', { period })}
           />
         </View>
         <View style={[styles.chartColumn, isDesktop && styles.desktopChartColumn]}>
           <View style={styles.chartHeader}>
-            <Icon source="account-group-outline" size={22} color="#2563EB" />
-            <Text style={styles.chartTitle}>Meeting Count</Text>
-            <Text style={styles.chartSubtitle}></Text>
+            <View style={styles.chartIdentity}>
+              <Icon source="account-group-outline" size={22} color="#2563EB" />
+              <Text style={styles.chartTitle}>Meeting Count</Text>
+            </View>
+            <View testID="total-meeting-count" accessible accessibilityLabel={`Total Meeting Count: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
+              <Text style={styles.totalBadgeLabel}>Total Meeting Count</Text>
+              <Text style={styles.totalBadgeValue}>{totalMeetingCount === null ? '—' : totalMeetingCount.toLocaleString('en-IN')}</Text>
+            </View>
           </View>
           {meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{meetingError}</Text> : null}
           <View style={[styles.chartBody, isMobile && styles.mobileChartBody]}>
@@ -190,7 +215,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                         <Pressable
                           key={label}
                           accessibilityRole="button"
-                          accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} leads`}${count === 0 ? ', no leads to open' : ''}`}
+                          accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} ${meetingEntityLabel}`}${count === 0 ? `, no ${meetingEntityLabel} to open` : ''}`}
                           accessibilityState={{ disabled: isDisabled }}
                           disabled={isDisabled}
                           onPress={isDisabled ? undefined : () => onOpenList('meeting-number-list', { meetingNumber: index + 1 })}
@@ -423,18 +448,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
+    flexWrap: 'wrap',
   },
+  chartIdentity: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1, borderColor: '#D6E4FF', borderRadius: 16, backgroundColor: '#EFF5FF' },
+  totalBadgeLabel: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#365A91' },
+  totalBadgeValue: { fontSize: 12, lineHeight: 16, fontWeight: '900', color: '#2563EB' },
   chartTitle: {
     color: '#111827',
     fontSize: 12,
     lineHeight: 15,
     fontWeight: '900',
-  },
-  chartSubtitle: {
-    color: '#1E293B',
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '500',
   },
   chartBody: {
     minWidth: 0,

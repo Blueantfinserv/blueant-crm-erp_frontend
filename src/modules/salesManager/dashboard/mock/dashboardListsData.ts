@@ -1,6 +1,11 @@
 import { DashboardListCard } from '../types/dashboard';
 import type { MeetingStatusCategory } from '../meetingTrends';
 
+export const otherMeetingListCard: DashboardListCard = {
+  id: 'other-meeting-list', title: 'Other Meetings', icon: 'account-multiple-outline',
+  accentColor: '#16A34A', cardBackgroundColor: '#F1FAF3', metricLabel: 'Joined Meetings', items: [],
+};
+
 const meetingStatusStyles: Record<MeetingStatusCategory, { title: string; label: string; accentColor: string; cardBackgroundColor: string }> = {
   twice: { title: 'Twice Met – Last 30 Days', label: 'Twice Met Leads', accentColor: '#1266F1', cardBackgroundColor: '#F0F6FF' },
   once: { title: 'Once Met – Last 30 Days', label: 'Once Met Leads', accentColor: '#8754F7', cardBackgroundColor: '#F5F0FF' },

@@ -28,7 +28,8 @@ test('Overdue list uses the same age predicate while ordinary Pending retains re
   }));
   const base = { tasks, allLeadTasks: [], pendingTaskMode: true, search: '', taskType: 'All Tasks', taskStage: 'Leads', leadFilter: 'All Prospects', meetingFilter: 'All Meetings', allTaskFilter: 'All Task', futureDayFilter: 'Tomorrow' };
   assert.deepEqual(filterSalesTasks({ ...base, overdueTaskMode: true }).map(task => task.id), ['16']);
-  assert.deepEqual(filterSalesTasks(base).map(task => task.id), ['16', '15', '1']);
+  assert.deepEqual(filterSalesTasks(base).map(task => task.id), ['15', '1']);
+  assert.deepEqual(filterSalesTasks({ ...base, pendingTaskMode: false, taskType: 'Pending' }).map(task => task.id), ['15', '1']);
   assert.equal(tasks.filter(task => isOverdueTaskDate(task.lastUpdatedAt)).length, filterSalesTasks({ ...base, overdueTaskMode: true }).length);
 });
 

@@ -47,6 +47,20 @@ function taskLoader(queueApi, store) {
   return loader;
 }
 
+test('dashboard directory reads never request per-client histories, including unknown summaries', async () => {
+  let historyReads = 0;
+  const store = historyStore(async () => { historyReads++; return []; });
+  const clients = Array.from({ length: 100 }, (_, index) => ({ clientCode: `C${index}` }));
+  const load = taskLoader(async () => ({ content: clients, totalPages: 1, totalElements: 100 }), store);
+  let directory = [], lastProgress;
+  await load({ directoryOnly: true, onClients: page => { directory.push(...page); }, onProgress: progress => { lastProgress = progress; } });
+  await flush();
+  assert.equal(directory.length, 100);
+  assert.equal(historyReads, 0);
+  assert.equal(lastProgress.historyPending, 0);
+  assert.equal(lastProgress.queueComplete, true);
+});
+
 test('history-only dashboard reads publish ready pages without waiting for a slow earlier page', async () => {
   const slowPage = deferred();
   const store = historyStore(async code => [{ meetingCode: code + '-meeting' }]);

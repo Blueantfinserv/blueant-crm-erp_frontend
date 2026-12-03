@@ -9,16 +9,36 @@ function load(file){
  new Function('require','exports',code)(name=>name.startsWith('.')?load(path.resolve(path.dirname(file),name+'.ts')):require(name),ex);return ex;
 }
 const {loadVerifiedSummaryExport:run,resolveVerifiedSummaryExportFields:enrich,VERIFIED_SUMMARY_EXPORT_HEADERS:headers,verifiedSummaryExportRows:rows}=load(path.join(__dirname,'../verifiedSummaryExport.ts'));
-const lead=i=>({meetingCode:'L'+i,clientName:'Client '+i,employeeName:'Vikram',employeeCode:'VA0607',employeeRole:'RM',meetingDate:'2026-11-01',meetingConducted:'CONDUCTED',verificationStatus:'VERIFIED'});
-const client=i=>({meetingCode:'C'+i,clientId:i,clientName:'Client '+i,assignedEmployeeName:'Divya Gupta',assignedEmployeeCode:'DG1906',employeeRole:'SC',meetingDate:'2026-11-02',meetingConducted:'CONDUCTED',verificationStatus:'VERIFIED'});
+const lead=i=>({meetingCode:'L'+i,clientName:'Client '+i,employeeName:'Vikram',employeeCode:'VA0607',employeeRole:'RM',meetingDate:'2026-11-01',meetingConducted:'CONDUCTED',verificationStatus:'VERIFIED',businessGenerated:'NO'});
+const client=i=>({meetingCode:'C'+i,clientId:i,clientName:'Client '+i,assignedEmployeeName:'Divya Gupta',assignedEmployeeCode:'DG1906',employeeRole:'SC',meetingDate:'2026-11-02',meetingConducted:'CONDUCTED',verificationStatus:'VERIFIED',businessGenerated:'NO'});
 const dependencies=(overrides={})=>({scope:()=> 'user:session',leads:async()=>[],clients:async()=>[],leadSearch:async()=>{throw Error('Unexpected search');},...overrides});
 const view={search:'',filters:{}};
-test('summary export has exactly the five requested columns with CSV-ready values',()=>{
- assert.deepEqual(headers,['Client Name','RM/SC Name','PAN Number','Address','Location']);
+test('summary export has exactly the ten requested columns with CSV-ready values',()=>{
+ assert.deepEqual(headers,['Client Name','SM/RM/SC Name','PAN Number','Address','Location','Business Generated','SIP STP Start','Lumpsum Switch / Change','Change of Broker','Meeting Date']);
  const input=[{...lead(1),panNumber:'ABCDE1234F',residentialAddress:'House 1',currentCity:'Delhi'},{clientName:'A, "quoted"',assignedEmployeeName:'SC',address:'Clinic 2',meetingLocation:'Noida'}];
  const before=structuredClone(input);
- assert.deepEqual(rows(input),[['Client 1','Vikram','ABCDE1234F','House 1','Delhi'],['A, "quoted"','SC','','Clinic 2','Noida']]);
+ assert.deepEqual(rows(input),[['Client 1','Vikram','ABCDE1234F','House 1','Delhi','No','','','','2026-11-01'],['A, "quoted"','SC','','Clinic 2','Noida','','','','','']]);
  assert.deepEqual(input,before);
+});
+
+test('business columns export the three category amounts including zero and exclude unrelated products',()=>{
+ const record={...client(1),businessGenerated:'YES',investmentAmount:999999,businessItems:[
+  {businessType:'SIP_STP_START',amount:100.10},{businessType:'SIP STP Start',amount:50.20},
+  {businessType:'Lumpsum Switch / Change',amount:5000},{businessType:'CHANGE_OF_BROKER',amount:0},
+  {businessType:'Redeem',amount:9000},
+ ]};
+ assert.deepEqual(rows([record])[0].slice(5),['Yes',150.3,5000,0,'2026-11-02']);
+ assert.deepEqual(rows([{...record,businessGenerated:'NO'}])[0].slice(5),['No','','','','2026-11-02']);
+ assert.deepEqual(rows([{...record,businessItems:[{businessType:'SIP STP Start',amount:null}]}])[0].slice(5),['Yes','','','','2026-11-02']);
+});
+
+test('complete address and PAN still hydrate missing business answers without extra profile reads',async()=>{
+ let calls=0;
+ const record={...client(1),isClientMeeting:true,clientCode:'C1',panNumber:'PAN',residentialAddress:'Submitted',currentCity:'Delhi',businessGenerated:undefined};
+ const result=await enrich([record],{scope:()=> 'A',meeting:async code=>{calls++;return{meetingCode:code,clientCode:'C1',businessGenerated:'YES',businessItems:[{businessType:'Lumpsum Switch / Change',amount:1250}]};},profile:async()=>assert.fail('PAN exists')},new AbortController().signal);
+ assert.equal(calls,1);
+ assert.deepEqual(rows(result)[0],['Client 1','Divya Gupta','PAN','Submitted','Delhi','Yes','',1250,'','2026-11-02']);
+ assert.equal(record.businessGenerated,undefined);
 });
 
 test('export uses the specific meeting address/city and a deduplicated client PAN profile',async()=>{
@@ -30,7 +50,7 @@ test('export uses the specific meeting address/city and a deduplicated client PA
  const result=await enrich(input,{scope:()=> 'A',meeting:async code=>{details.push(code);return{meetingCode:code,clientCode:code==='M3'?'C2':'C1',residentialAddress:'Submitted '+code,currentCity:'City '+code};},
  profile:async code=>{profiles.push(code);return{clientCode:code,panNumber:'PAN-'+code,residentialAddress:'Wrong profile address',location:'Wrong profile city'};}},new AbortController().signal);
  assert.deepEqual(details.sort(),['M1','M2','M3']);assert.deepEqual(profiles.sort(),['C1','C2']);
- assert.deepEqual(rows(result).map(row=>row.slice(2)),[['PAN-C1','Submitted M1','City M1'],['PAN-C1','Submitted M2','City M2'],['PAN-C2','Submitted M3','City M3'],['PAN-C1','Submitted M1','City M1']]);assert.deepEqual(input,before);
+ assert.deepEqual(rows(result).map(row=>row.slice(2,5)),[['PAN-C1','Submitted M1','City M1'],['PAN-C1','Submitted M2','City M2'],['PAN-C2','Submitted M3','City M3'],['PAN-C1','Submitted M1','City M1']]);assert.deepEqual(input,before);
 });
 
 test('complete meeting fields avoid detail reads and only a missing PAN requests profile',async()=>{
@@ -50,7 +70,7 @@ test('701 meeting detail lookups are bounded at four and preserve all rows in or
 test('absent, null and placeholder meeting fields never use profile or GPS address/location',async()=>{
  for(const fields of [{},{residentialAddress:null,currentCity:null},{residentialAddress:'Not provided',currentCity:'No Provided'}]){
  const result=await enrich([{...client(1),isClientMeeting:true,clientCode:'C1',location:'Wrong general location',address:'Wrong general address'}],{scope:()=> 'A',meeting:async code=>({meetingCode:code,...fields}),profile:async()=>({clientCode:'C1',panNumber:'PAN',residentialAddress:'Wrong profile',location:'Wrong profile'})},new AbortController().signal);
- assert.deepEqual(rows(result)[0],['Client 1','Divya Gupta','PAN','','']);
+ assert.deepEqual(rows(result)[0],['Client 1','Divya Gupta','PAN','','','No','','','','2026-11-02']);
  }
 });
 

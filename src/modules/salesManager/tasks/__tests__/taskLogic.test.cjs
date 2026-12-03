@@ -12,7 +12,7 @@ require.extensions['.ts'] = (module, filename) => {
   }).outputText, filename);
 };
 const dates = require('../taskDateUtils.ts');
-const { filterSalesTasks, getTaskFilterCounts } = require('../taskFilters.ts');
+const { filterSalesTasks, getTaskFilterCounts, getTaskOverviewCounts } = require('../taskFilters.ts');
 const { mapLeadToSalesTask, mapClientToSalesTask, mapMeetingToSalesTask } = require('../taskMappers.ts');
 
 function task(id, taskKind, offset, extra = {}) {
@@ -47,6 +47,33 @@ test('task views retain their distinct date rules', () => {
   assert.deepEqual(select({ taskToDoMode: true }), ['past', 'today', 'missing']);
   assert.deepEqual(select({ future3DaysTaskMode: true }), ['tomorrow']);
   assert.deepEqual(select({ future3DaysTaskMode: true, futureDayFilter: 'In 3 Days' }), ['third']);
+});
+
+test('Task To Do includes Today, Overdue and normal Pending without duplicate entries', () => {
+  const fixtures = [
+    task('today', 'LEAD', 0, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+    task('pending', 'LEAD', -1, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+    task('overdue-pending', 'MEETING', -2, { lastUpdatedAt: dates.calendarDateOffset(-16) }),
+    task('overdue-future', 'MEETING', 2, { lastUpdatedAt: dates.calendarDateOffset(-16) }),
+    task('future', 'MEETING', 2, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+  ];
+  assert.deepEqual(select({ tasks: fixtures, taskToDoMode: true }), ['today', 'pending', 'overdue-pending', 'overdue-future']);
+  assert.deepEqual(select({ tasks: fixtures, pendingTaskMode: true }), ['pending']);
+});
+
+test('dashboard retains the task list assignment-date fallback for unscheduled clients', () => {
+  const fixtures = [
+    task('unscheduled-client', 'CLIENT', -30, { nextPlanDate: undefined }),
+    task('today-client', 'CLIENT', 0, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+    task('pending-client', 'CLIENT', -1, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+    task('overdue-client', 'CLIENT', -2, { lastUpdatedAt: dates.calendarDateOffset(-16) }),
+    task('future-client', 'CLIENT', 2, { lastUpdatedAt: dates.calendarDateOffset(-1) }),
+  ];
+  assert.equal(select({ tasks: fixtures, allTaskMode: true }).length, 5);
+  assert.deepEqual(select({ tasks: fixtures, pendingTaskMode: true }), ['unscheduled-client', 'pending-client']);
+  assert.deepEqual(select({ tasks: fixtures, taskToDoMode: true }), ['unscheduled-client', 'today-client', 'pending-client', 'overdue-client']);
+  assert.deepEqual(select({ tasks: fixtures, overdueTaskMode: true }), ['overdue-client']);
+  assert.deepEqual(getTaskOverviewCounts(fixtures), { today: 1, pending: 2, overdue: 1, future: 1, taskToDo: 4, allTasks: 5 });
 });
 test('all tasks, prospects and meeting title filters remain distinct', () => {
   assert.equal(select({ allTaskMode: true }).length, 6);

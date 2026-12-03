@@ -13,7 +13,12 @@ import { CurrentWeekPerformanceSection } from '../components/superAdminDashboard
 import { AdditionalPerformanceSection } from '../components/superAdminDashboard/AdditionalPerformanceSection';
 import { dashboardLeaderboardCards, dashboardSecondaryPerformanceGroups, dashboardTeamPerformanceGroups } from './dashboard/dashboardData';
 import { useDashboardDatePicker } from './dashboard/useDashboardDatePicker';
+import { useClientConductedMetrics } from './dashboard/useClientConductedMetrics';
+import { useBusinessGenerated } from './dashboard/useBusinessGenerated';
+import { useOtherMeetings } from './dashboard/useOtherMeetings';
+import { BusinessGeneratedSummary, BusinessGeneratedTrend } from './dashboard/BusinessGeneratedWidgets';
 import { TodayOverviewSection } from '../modules/salesManager/dashboard/components/TodayOverviewSection';
+import { ClientTaskOverviewSection } from '../modules/salesManager/dashboard/components/ClientTaskOverviewSection';
 import { todayOverviewData, smTaskOverviewCards } from '../modules/salesManager/dashboard/mock/todayOverviewData';
 import { SalesActivitySection } from '../modules/salesManager/dashboard/components/SalesActivitySection';
 import { salesActivityData } from '../modules/salesManager/dashboard/mock/salesActivityData';
@@ -28,7 +33,7 @@ import { ConversionPerformanceSection } from '../modules/salesManager/dashboard/
 import { conversionPerformanceData } from '../modules/salesManager/dashboard/mock/conversionPerformanceData';
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
-import { getCompletedMeetingCountsFromScheduledMeetings, isConductedMeeting } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getCompletedMeetingCountsFromScheduledMeetings, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
 import { getClientConversionDate } from '../modules/salesManager/dashboard/components/clientConversionDate';
 import { leadSearchService } from '../services/LeadSearchService';
 import { clientCreatedService } from '../services/ClientCreatedService';
@@ -80,6 +85,11 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   const displayName = user?.fullName ?? 'Executive';
   const isSuperAdmin = experience === 'SUPER_ADMIN';
   const isSalesWorkspace = isSalesWorkspaceExperience(experience);
+  const isLayoutOnlyDashboard = role === 'RELATIONSHIP_MANAGER' || role === 'SALES_COORDINATOR';
+  const hasSalesDashboardLayout = role === 'SALES_MANAGER' || isLayoutOnlyDashboard;
+  const clientConducted = useClientConductedMetrics(isLayoutOnlyDashboard, user?.employeeId, user?.id);
+  const business = useBusinessGenerated(isLayoutOnlyDashboard, user?.employeeId, user?.id);
+  const otherMeetings = useOtherMeetings(isLayoutOnlyDashboard && clientConducted.totalMeetingCount !== null, user?.employeeId, user?.fullName);
   const isLoading = dashboardState === 'loading';
   const isEmpty = dashboardState === 'empty';
   const isError = dashboardState === 'error';
@@ -88,11 +98,11 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   const [clientCreatedState, setClientCreatedState] = useState(() => clientCreatedService.getState());
   const [greeting, setGreeting] = useState(() => dashboardGreeting(new Date()));
   const greetingTextRef = useRef<Text>(null);
-  const greetingLabel = `${greeting}${user?.fullName?.trim() ? `, ${user.fullName.trim().split(/\s+/)[0]}` : ''} 👋`;
+  const greetingLabel = `${greeting}\n${user?.fullName?.trim().split(/\s+/)[0] || 'Executive'} 👋`;
   const greetingMaxFontSize = width >= 1024 ? 22 : width < 360 ? 22 : width < 768 ? 24 : 28;
 
   useLayoutEffect(() => {
-    if (Platform.OS !== 'web' || role !== 'SALES_MANAGER') return;
+    if (Platform.OS !== 'web' || !hasSalesDashboardLayout) return;
     const element = greetingTextRef.current as unknown as HTMLElement | null;
     const container = element?.parentElement;
     if (!element || !container) return;
@@ -114,10 +124,10 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
     observer?.observe(container);
     void document.fonts?.ready.then(() => fit(true)).catch(() => undefined);
     return () => { disposed = true; observer?.disconnect(); };
-  }, [greetingLabel, greetingMaxFontSize, width, role]);
+  }, [greetingLabel, greetingMaxFontSize, width, hasSalesDashboardLayout]);
 
   useEffect(() => {
-    if (role !== 'SALES_MANAGER') return;
+    if (!hasSalesDashboardLayout) return;
     let timer: ReturnType<typeof setTimeout>;
     const update = () => {
       clearTimeout(timer);
@@ -130,7 +140,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       if (state === 'active') update();
     });
     return () => { clearTimeout(timer); subscription.remove(); };
-  }, [role]);
+  }, [hasSalesDashboardLayout]);
 
   useEffect(() => {
     if (!isSalesWorkspace) return;
@@ -142,6 +152,11 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
     // Start after that effect so its reset cannot invalidate these initial reads.
     void Promise.resolve().then(() => {
       if (disposed) return;
+      if (isLayoutOnlyDashboard) {
+        void meetingService.ensureLoaded();
+        void leadSearchService.ensureLoaded();
+        return;
+      }
       if (!meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
       if (!leadSearchService.getState().isLoading) void leadSearchService.loadLeads(refreshCycle);
     });
@@ -150,7 +165,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       unsubscribeMeetings();
       unsubscribeLeads();
     };
-  }, [isSalesWorkspace, user?.id, user?.employeeId]);
+  }, [isSalesWorkspace, isLayoutOnlyDashboard, user?.id, user?.employeeId]);
 
   useEffect(() => {
     if (role !== 'SALES_MANAGER') return;
@@ -202,30 +217,43 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       + actionableLeads.filter((lead) => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Today')).length;
     const pendingTasks = actionableMeetings.filter((meeting) => getTaskSchedule(meeting.meetingDate) === 'Pending').length
       + actionableLeads.filter((lead) => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Pending')).length;
-    if (role === 'SALES_MANAGER') {
-      const overdueTasks = actionableMeetings.filter(meeting => {
+    if (role === 'SALES_MANAGER' || isLayoutOnlyDashboard) {
+      const overdueMeetings = new Set(actionableMeetings.filter(meeting => {
         const lead = leadState.leads.find(candidate => (
           (meeting.leadId !== undefined && candidate.leadId === meeting.leadId)
           || (Boolean(meeting.leadCode) && candidate.leadCode === meeting.leadCode)
         ));
         return isOverdueTaskDate(taskLastUpdatedDate(lead, previousVerifiedMeetingDate(meeting, meetingHistory)));
-      }).length + actionableLeads.filter(lead => isOverdueTaskDate(taskLastUpdatedDate(lead))).length;
+      }));
+      const overdueLeads = new Set(actionableLeads.filter(lead => isOverdueTaskDate(taskLastUpdatedDate(lead))));
+      const overdueTasks = overdueMeetings.size + overdueLeads.size;
+      const normalPendingTasks = actionableMeetings.filter(meeting => (
+        getTaskSchedule(meeting.meetingDate) === 'Pending' && !overdueMeetings.has(meeting)
+      )).length + actionableLeads.filter(lead => (
+        matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Pending') && !overdueLeads.has(lead)
+      )).length;
       const futureTasks = actionableMeetings.filter(meeting => getTaskSchedule(meeting.meetingDate) === 'Future 3 Days').length
         + actionableLeads.filter(lead => matchesAssignmentTaskFilter(getLeadTaskDate(lead), 'Future 3 Days')).length;
       const allTasks = actionableLeads.length + actionableMeetings.length;
-      const cards = smTaskOverviewCards({ today: todayTasks, overdue: overdueTasks, taskToDo: todayTasks + pendingTasks, future: futureTasks, allTasks });
+      const cards = smTaskOverviewCards({ today: todayTasks, overdue: overdueTasks, pending: normalPendingTasks, taskToDo: todayTasks + overdueTasks + normalPendingTasks, future: futureTasks, allTasks })
+        .map(card => isLayoutOnlyDashboard && !['todays-meetings', 'task-to-do', 'future-3-days', 'all-task'].includes(card.id)
+          ? { ...card, value: '-' }
+          : card);
       // A fresh read must not hide values already available for this account.
       const waitingForLeads = (leadState.isLoading || leadState.error) && !leadState.timestamp && leadState.leads.length === 0;
       const waitingForMeetings = (meetingState.isLoading || meetingState.error) && !meetingState.timestamp && meetingState.meetings.length === 0;
       return waitingForLeads || waitingForMeetings
-        ? cards.map(card => card.scoreDetails ? card : { ...card, value: '—' }) : cards;
+        ? cards.map(card => card.scoreDetails || (isLayoutOnlyDashboard && !['todays-meetings', 'task-to-do', 'future-3-days', 'all-task'].includes(card.id))
+          ? card
+          : { ...card, value: '—' })
+        : cards;
     }
     return todayOverviewData.map((card) => {
       if (card.id === 'todays-meetings') return { ...card, value: todayTasks };
       if (card.id === 'pending-meetings') return { ...card, value: pendingTasks };
       return card;
     });
-  }, [leadState.leads, leadState.timestamp, leadState.isLoading, leadState.error, meetingState.meetings, meetingState.timestamp, meetingState.isLoading, meetingState.error, role]);
+  }, [leadState.leads, leadState.timestamp, leadState.isLoading, leadState.error, meetingState.meetings, meetingState.timestamp, meetingState.isLoading, meetingState.error, role, isLayoutOnlyDashboard]);
 
   const salesActivityCards = useMemo<readonly SalesActivityCard[]>(() => {
     const today = new Date();
@@ -263,6 +291,22 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   }, [leadState.leads, meetingState.meetings]);
 
   const leadMeetingPerformance = useMemo(() => {
+    if (isLayoutOnlyDashboard) return {
+      clientMetrics: [
+        { label: 'This Week', value: '-', period: 'thisWeek' as DashboardListPeriod },
+        { label: 'This Month', value: '-', period: 'thisMonth' as DashboardListPeriod },
+        { label: 'Last Month', value: '-', period: 'lastMonth' as DashboardListPeriod },
+      ],
+      meetingMetrics: [
+        { label: 'Today', value: '-', period: 'today' as DashboardListPeriod },
+        { label: 'This Week', value: '-', period: 'thisWeek' as DashboardListPeriod },
+        { label: 'Last Month', value: '-', period: 'lastMonth' as DashboardListPeriod },
+      ],
+      meetingCounts: Array<number | null>(10).fill(null),
+      totalMeetingCount: null,
+      clientError: null,
+      meetingError: null,
+    };
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const weekStart = new Date(today);
@@ -315,12 +359,17 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
           getActionableTaskMeetings(meetingState.meetings, leadState.leads),
           leadState.leads,
         ),
+      totalMeetingCount: waitingForMeetings || (meetingState.isLoading && verifiedMeetings.length === 0)
+        ? null : mergeConductedMeetings(verifiedMeetings).length,
       clientError: clientCreatedState.error,
       meetingError: meetingState.error,
     };
-  }, [clientCreatedState, leadState, meetingState]);
+  }, [clientCreatedState, leadState, meetingState, isLayoutOnlyDashboard]);
 
-  const meetingTrends = useMemo(() => role === 'SALES_MANAGER' ? buildMeetingTrends({
+  const meetingTrends = useMemo(() => isLayoutOnlyDashboard ? buildMeetingTrends({
+    leads: [], clients: [], meetings: [], conversionHistory: [],
+    leadsReady: false, meetingsReady: false, clientsReady: false,
+  }) : role === 'SALES_MANAGER' ? buildMeetingTrends({
     leads: leadState.leads,
     clients: clientCreatedState.leads,
     meetings: meetingService.getVerifiedMeetings(),
@@ -330,7 +379,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
     leadsReady: !leadState.isLoading && !leadState.error,
     meetingsReady: !meetingState.isLoading && !meetingState.error,
     clientsReady: !clientCreatedState.isLoading && !clientCreatedState.error,
-  }) : null, [role, leadState, meetingState, clientCreatedState, user?.id, user?.employeeId]);
+  }) : null, [role, isLayoutOnlyDashboard, leadState, meetingState, clientCreatedState, user?.id, user?.employeeId]);
 
   if (!isSuperAdmin) {
     return (
@@ -338,10 +387,10 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
         <View style={styles.shell}>
           {isSalesWorkspace ? (
             <>
-              {role === 'SALES_MANAGER' ? (
+              {hasSalesDashboardLayout ? (
                 <View style={[styles.smTopRow, width < 1024 && styles.smTopStack, width < 768 && styles.smTopPhone]}>
                 <View style={[styles.greeting, width >= 1024 && styles.greetingInline, width < 768 && styles.greetingMobile]}>
-                  <Text ref={greetingTextRef} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[
+                  <Text ref={greetingTextRef} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.1} style={[
                     styles.greetingText,
                     width < 1024 && styles.greetingTextTablet,
                     width < 768 && styles.greetingTextMobile,
@@ -351,20 +400,30 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
                     {greetingLabel}
                   </Text>
                 </View>
-                <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} dashboardLayout />
+                {isLayoutOnlyDashboard ? <ClientTaskOverviewSection onOpenTaskFilter={onOpenTaskFilter} employeeCode={user?.employeeId} /> : <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} dashboardLayout />}
                 </View>
               ) : <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} />}
-              {role === 'SALES_MANAGER' ? (
+              {hasSalesDashboardLayout ? (
                 <>
                   <LeadMeetingPerformanceSection
                     clientMetrics={leadMeetingPerformance.clientMetrics}
-                    meetingMetrics={leadMeetingPerformance.meetingMetrics}
-                    meetingCounts={leadMeetingPerformance.meetingCounts}
+                    meetingMetrics={isLayoutOnlyDashboard ? clientConducted.metrics : leadMeetingPerformance.meetingMetrics}
+                    meetingCounts={isLayoutOnlyDashboard ? clientConducted.meetingCounts : leadMeetingPerformance.meetingCounts}
+                    totalMeetingCount={isLayoutOnlyDashboard ? clientConducted.totalMeetingCount : leadMeetingPerformance.totalMeetingCount}
+                    meetingEntityLabel={isLayoutOnlyDashboard ? 'clients' : 'leads'}
+                    businessGeneratedLayout={isLayoutOnlyDashboard}
+                    showOtherMeetings={isLayoutOnlyDashboard}
+                    otherMeetingCount={otherMeetings.count}
+                    otherMeetingError={isLayoutOnlyDashboard ? otherMeetings.error : null}
+                    onOpenOtherMeetings={() => onOpenDashboardList('other-meeting-list')}
+                    businessSummary={isLayoutOnlyDashboard ? <BusinessGeneratedSummary model={business} /> : undefined}
                     clientError={leadMeetingPerformance.clientError}
-                    meetingError={leadMeetingPerformance.meetingError}
-                    onOpenList={onOpenDashboardList}
+                    meetingError={isLayoutOnlyDashboard ? clientConducted.error : leadMeetingPerformance.meetingError}
+                    onOpenList={(listId, selection) => {
+                      if (!isLayoutOnlyDashboard || listId === 'meeting-done-list' || listId === 'meeting-number-list') onOpenDashboardList(listId, selection);
+                    }}
                   />
-                  {meetingTrends ? <MeetingStatusTrendsSection data={meetingTrends} onSelectStatus={onOpenMeetingStatus} /> : null}
+                  {meetingTrends ? <MeetingStatusTrendsSection data={isLayoutOnlyDashboard ? { ...meetingTrends, status: clientConducted.status, meetings: clientConducted.meetingTrend } : meetingTrends} businessTrend={isLayoutOnlyDashboard ? <BusinessGeneratedTrend model={business} /> : undefined} statusError={isLayoutOnlyDashboard ? clientConducted.statusError : null} clientStatusLayout={isLayoutOnlyDashboard} onSelectStatus={isLayoutOnlyDashboard ? undefined : onOpenMeetingStatus} /> : null}
                 </>
               ) : (
                 <>
@@ -372,7 +431,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
                   <DashboardListsSection cards={dashboardListsData} onOpenList={onOpenDashboardList} />
                 </>
               )}
-              {role !== 'SALES_MANAGER' ? <ConversionPerformanceSection data={conversionPerformanceData} /> : null}
+              {!hasSalesDashboardLayout ? <ConversionPerformanceSection data={conversionPerformanceData} /> : null}
             </>
           ) : (
             <>
@@ -559,7 +618,7 @@ const styles = StyleSheet.create({
   smTopRow: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
   smTopStack: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
   smTopPhone: { marginTop: -12, paddingTop: 0, paddingBottom: 4, gap: 8 },
-  greetingInline: { width: 'auto', flexBasis: '23%', maxWidth: 320, flexShrink: 1, paddingVertical: 0 },
+  greetingInline: { width: 'auto', flexBasis: '16%', maxWidth: 230, flexShrink: 1, paddingVertical: 0 },
   greetingTextInline: { fontSize: 22, lineHeight: 30 },
   greeting: {
     width: '100%',

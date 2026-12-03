@@ -48,6 +48,11 @@ export class MeetingService {
     return promise;
   }
 
+  ensureLoaded(): Promise<void> {
+    if (this.state.timestamp) return Promise.resolve();
+    return this.inFlight?.promise ?? this.loadMeetings();
+  }
+
   private async fetchForRefreshCycle() {
     const generation = ++this.requestGeneration;
     const employeeCode = this.employeeCode;

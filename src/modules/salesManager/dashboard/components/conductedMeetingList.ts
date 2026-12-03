@@ -145,6 +145,19 @@ export const getCompletedMeetingCounts = (
   getLeadsByCompletedMeetingCount(verifiedMeetings, index + 1).length
 ));
 
+export const getClientsByConductedMeetingCount = (records: readonly ConductedMeetingRecord[], count: number) => {
+  const groups = new Map<string, ConductedMeetingRecord[]>();
+  mergeConductedMeetings([...records]).forEach(meeting => {
+    const key = meeting.clientCode?.trim() || leadIdentity(meeting);
+    if (!key) return;
+    const group = groups.get(key) ?? [];
+    group.push(meeting);
+    groups.set(key, group);
+  });
+  return [...groups.values()].filter(group => group.length === count).map(group =>
+    group.reduce((latest, meeting) => String(meeting.meetingDate ?? '') > String(latest.meetingDate ?? '') ? meeting : latest));
+};
+
 export const getLeadsByNextScheduledMeetingNumber = (
   actionableMeetings: readonly MeetingResponse[],
   leads: readonly LeadResponse[],

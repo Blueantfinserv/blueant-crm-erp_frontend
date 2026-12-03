@@ -1,0 +1,51 @@
+import { useMemo } from 'react';
+import { useClientDashboardData } from './useClientDashboardData';
+import { filterConductedMeetingsForEmployee, mergeConductedMeetings, matchesConductedMeetingDateRange, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
+import type { DashboardListPeriod } from '../../modules/salesManager/dashboard/types/dashboard';
+import { getClientsByConductedMeetingCount } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getClientMeetingStatus } from './clientMeetingStatus';
+
+export function useClientConductedMetrics(enabled: boolean, employeeCode?: string, userId?: string | number) {
+  const source = useClientDashboardData(enabled, employeeCode);
+  const records = source.meetings;
+  const clients = source.clients;
+  const ready = source.meetingsReady;
+  const error = source.meetingError;
+  const metrics = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const week = new Date(today); week.setDate(today.getDate() - (today.getDay() + 6) % 7);
+    const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const meetings = filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode);
+    return [
+      { label: 'Today', period: 'today', from: today, to: today },
+      { label: 'This Week', period: 'thisWeek', from: week, to: today },
+      { label: 'Last Month', period: 'lastMonth', from: new Date(today.getFullYear(), today.getMonth() - 1, 1), to: new Date(today.getFullYear(), today.getMonth(), 0) },
+    ].map(range => ({ label: range.label, period: range.period as DashboardListPeriod, target: '00',
+      value: ready ? meetings.filter(meeting => matchesConductedMeetingDateRange(meeting.meetingDate, key(range.from), key(range.to))).length : '—' }));
+  }, [records, employeeCode, ready, error]);
+  const meetingCounts = useMemo(() => {
+    const scoped = filterConductedMeetingsForEmployee(records, employeeCode);
+    return Array.from({ length: 10 }, (_, index) => ready
+      ? getClientsByConductedMeetingCount(scoped, index + 1).length : null);
+  }, [records, employeeCode, ready, error]);
+  const status = useMemo(() => ready && source.clientsReady
+    ? getClientMeetingStatus(clients, records, employeeCode)
+    : { total: null, twice: null, once: null, notMet: null }, [clients, records, employeeCode, ready, error, source.clientsReady, source.clientError]);
+  const meetingTrend = useMemo(() => {
+    const now = new Date();
+    const meetings = filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode);
+    const points = [1, 0].map(offset => {
+      const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return { month, label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}`,
+        count: ready ? meetings.filter(meeting => meeting.meetingDate?.slice(0, 7) === month && meeting.meetingDate.slice(0, 10) <= today).length : null };
+    });
+    return { points, growth: null };
+  }, [records, employeeCode, ready, error]);
+  const totalMeetingCount = useMemo(() => ready
+    ? filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode).length
+    : null, [records, employeeCode, ready]);
+  return { metrics, error, statusError: source.clientError ?? error, meetingCounts, totalMeetingCount, status, meetingTrend };
+}

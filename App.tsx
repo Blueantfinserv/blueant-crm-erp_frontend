@@ -29,7 +29,8 @@ import { AppShell as ErpShell } from './src/layout/AppShell';
 import type { ModuleItem, ModuleKey, TopTabItem, TopTabKey } from './src/layout/navigationTypes';
 import { ComingSoon } from './src/components/ComingSoon';
 import { DashboardListScreen } from './src/modules/salesManager/dashboard/components/DashboardListScreen';
-import { dashboardListsData, meetingStatusListCard } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
+import { dashboardListsData, meetingStatusListCard, otherMeetingListCard } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
+import { OtherMeetingsListScreen } from './src/screens/dashboard/OtherMeetingsListScreen';
 import { meetingNumberListData } from './src/modules/salesManager/dashboard/mock/meetingNumberListData';
 import type { DashboardListCard, DashboardListSelection } from './src/modules/salesManager/dashboard/types/dashboard';
 import { SalesManagerTasksScreen } from './src/modules/salesManager/tasks/SalesManagerTasksScreen';
@@ -556,13 +557,13 @@ function AppShell() {
           ? meetingNumberListData
           : selectedDashboardListId === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory
             ? meetingStatusListCard(selectedDashboardListSelection.meetingStatusCategory)
-            : dashboardListsData.find((list) => list.id === selectedDashboardListId);
+            : selectedDashboardListId === 'other-meeting-list' ? otherMeetingListCard : dashboardListsData.find((list) => list.id === selectedDashboardListId);
         if (!selectedList) {
           return null;
         }
 
         return renderShell(
-          <DashboardListScreen
+          selectedList.id === 'other-meeting-list' ? <OtherMeetingsListScreen employeeCode={auth.user?.employeeId} fullName={auth.user?.fullName} onBack={goBack} /> : <DashboardListScreen
             key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
             list={selectedList}
             includeClientMeetings={auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR'}

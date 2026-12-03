@@ -2,7 +2,7 @@ import type { LeadResponse } from '../../../types/lead';
 import type { MeetingResponse } from '../../../types/meeting';
 import { isConductedMeeting } from './components/conductedMeetingList';
 import { getClientConversionDate } from './components/clientConversionDate';
-import { isRemovedLead } from '../tasks/taskMeetingSelectors';
+import { isHiddenCompletedLead, isRemovedLead } from '../tasks/taskMeetingSelectors';
 
 type AnalyticsMeeting = MeetingResponse & { assignedEmployeeCode?: string };
 
@@ -58,7 +58,8 @@ const uniqueOwnedLeads = (records: readonly LeadResponse[], code?: string, userI
 
 function getMeetingStatusData(input: MeetingStatusInput, now: Date): MeetingStatusData {
   const { code, userId } = getScope(input);
-  const leads = uniqueOwnedLeads(input.leads, code, userId).filter(lead => !isRemovedLead(lead.leadStatus));
+  const leads = uniqueOwnedLeads(input.leads, code, userId)
+    .filter(lead => !isHiddenCompletedLead(lead.leadStatus) && !isRemovedLead(lead.leadStatus));
   const byId = new Map(leads.filter(lead => lead.leadId != null).map(lead => [lead.leadId, lead]));
   const byCode = new Map(leads.filter(lead => lead.leadCode).map(lead => [lead.leadCode, lead]));
   const today = dateKey(now), start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -92,7 +93,7 @@ function getMeetingStatusData(input: MeetingStatusInput, now: Date): MeetingStat
     const count = counts.get(leadKey(lead)!);
     if (count === 0) groups.notMet.push(lead);
     else if (count === 1) groups.once.push(lead);
-    else if (count === 2) groups.twice.push(lead);
+    else if (count !== undefined && count >= 2) groups.twice.push(lead);
   });
   return {
     ready: Boolean(code) && input.leadsReady !== false && input.meetingsReady !== false,
@@ -110,14 +111,14 @@ export function buildMeetingStatusLeadGroups(input: MeetingStatusInput, now = ne
 export function buildMeetingTrends(input: MeetingTrendsInput, now = new Date()): MeetingTrends {
   const { code, userId } = getScope(input);
   const { ready, leads, validMeetings, groups } = getMeetingStatusData(input, now);
-  const months = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - 6 + index, 1);
+  const months = Array.from({ length: 8 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 8 + index, 1);
     return { month: dateKey(date).slice(0, 7), label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}` };
   });
   const trend = (dates: readonly (string | undefined)[], ready: boolean): MonthlyTrend => {
     const totals = months.map(month => dates.filter(date => calendarDate(date)?.startsWith(month.month)).length);
-    return { points: months.slice(3).map((month, index) => ({ ...month, count: ready ? totals[index + 3] : null })),
-      growth: ready ? periodGrowth(totals.slice(3).reduce((a, b) => a + b, 0), totals.slice(0, 3).reduce((a, b) => a + b, 0)) : null };
+    return { points: months.slice(4).map((month, index) => ({ ...month, count: ready ? totals[index + 4] : null })),
+      growth: ready ? periodGrowth(totals.slice(4).reduce((a, b) => a + b, 0), totals.slice(0, 4).reduce((a, b) => a + b, 0)) : null };
   };
   const clients = uniqueOwnedLeads(input.clients, code, userId).filter(lead => ['CONVERTED', 'CONVERTED_CLIENT', 'ALREADY_CLIENT'].includes(lead.leadStatus ?? ''));
   // Reuse the existing conversion-date contract; never substitute assignment dates.

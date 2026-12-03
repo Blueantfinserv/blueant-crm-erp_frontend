@@ -53,7 +53,7 @@ const findRelatedMeetings = (
   return [...matches.entries()].sort(([left], [right]) => left - right).map(([, candidate]) => candidate);
 };
 
-export function useSalesManagerTasks({ historyCycle, includeClientTasks = false, initialTaskType = 'Today', allTaskMode = false, taskToDoMode = false, todaysTaskMode = false, pendingTaskMode = false, overdueTaskMode = false, future3DaysTaskMode = false, allLeadsMode = false }: SalesManagerTasksProps) {
+export function useSalesManagerTasks({ historyCycle, includeClientTasks = false, reuseLoadedData = false, initialTaskType = 'Today', allTaskMode = false, taskToDoMode = false, todaysTaskMode = false, pendingTaskMode = false, overdueTaskMode = false, future3DaysTaskMode = false, allLeadsMode = false }: SalesManagerTasksProps) {
   const [search, setSearch] = useState('');
   const [taskType, setTaskType] = useState<TaskTypeFilter>(initialTaskType);
   const [taskStage, setTaskStage] = useState<TaskStageFilter>('Meetings');
@@ -369,9 +369,10 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
   ], [meetingFilterOptions, includeClientTasks]);
   useEffect(() => {
     const unsubscribe = leadSearchService.subscribe(setLeadState);
-    void leadSearchService.loadLeads(mountRefreshCycle);
+    if (reuseLoadedData) void Promise.resolve().then(() => leadSearchService.ensureLoaded());
+    else void leadSearchService.loadLeads(mountRefreshCycle);
     return unsubscribe;
-  }, []);
+  }, [reuseLoadedData]);
 
   const refreshTasks = async () => {
     if (refreshRunning.current || isRefreshing || leadState.isLoading || meetingState.isLoading
@@ -388,9 +389,10 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
 
   useEffect(() => {
     const unsubscribe = meetingService.subscribe(setMeetingState);
-    void meetingService.loadMeetings(mountRefreshCycle);
+    if (reuseLoadedData) void Promise.resolve().then(() => meetingService.ensureLoaded());
+    else void meetingService.loadMeetings(mountRefreshCycle);
     return unsubscribe;
-  }, []);
+  }, [reuseLoadedData]);
 
   useEffect(() => {
     let createdLead = leadService.getState().createdLead;
@@ -427,5 +429,5 @@ export function useSalesManagerTasks({ historyCycle, includeClientTasks = false,
 
   const hasCompleteData = includeClientTasks && complete.current !== null;
   const taskDataComplete = hasCompleteData && !loading && !failed && clientProgress.queueComplete;
-  return { hasCompleteData, taskDataComplete, clientLoading, clientError, clientProgress, search, setSearch, taskType, setTaskType, taskStage, setTaskStage, leadFilter, setLeadFilter, meetingFilter, setMeetingFilter, allTaskFilter, setAllTaskFilter, futureDayFilter, setFutureDayFilter, openDropdown, setOpenDropdown, searchFocused, setSearchFocused, isRefreshing, leadState, meetingState, meetingFilterOptions, allTaskFilterOptions, refreshTasks, getLeadFilterCount, getMeetingFilterCount, filteredTasks };
+  return { tasks, hasCompleteData, taskDataComplete, clientLoading, clientError, clientProgress, search, setSearch, taskType, setTaskType, taskStage, setTaskStage, leadFilter, setLeadFilter, meetingFilter, setMeetingFilter, allTaskFilter, setAllTaskFilter, futureDayFilter, setFutureDayFilter, openDropdown, setOpenDropdown, searchFocused, setSearchFocused, isRefreshing, leadState, meetingState, meetingFilterOptions, allTaskFilterOptions, refreshTasks, getLeadFilterCount, getMeetingFilterCount, filteredTasks };
 }

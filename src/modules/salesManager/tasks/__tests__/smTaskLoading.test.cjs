@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText, filename);
 
-for (const includeClientTasks of [false, true]) test(includeClientTasks ? 'RM mount and refresh load client tasks' : 'SM mount and refresh skip client APIs', async () => {
+for (const { includeClientTasks, reuseLoadedData } of [{ includeClientTasks: false }, { includeClientTasks: true }, { includeClientTasks: false, reuseLoadedData: true }]) test(reuseLoadedData ? 'dashboard task hook reuses loaded services without mount fetches' : includeClientTasks ? 'RM mount and refresh load client tasks' : 'SM mount and refresh skip client APIs', async () => {
   const filename = path.join(__dirname, '../hooks/useSalesManagerTasks.ts');
   const localRequire = createRequire(filename);
   const calls = { leads: 0, meetings: 0, unsubscribed: 0 };
@@ -19,17 +19,19 @@ for (const includeClientTasks of [false, true]) test(includeClientTasks ? 'RM mo
     getState: () => ({ leads: [], isLoading: false, error: null }),
     subscribe: () => () => calls.unsubscribed++,
     loadLeads: async () => { calls.leads++; },
+    ensureLoaded: async () => {},
   };
   const meetingService = {
     getState: () => ({ meetings: [], isLoading: false, error: null }),
     subscribe: () => () => calls.unsubscribed++,
     loadMeetings: async () => { calls.meetings++; },
+    ensureLoaded: async () => {},
     getPendingVerificationMeetings: () => [], getVerifiedMeetings: () => [],
   };
   const imports = name => {
     assert.ok(!name.includes('/api/client'), 'SM must not import client APIs');
     if (name === '../clientTaskData') { assert.ok(includeClientTasks); return { loadClientTaskQueue: async () => { clientCalls++; return []; } }; }
-    if (name.endsWith('/ClientHistoryService')) { assert.ok(includeClientTasks); return {clientHistoryService:{subscribeInvalidatedHistory:()=>()=>{}}}; }
+    if (name.endsWith('/ClientHistoryService')) { assert.ok(includeClientTasks); return {clientHistoryService:{subscribeInvalidatedHistory:()=>()=>{},subscribeClientChange:()=>()=>{}}}; }
     if (name === 'react') return {
       useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
       useRef: initial => ({ current: initial }),
@@ -46,14 +48,14 @@ for (const includeClientTasks of [false, true]) test(includeClientTasks ? 'RM mo
   }).outputText;
   const exportsObject = {};
   new Function('require', 'exports', output)(imports, exportsObject);
-  const result = exportsObject.useSalesManagerTasks({ allTaskMode: true, includeClientTasks });
+  const result = exportsObject.useSalesManagerTasks({ allTaskMode: true, includeClientTasks, reuseLoadedData });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(clientCalls, includeClientTasks ? 1 : 0);
-  assert.deepEqual(calls, { leads: 1, meetings: 1, unsubscribed: 0 });
+  assert.deepEqual(calls, { leads: reuseLoadedData ? 0 : 1, meetings: reuseLoadedData ? 0 : 1, unsubscribed: 0 });
   assert.equal(result.allTaskFilterOptions.includes('Clients'), includeClientTasks);
   await result.refreshTasks();
   assert.equal(clientCalls, includeClientTasks ? 2 : 0);
-  assert.deepEqual(calls, { leads: 2, meetings: 2, unsubscribed: 0 });
+  assert.deepEqual(calls, { leads: reuseLoadedData ? 1 : 2, meetings: reuseLoadedData ? 1 : 2, unsubscribed: 0 });
   cleanup.forEach(dispose => dispose());
   assert.equal(calls.unsubscribed, 3);
 });

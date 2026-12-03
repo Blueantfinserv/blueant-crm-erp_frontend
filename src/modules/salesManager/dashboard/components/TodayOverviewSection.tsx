@@ -29,7 +29,7 @@ export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, 
           {standardCards.map(card => (
             <View key={card.id} style={desktop ? styles.smMetricDesktop : isMobile ? styles.smMetricPhone : styles.smMetricCompact}>
               <TodayOverviewCard card={card} columns={2} dashboardLayout showRankCircle={false}
-                onPress={() => onOpenTaskFilter?.(card.id === 'todays-meetings' ? 'Today' : card.id === 'pending-meetings' ? 'Overdue' : card.id === 'task-to-do' ? 'Task To Do' : card.id === 'future-3-days' ? 'Future 3 Days' : 'All Task')} />
+                onPress={() => onOpenTaskFilter?.(card.id === 'todays-meetings' ? 'Today' : card.id === 'pending-meetings' ? 'Overdue' : card.id === 'normal-pending-tasks' ? 'Pending' : card.id === 'task-to-do' ? 'Task To Do' : card.id === 'future-3-days' ? 'Future 3 Days' : 'All Task')} />
             </View>
           ))}
           {scoreCard?.scoreDetails ? (
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   smMetricPhone: { flexBasis: '30%', flexGrow: 1, minWidth: 0 },
   smRankSlot: { flexBasis: 0, flexGrow: 2.1, minWidth: 0 },
   smRankCompact: { flexBasis: '45%', flexGrow: 1 },
-  smRankPhone: { flexBasis: '30%', flexGrow: 1 },
+  smRankPhone: { flexBasis: '100%', width: '100%', flexGrow: 0 },
   section: {
     width: '100%',
     gap: theme.spacing.sm,

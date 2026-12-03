@@ -9,6 +9,7 @@ export type SalesManagerTasksProps = {
   onUpdateMeeting?: (lead: SalesTask) => void;
   onOpenLeadDetails?: (lead: SalesTask) => void;
   includeClientTasks?: boolean;
+  reuseLoadedData?: boolean;
   initialTaskType?: TaskTypeFilter;
   allTaskMode?: boolean;
   taskToDoMode?: boolean;

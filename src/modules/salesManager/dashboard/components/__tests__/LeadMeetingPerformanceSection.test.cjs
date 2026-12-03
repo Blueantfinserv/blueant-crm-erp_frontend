@@ -41,6 +41,7 @@ new Function('require', 'exports', output)((name) => {
 const createTree = (
   onOpenList = () => {},
   meetingCounts = Array.from({ length: 10 }, (_, index) => index + 1),
+  totalMeetingCount = null,
 ) => components.LeadMeetingPerformanceSection({
   clientMetrics: [
     { label: 'This Week', value: 4, target: 2, period: 'thisWeek' },
@@ -53,6 +54,7 @@ const createTree = (
     { label: 'Last Month', value: 12, target: 160, period: 'lastMonth' },
   ],
   meetingCounts,
+  totalMeetingCount,
   onOpenList,
 });
 
@@ -172,7 +174,20 @@ test('responsive structure switches at mobile, tablet, laptop, and desktop width
   }
 });
 
-test('meeting chart uses thinner grid lines and shows the scale through 30', () => {
+test('total meeting badge shows the supplied conducted total, zero and loading at every width', () => {
+  for (viewportWidth of [320, 900, 1440]) {
+    for (const total of [null, 0, 60, 1523]) {
+      const nodes = collectNodes(createTree(() => {}, [39, 9, 1, 0, 0, 0, 0, 0, 0, 0], total));
+      const badge = nodes.find(node => node.props?.testID === 'total-meeting-count');
+      assert.ok(badge);
+      assert.equal(badge.props.accessibilityLabel, `Total Meeting Count: ${total === null ? 'loading' : total}`);
+      const values = collectNodes(badge).filter(node => node.type === 'Text').map(node => node.props.children);
+      assert.deepEqual(values, ['Total Meeting Count', total === null ? '—' : total.toLocaleString('en-IN')]);
+    }
+  }
+});
+
+test('meeting chart uses twenty-count intervals through at least 100', () => {
   const nodes = collectNodes(createTree(() => {}, [21, 11, 15, 11, 3, 1, 1, 0, 0, 0]));
   const labels = nodes
     .filter(node => node.type === 'Text'
@@ -183,15 +198,21 @@ test('meeting chart uses thinner grid lines and shows the scale through 30', () 
     && Array.isArray(node.props.style)
     && node.props.style.some(style => style && style.borderTopColor === '#E2EAF6'));
 
-  assert.deepEqual(labels, [30, 25, 20, 15, 10, 5, 0]);
+  assert.deepEqual(labels, [100, 80, 60, 40, 20, 0]);
   const positions = nodes.filter(node => node.type === 'Text'
     && Array.isArray(node.props.style)
     && node.props.style.some(style => style && style.right === 3))
     .map(node => node.props.style.find(style => typeof style?.bottom === 'number').bottom);
-  assert.deepEqual(positions, [113, 93, 73, 53, 33, 13, -7]);
-  assert.ok(positions.slice(1).every((position, index) => positions[index] - position === 20));
-  assert.equal(gridLines.length, 7);
+  assert.deepEqual(positions, [113, 89, 65, 41, 17, -7]);
+  assert.equal(gridLines.length, 6);
   assert.ok(gridLines.every(node => node.props.style.some(style => style && style.borderTopWidth === 0.5 && style.borderStyle === 'dashed')));
+});
+
+test('103 clients extend the scale to 120 while retaining twenty-count intervals', () => {
+  const nodes = collectNodes(createTree(() => {}, [103, 35, 20, 13, 6, 3, 0, 1, 1, 0]));
+  const labels = nodes.filter(node => node.type === 'Text' && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.right === 3)).map(node => node.props.children);
+  assert.deepEqual(labels, [120, 100, 80, 60, 40, 20, 0]);
 });
 
 test('zero-count bars are disabled and the pressed nonzero bar glows only while pressed', () => {

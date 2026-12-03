@@ -36,6 +36,7 @@ new Function('require', 'exports', output)((name) => {
 const cards = [
   { id: 'today' },
   { id: 'overdue' },
+  { id: 'normal-pending-tasks' },
   { id: 'todo' },
   { id: 'future' },
   { id: 'all' },
@@ -68,19 +69,20 @@ const hasFlexBasis = (child, basis) => {
   return styles.some(style => style?.flexBasis === basis);
 };
 
-test('SM phone dashboard lays six compact cards out as three columns by two rows', () => {
+test('SM phone dashboard keeps six task cards in three columns with a full-width rank row', () => {
   viewportWidth = 390;
   const grid = getGrid(component.TodayOverviewSection({ cards, dashboardLayout: true }));
   assert.ok(grid);
   const children = flattenChildren(grid.props.children);
-  assert.equal(children.length, 6);
-  assert.ok(children.every(child => hasFlexBasis(child, '30%')));
-  assert.ok(children.slice(0, 5).every(child => (
+  assert.equal(children.length, 7);
+  assert.ok(children.slice(0, 6).every(child => hasFlexBasis(child, '30%')));
+  assert.ok(hasFlexBasis(children[6], '100%'));
+  assert.ok(children.slice(0, 6).every(child => (
     child.props.children.type === 'TodayOverviewCard'
     && child.props.children.props.dashboardLayout
   )));
-  assert.equal(children[5].props.children.type, 'RankBlock');
-  assert.equal(children[5].props.children.props.compact, true);
+  assert.equal(children[6].props.children.type, 'RankBlock');
+  assert.equal(children[6].props.children.props.compact, true);
 });
 
 test('SM tablet dashboard keeps its existing two-column card sizing', () => {
@@ -88,7 +90,16 @@ test('SM tablet dashboard keeps its existing two-column card sizing', () => {
   const grid = getGrid(component.TodayOverviewSection({ cards, dashboardLayout: true }));
   assert.ok(grid);
   const children = flattenChildren(grid.props.children);
-  assert.equal(children.length, 6);
+  assert.equal(children.length, 7);
   assert.ok(children.every(child => hasFlexBasis(child, '45%')));
-  assert.equal(children[5].props.children.props.compact, false);
+  assert.equal(children[6].props.children.props.compact, false);
+});
+
+test('Pending Task opens the normal pending task filter', () => {
+  viewportWidth = 1280;
+  let selected;
+  const grid = getGrid(component.TodayOverviewSection({ cards, dashboardLayout: true, onOpenTaskFilter: filter => { selected = filter; } }));
+  const pending = flattenChildren(grid.props.children)[2].props.children;
+  pending.props.onPress();
+  assert.equal(selected, 'Pending');
 });

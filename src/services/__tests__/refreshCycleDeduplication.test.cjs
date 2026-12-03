@@ -55,6 +55,20 @@ function harness(kind) {
 const record = (id, extra = {}) => ({ assignedAt: undefined, leadId: id, leadCode: `L${id}`, meetingCode: `M${id}`, employeeCode: 'RM1', assignedUserId: 1, assignedEmployeeCode: 'RM1', ...extra });
 
 for (const kind of ['leads', 'meetings']) {
+  test(`${kind}: dashboard revisit reuses loaded records and joins a first load already in progress`, async () => {
+    const h = harness(kind);
+    const first = h.service.ensureLoaded();
+    const duplicate = h.service.ensureLoaded();
+    assert.strictEqual(first, duplicate); assert.equal(h.cycles.length, 1);
+    h.settle(0, [record(1)]); await first;
+    await h.service.ensureLoaded(); await h.service.ensureLoaded();
+    assert.equal(h.cycles.length, 1);
+    assert.equal(h.records().length, 1);
+    h.service.reset();
+    const next = h.service.ensureLoaded();
+    assert.equal(h.cycles.length, 2);
+    h.settle(1, []); await next;
+  });
   test(`${kind}: simultaneous same-cycle calls share only the in-flight promise`, async () => {
     const h = harness(kind), token = Symbol('navigation');
     const first = h.load(token), duplicate = h.load(token);
