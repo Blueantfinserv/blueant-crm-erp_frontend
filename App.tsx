@@ -252,7 +252,7 @@ function AppShell() {
     }
     if (auth.isAuthenticated && auth.user?.role) {
       if (screen === 'splash' || screen === 'login') {
-        setScreen(auth.user.role === 'SALES_MANAGER'
+        setScreen(['SALES_MANAGER', 'RELATIONSHIP_MANAGER', 'SALES_COORDINATOR'].includes(auth.user.role)
           ? 'dashboard'
           : isSalesWorkspaceExperience(experience) ? 'leads' : 'dashboard');
       }
