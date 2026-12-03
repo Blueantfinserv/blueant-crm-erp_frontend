@@ -9,12 +9,20 @@ import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import { useAppTheme } from '../../../theme/ThemeProvider';
 import type { MeetingResponse } from '../../../types/meeting';
 import { popupStyles,styles,verificationStyles } from '../../salesCoordinatorStyles';
-import { AGE_GROUP_LABELS,AGE_GROUP_OPTIONS,BEST_TIME_OPTIONS,CLIENT_POSITION_OPTIONS,clientBusinessDefinition,FIELDS,HOURS,MEETING_WITH_OPTIONS,NOT_CONDUCTED_FIELDS,POPUP_MIN_HEIGHT_FOR_NO_SCROLL,POPUP_STACK_WIDTH,POSITION_OPTIONS,PRIOR_INVESTMENT_OPTIONS,PROFESSION_LABELS,PROFESSION_OPTIONS } from '../coordinatorConstants';
+import { AGE_GROUP_LABELS,AGE_GROUP_OPTIONS,BEST_TIME_OPTIONS,CLIENT_POSITION_OPTIONS,clientBusinessDefinition,FIELDS,HOURS,JOINED_PERSON_NAMES,MEETING_WITH_OPTIONS,NOT_CONDUCTED_FIELDS,POPUP_MIN_HEIGHT_FOR_NO_SCROLL,POPUP_STACK_WIDTH,POSITION_OPTIONS,PRIOR_INVESTMENT_OPTIONS,PROFESSION_LABELS,PROFESSION_OPTIONS } from '../coordinatorConstants';
 import type { ClientBusinessType,ClientVerificationForm,VerificationForm } from '../coordinatorTypes';
 import { isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday } from '../coordinatorUtils';
 import { DatePickerField } from './CoordinatorCalendars';
 import { SubmitButton } from './CoordinatorControls';
 import { Details } from './MeetingDetails';
+
+function JoinedPersonDropdown({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const names: readonly string[] = JOINED_PERSON_NAMES;
+  // Existing verification drafts may contain a name entered before this dropdown was introduced.
+  const options = value && !names.includes(value) ? [...names, value] : names;
+  return <VerificationDropdown label="Person Name" value={value} onChange={onChange}
+    options={[{ label: 'Select person name', value: '' }, ...options.map(name => ({ label: name, value: name }))]} />;
+}
 
 export const verificationPopupCss = `
 #blueant-verification-popup { box-sizing: border-box; }
@@ -173,7 +181,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
       {notConducted ? dateField('Meeting Date', 'meetingDate') : <>
         {dateField('Meeting Date', 'newMeetingDate')}{meetingTime}{select('BlueAnt App Used', 'blueantAppUsed', ['YES', 'NO'])}
         {select('Along With', 'aloneWith', ['SELF', 'SOMEONE'])}{select('Business/Service Request', 'businessGenerated', ['YES', 'NO'])}
-        {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><TextInput value={form.personName} onChangeText={value => update('personName', value)} placeholder="Person name" style={styles.input} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
+        {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><JoinedPersonDropdown value={form.personName} onChange={value => update('personName', value)} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
       </>}
     </View></>;
     return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
@@ -190,7 +198,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
       {notConducted ? <>{dateField('Meeting Date', 'meetingDate')}{remarksField}</> : <>
         {dateField('Meeting Date', 'newMeetingDate')}{meetingTime}{select('BlueAnt App Used', 'blueantAppUsed', ['YES', 'NO'])}
         {select('Along With', 'aloneWith', ['SELF', 'SOMEONE'])}
-        {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><TextInput value={form.personName} onChangeText={(value) => update('personName', value)} placeholder="Person name" placeholderTextColor="#94A3B8" style={[styles.input, verificationStyles.input]} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
+        {form.aloneWith === 'SOMEONE' ? <><View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Person Name *</Text><JoinedPersonDropdown value={form.personName} onChange={value => update('personName', value)} /></View>{select('Person Designation *', 'position', CLIENT_POSITION_OPTIONS)}</> : null}
         {select('Business/Service Request', 'businessGenerated', ['YES', 'NO'])}
         {categories}
         {remarksField}
@@ -224,6 +232,10 @@ export function VerificationFormField({ field, form, setForm }: { field: typeof 
         <VerificationDropdown label={field.label} value={selectedHour} onChange={(hour) => update(hour ? `${hour}:00:00` : '')} options={[{ label: 'Hour', value: '' }, ...HOURS.map((hour) => ({ label: hour, value: hour }))]} />
       </View>
     );
+  }
+
+  if (field.key === 'personName') {
+    return <View style={[styles.field, tone, verificationStyles.field, layoutStyle]}><Text style={styles.fieldLabel}>{field.label}</Text><JoinedPersonDropdown value={form.personName} onChange={update} /></View>;
   }
 
   const options = field.key === 'existingSip' ? PRIOR_INVESTMENT_OPTIONS

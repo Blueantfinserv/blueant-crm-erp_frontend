@@ -1,4 +1,6 @@
 import { memo, type ReactNode } from 'react';
+import { MeetingStatusTrendsSection } from './MeetingStatusTrendsSection';
+import type { MeetingStatusCategory, MeetingTrends } from '../meetingTrends';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +17,7 @@ type Metric = {
 };
 
 type MetricCardProps = {
+  height?: number;
   title: string;
   subtitle?: string;
   icon: string;
@@ -38,6 +41,9 @@ type Props = {
   otherMeetingCount?: number | null;
   otherMeetingError?: string | null;
   onOpenOtherMeetings?: () => void;
+  clientMeetingTrends?: MeetingTrends;
+  clientStatusError?: string | null;
+  onSelectStatus?: (category: MeetingStatusCategory) => void;
   clientError?: string | null;
   meetingError?: string | null;
   onOpenList: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
@@ -47,6 +53,7 @@ const meetingLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '
 const barColors = ['#3B82F6', '#60A5FA', '#70ABF4', '#7DB5F7', '#8ABCF8', '#97C3F9', '#A4CAFA', '#B1D1FB', '#BDD8FC', '#C9DFFC'];
 
 const MetricCard = memo(function MetricCard({
+  height,
   title,
   subtitle,
   icon,
@@ -58,7 +65,7 @@ const MetricCard = memo(function MetricCard({
   onSelect,
 }: MetricCardProps) {
   return (
-    <View style={[styles.metricCard, compact && styles.mobileMetricCard, { backgroundColor: background, borderColor: `${accent}30`, borderLeftColor: accent }]}>
+    <View style={[styles.metricCard, compact && styles.mobileMetricCard, { height, backgroundColor: background, borderColor: `${accent}30`, borderLeftColor: accent }]}>
       <View style={[styles.metricHeader, compact && styles.mobileMetricHeader]}>
         <View style={styles.metricIdentity}>
           <View style={[styles.metricIcon, compact && styles.mobileMetricIcon, { backgroundColor: `${accent}13` }]}>
@@ -71,7 +78,7 @@ const MetricCard = memo(function MetricCard({
         </View>
         {onSelect ? <Icon source="chevron-right" size={18} color={theme.colors.text} /> : null}
       </View>
-      <View style={styles.metricsRow}>
+      <View style={[styles.metricsRow, height !== undefined && { flex: 1 }]}>
         {metrics.map((metric, index) => (
           <Pressable
             key={metric.label}
@@ -88,7 +95,7 @@ const MetricCard = memo(function MetricCard({
           >
             <Text numberOfLines={1} style={[styles.metricLabel, compact && styles.mobileMetricLabel]}>{metric.label}</Text>
             <View style={styles.metricValueRow}>
-              <Text numberOfLines={1} style={[styles.metricValue, compact && styles.mobileMetricValue, { color: accent }]}>{metric.value}</Text>
+              <Text numberOfLines={1} style={[styles.metricValue, height !== undefined && { fontSize: 18, lineHeight: 21 }, compact && styles.mobileMetricValue, { color: accent }]}>{metric.value}</Text>
               {metric.target !== undefined ? (
                 <Text style={[styles.metricTarget, {
                   ...(compact ? styles.mobileMetricTarget : {}),
@@ -120,6 +127,9 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   otherMeetingCount = null,
   otherMeetingError,
   onOpenOtherMeetings,
+  clientMeetingTrends,
+  clientStatusError,
+  onSelectStatus,
   clientError,
   meetingError,
   onOpenList,
@@ -139,7 +149,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         <Text accessibilityRole="header" style={styles.sectionTitle}>Lead &amp; Meeting Performance</Text>
       </View>
       <View style={[styles.content, isDesktop && styles.desktopContent]}>
-        <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isTablet && styles.tabletMetricCards]}>
+        <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && styles.tabletMetricCards]}>
           {businessSummary ?? <MetricCard
             title={businessGeneratedLayout ? 'Business Generated' : 'Client Created'}
             icon={businessGeneratedLayout ? 'briefcase-outline' : 'account-plus-outline'}
@@ -152,6 +162,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           />}
           <MetricCard
             title="Meeting Conducted"
+            height={clientMeetingTrends ? 112 : undefined}
             icon="calendar-check-outline"
             accent="#16A34A"
             background="#F1FAF3"
@@ -161,7 +172,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             onSelect={(period) => onOpenList('meeting-done-list', { period })}
           />
         </View>
-        <View style={[styles.chartColumn, isDesktop && styles.desktopChartColumn]}>
+        <View style={[styles.chartColumn, isDesktop && styles.desktopChartColumn, isDesktop && clientMeetingTrends && { flex: 2 }]}>
           <View style={styles.chartHeader}>
             <View style={styles.chartIdentity}>
               <Icon source="account-group-outline" size={22} color="#2563EB" />
@@ -254,6 +265,11 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             </ScrollView>
           </View>
         </View>
+        {clientMeetingTrends ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
+          <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />
+          <MetricCard title="Client Created" icon="account-plus-outline" accent="#2563EB" background="#F1F6FF"
+            height={112} metrics={clientMetrics} compact={isMobile} error={clientError} />
+        </View> : null}
       </View>
     </View>
   );
@@ -443,6 +459,8 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     borderLeftColor: '#B9C9E8',
   },
+  clientSideColumn: { minWidth: 0, gap: 5 },
+  desktopClientSideColumn: { flex: 1, paddingLeft: 8, borderLeftWidth: 1, borderLeftColor: '#DCE7FA' },
   chartHeader: {
     minHeight: 24,
     flexDirection: 'row',

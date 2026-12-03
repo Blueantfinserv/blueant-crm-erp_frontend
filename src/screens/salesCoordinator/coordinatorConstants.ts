@@ -22,6 +22,20 @@ export const POSITION_OPTIONS = ['Team leader', 'Admin', 'Super Admin', 'Sales M
 
 export const CLIENT_POSITION_OPTIONS = ['SUPER ADMIN', 'ADMIN', 'TL', 'SM', 'RM'] as const;
 
+export const JOINED_PERSON_NAMES = [
+  'Mr. Rohit Raman',
+  'Mr. Sachin Narang',
+  'Mr. Rahul',
+  'Mr. Avesh',
+  'Mr. Rajnish',
+  'Mr. Alok',
+  'Mr. Harsh Pandey',
+  'Mr. Mukesh',
+  'Mr. Sudeep Pandey',
+  'Mr. Yogendra',
+  'Mr. Vikram',
+] as const;
+
 export const FIELDS: readonly { key: keyof VerificationForm; label: string; placeholder: string }[] = [
   { key: 'meetingDate', label: 'Meeting Date', placeholder: 'Select date' },
   { key: 'meetingTiming', label: 'Meeting Time', placeholder: 'HH:mm:ss' },

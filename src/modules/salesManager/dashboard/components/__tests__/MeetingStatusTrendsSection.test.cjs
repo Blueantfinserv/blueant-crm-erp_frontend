@@ -55,12 +55,23 @@ test('RM and SC show Last 2 Months with only Once Met and Not Met at all widths'
   assert.equal(cards.length,2);
   assert.ok(cards[0].props.accessibilityLabel.startsWith('Once Met:'));
   assert.ok(cards[1].props.accessibilityLabel.startsWith('Not Met:'));
-  assert.ok(cards.every(card=>card.props.accessibilityLabel.endsWith('in the last 2 months')));
+  assert.ok(cards.every(card=>card.props.accessibilityLabel.endsWith('in the last 2 months. Open list.')));
   const heading=all.find(node=>node.type==='Text'&&node.props.accessibilityRole==='header');
   assert.ok(heading.props.children.includes('Last 2 Months'));
  }
 });
 
+
+test('relocated RM SC status matches the measured business height and is omitted from the trend row',()=>{
+ width=1440;
+ const status=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true,statusOnly:true,statusHeight:108}));
+ assert.ok(status.some(node=>node.type==='View'&&style(node).height===108));
+ assert.equal(status.filter(node=>node.type==='Pressable').length,2);
+ assert.equal(status.filter(node=>node.type==='Text'&&String(node.props.children).includes('Trend')).length,0);
+ const trends=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true,hideStatus:true}));
+ assert.equal(trends.filter(node=>node.type==='Pressable').length,0);
+ assert.equal(trends.filter(node=>node.type==='Text'&&String(node.props.children).includes('Meeting Status')).length,0);
+});
 
 test('two-month meeting trend draws two points with a valid path',()=>{
  const data={...model,meetings:{points:trend.points.slice(2),growth:null}};
@@ -97,9 +108,9 @@ test('compact analytics keeps the SM status chart and buttons responsive at mobi
  assert.ok(buttons.every(button=>style(button).minHeight===25&&style(button).borderRadius===999));
  assert.ok(buttons.every(button=>style(button).width===142));
  const pie=all.find(node=>node.props?.testID==='meeting-status-pie');
- assert.equal(pie.props.width,width<768?112:128);
+ assert.equal(pie.props.width,width<768?96:108);
  assert.equal(all.some(node=>node.props?.testID==='meeting-status-total'),false);
- const overview=all.find(node=>node.type==='View'&&style(node).minHeight===104);
+ const overview=all.find(node=>node.type==='View'&&style(node).minHeight===96);
  assert.equal(style(overview).flexDirection,'row');
  if(width>=1024){
   assert.equal(style(all.find(node=>node.type==='View'&&style(node).flex===30)).flex,30);
@@ -110,4 +121,24 @@ test('compact analytics keeps the SM status chart and buttons responsive at mobi
  const charts=all.filter(node=>node.type==='View'&&node.props.accessible===true&&!node.props.accessibilityLabel?.startsWith('Meeting status pie chart'));
  assert.equal(charts.length,2);assert.ok(charts.every(node=>style(node).height===(width<768?56:64)));
  }
+});
+
+ test('RM status pie uses only Once Met and Not Met and both buttons open their lists',()=>{
+ width=1440;const opened=[];
+ const all=nodes(exported.MeetingStatusTrendsSection({data:{...model,status:{twice:null,once:23,notMet:114}},clientStatusLayout:true,statusOnly:true,statusHeight:112,onSelectStatus:category=>opened.push(category)}));
+ assert.equal(all.filter(node=>node.props?.testID==='meeting-status-pie-slice').length,2);
+ const buttons=all.filter(node=>node.type==='Pressable');buttons.forEach(button=>{assert.equal(button.props.disabled,false);button.props.onPress();});
+ assert.deepEqual(opened,['once','notMet']);
+ assert.equal(all.find(node=>node.props?.testID==='meeting-status-pie').props.width,64);
+});
+ test('RM trend row orders client, business and meeting charts',()=>{
+ const business={type:'Text',props:{children:'Business Generated Trend'}};
+ const all=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true,hideStatus:true,businessTrend:business}));
+ assert.deepEqual(all.filter(node=>node.type==='Text'&&String(node.props.children).endsWith('Trend')).map(node=>node.props.children),['Client Created Trend','Business Generated Trend','Meeting Conducted Trend']);
+});
+
+test('RM four-chart row places SIP between client created and net business',()=>{
+ const all=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true,hideStatus:true,
+  sipTrend:{type:'Text',props:{children:'SIP Trend'}},businessTrend:{type:'Text',props:{children:'Business Generated Trend'}}}));
+ assert.deepEqual(all.filter(node=>node.type==='Text'&&String(node.props.children).endsWith('Trend')).map(node=>node.props.children),['Client Created Trend','SIP Trend','Business Generated Trend','Meeting Conducted Trend']);
 });

@@ -1,7 +1,7 @@
 import type { ClientMeetingVerificationResponse } from '../../types/crm';
 import { isConductedMeeting, matchesConductedMeetingDateRange } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 
-const normalizeName = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const normalizeName = (value: string) => value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/^(?:(?:mr|mrs|ms|miss|dr|shri|smt)\.?\s+)+/i, '')
   .replace(/\((?:rm|sc|relationship manager|sales coordinator)\)/g, '')
   .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();

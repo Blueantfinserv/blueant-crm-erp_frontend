@@ -20,7 +20,7 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
     return [
       { label: 'Today', period: 'today', from: today, to: today },
       { label: 'This Week', period: 'thisWeek', from: week, to: today },
-      { label: 'Last Month', period: 'lastMonth', from: new Date(today.getFullYear(), today.getMonth() - 1, 1), to: new Date(today.getFullYear(), today.getMonth(), 0) },
+      { label: 'This Month', period: 'thisMonth', from: new Date(today.getFullYear(), today.getMonth(), 1), to: today },
     ].map(range => ({ label: range.label, period: range.period as DashboardListPeriod, target: '00',
       value: ready ? meetings.filter(meeting => matchesConductedMeetingDateRange(meeting.meetingDate, key(range.from), key(range.to))).length : '—' }));
   }, [records, employeeCode, ready, error]);

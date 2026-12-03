@@ -105,7 +105,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
   const [showRemovedLeads, setShowRemovedLeads] = useState(false);
   const [statusPage, setStatusPage] = useState(0);
   const isMeetingStatusList = list.id === 'meeting-status-list';
-  const isLiveList = ['lead-collected-list', 'meeting-done-list', 'client-created-list', 'meeting-number-list', 'meeting-status-list'].includes(list.id);
+  const isLiveList = !externalState && ['lead-collected-list', 'meeting-done-list', 'client-created-list', 'meeting-number-list', 'meeting-status-list'].includes(list.id);
   const [internalLoading, setLoading] = useState(isLiveList);
   const loading = externalState?.loading ?? internalLoading;
   const liveClientMeetingEntriesRef = useRef(new Map<string, { client: ClientWorkFollowResponse; history: ClientMeetingResponse[] }>());
@@ -116,11 +116,11 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
   const isMobile = width < 600;
   const isCompactHeader = width < 980;
   const showPeriodSelector = list.id === 'meeting-done-list' || list.id === 'client-created-list';
-  const periods = list.id === 'client-created-list' ? clientPeriods : meetingPeriods;
+  const periods = list.id === 'client-created-list' ? clientPeriods : includeClientMeetings ? meetingPeriods.map(option => option.key === 'lastMonth' ? { ...option, key: 'thisMonth' as const, label: 'This Month' } : option) : meetingPeriods;
 
   useEffect(() => {
-    if (list.id === 'other-meeting-list') setLiveLeadItems(list.items);
-  }, [list.id, list.items]);
+    if (externalState) setLiveLeadItems(list.items);
+  }, [list.id, list.items, externalState?.loading, externalState?.error]);
 
   useEffect(() => {
     if (!isLiveList) return;

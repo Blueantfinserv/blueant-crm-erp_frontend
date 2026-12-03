@@ -5,10 +5,11 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend } from '../meetingTrends';
 
 const dash = '\u2014';
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl }: {
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, showEmptyLine = false }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
+  showEmptyLine?: boolean;
 }) {
   const id = `trend-${useId().replace(/[^a-z0-9]/gi, '')}`;
   const ready = data.points.every(point => point.count !== null);
@@ -36,7 +37,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.monthCount}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
     </View>)}</View>
     <View accessible accessibilityLabel={data.points.map(point => `${point.label}: ${point.count ?? 'unavailable'}`).join(', ')} style={[styles.chart, stacked && styles.mobileChart]}>
-      {ready ? <><Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
+      {ready || (showEmptyLine && data.points.every(point => point.count === null)) ? <><Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
         <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.35} /><Stop offset="1" stopColor={color} stopOpacity={0.04} /></LinearGradient></Defs>
         <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
         <Path d={line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />
@@ -53,12 +54,20 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   clientStatusLayout = false,
   statusError,
   businessTrend,
+  sipTrend,
+  statusOnly = false,
+  hideStatus = false,
+  statusHeight,
 }: {
   data: MeetingTrends;
   onSelectStatus?: (category: MeetingStatusCategory) => void;
   clientStatusLayout?: boolean;
   statusError?: string | null;
   businessTrend?: ReactNode;
+  sipTrend?: ReactNode;
+  statusOnly?: boolean;
+  hideStatus?: boolean;
+  statusHeight?: number;
 }) {
   const { width } = useWindowDimensions();
   const stacked = width < 1024, mobile = width < 768, compact = width < 1200;
@@ -69,9 +78,9 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   ];
   const visibleTiles = clientStatusLayout ? tiles.filter(tile => tile.key !== 'twice') : tiles;
   const periodLabel = clientStatusLayout ? 'Last 2 Months' : 'Last 30 Days';
-  const statusReady = tiles.every(tile => tile.value !== null);
-  const statusTotal = statusReady ? tiles.reduce((total, tile) => total + (tile.value ?? 0), 0) : 0;
-  const positiveTiles = tiles.filter(tile => (tile.value ?? 0) > 0);
+  const statusReady = visibleTiles.every(tile => tile.value !== null);
+  const statusTotal = statusReady ? visibleTiles.reduce((total, tile) => total + (tile.value ?? 0), 0) : 0;
+  const positiveTiles = visibleTiles.filter(tile => (tile.value ?? 0) > 0);
   let startAngle = -Math.PI / 2;
   const pieSegments = positiveTiles.map(tile => {
     const segmentAngle = ((tile.value ?? 0) / statusTotal) * Math.PI * 2;
@@ -85,48 +94,26 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
     return { key: tile.key, color: tile.color, path };
   });
   return <View style={[styles.row, stacked && styles.stacked]}>
-    <View style={[styles.card, stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard]}>
-      <View style={styles.parentHeading}><Icon source="clock-outline" size={21} color="#1245B9" /><Text accessibilityRole="header" style={styles.parentTitle}>{periodLabel} {dash} Meeting Status</Text></View>
+    {!hideStatus ? <View style={[styles.card, statusOnly || stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard, statusOnly && { height: statusHeight ?? 112, padding: 8 }]}>
+      <View style={[styles.parentHeading, statusOnly && { minHeight: 20, marginBottom: 4 }]}><Icon source="clock-outline" size={statusOnly ? 17 : 21} color="#1245B9" /><Text accessibilityRole="header" style={[styles.parentTitle, statusOnly && { fontSize: 12, lineHeight: 16 }]}>{periodLabel} {dash} Meeting Status</Text></View>
       {statusError ? <Text accessibilityRole="alert" style={{ color: '#DC2626', fontSize: 12 }}>{statusError}</Text> : null}
-      {clientStatusLayout ? <View style={[styles.tiles, mobile && styles.mobileTiles]}>{visibleTiles.map(tile => {
-        return <View key={tile.label} style={styles.tileSlot}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${tile.label}: ${tile.value ?? 'unavailable'} ${clientStatusLayout ? (tile.value === 1 ? 'client' : 'clients') : (tile.value === 1 ? 'lead' : 'leads')} in the ${periodLabel.toLowerCase()}`}
-          accessibilityState={{ disabled: !onSelectStatus || tile.value === null }}
-          disabled={!onSelectStatus || tile.value === null}
-          onPress={() => onSelectStatus?.(tile.key)}
-          style={({ pressed }) => [
-            styles.tile,
-            mobile && styles.mobileTile,
-            { backgroundColor: tile.background, borderColor: tile.border },
-            pressed && styles.tilePressed,
-          ]}
-        >
-            <Svg pointerEvents="none" style={styles.wave} width="100%" height={27} viewBox="0 0 100 27" preserveAspectRatio="none"><Path d="M0 13 Q25 2 50 14 T100 12 L100 27 H0 Z" fill={tile.wave} /></Svg>
-            <View style={[styles.tileCopy, mobile && styles.mobileTileCopy]}><Icon source={tile.icon} size={mobile ? 18 : 21} color={tile.color} />
-              <Text style={styles.tileLabel}>{tile.label}</Text>
-              <Text style={[styles.tileCount, mobile && styles.mobileTileCount]}>{tile.value === null ? dash : tile.value.toLocaleString('en-IN')}</Text>
-            </View>
-        </Pressable>
-        </View>;
-      })}</View> : <View style={styles.statusOverview}>
-        <View accessible accessibilityLabel={`Meeting status pie chart: ${tiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: mobile ? 112 : 128, height: mobile ? 112 : 128 }]}>
-          <Svg testID="meeting-status-pie" width={mobile ? 112 : 128} height={mobile ? 112 : 128} viewBox="0 0 120 120">
+      {<View style={[styles.statusOverview, statusOnly && { minHeight: 0, paddingHorizontal: 0 }]}>
+        <View accessible accessibilityLabel={`Meeting status pie chart: ${visibleTiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: statusOnly ? 64 : mobile ? 96 : 108, height: statusOnly ? 64 : mobile ? 96 : 108 }]}>
+          <Svg testID="meeting-status-pie" width={statusOnly ? 64 : mobile ? 96 : 108} height={statusOnly ? 64 : mobile ? 96 : 108} viewBox="0 0 120 120">
             {!statusReady || statusTotal === 0 ? <Circle cx="60" cy="60" r="56" fill="#E2E8F0" /> : positiveTiles.length === 1
               ? <Circle cx="60" cy="60" r="56" fill={positiveTiles[0].color} />
               : pieSegments.map(segment => <Path key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke="#FFFFFF" strokeWidth="1.5" />)}
           </Svg>
         </View>
-        <View style={styles.statusActions}>{tiles.map(tile => (
+        <View style={styles.statusActions}>{visibleTiles.map(tile => (
           <Pressable
             key={tile.key}
             accessibilityRole="button"
-            accessibilityLabel={`${tile.label}: ${tile.value ?? 'unavailable'} ${tile.value === 1 ? 'lead' : 'leads'} in the last 30 days. Open list.`}
+            accessibilityLabel={`${tile.label}: ${tile.value ?? 'unavailable'} ${clientStatusLayout ? 'clients' : tile.value === 1 ? 'lead' : 'leads'} in the ${periodLabel.toLowerCase()}. Open list.`}
             accessibilityState={{ disabled: !onSelectStatus || tile.value === null }}
             disabled={!onSelectStatus || tile.value === null}
             onPress={() => onSelectStatus?.(tile.key)}
-            style={({ pressed }) => [styles.statusAction, { backgroundColor: tile.background, borderColor: tile.border }, pressed && styles.tilePressed]}
+            style={({ pressed }) => [styles.statusAction, statusOnly && { width: '100%', maxWidth: 142 }, { backgroundColor: tile.background, borderColor: tile.border }, pressed && styles.tilePressed]}
           >
             <Icon source={tile.icon} size={15} color={tile.color} />
             <Text numberOfLines={1} style={[styles.statusActionLabel, { color: tile.color }]}>{tile.label}</Text>
@@ -134,27 +121,29 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
           </Pressable>
         ))}</View>
       </View>}
-    </View>
-    <View style={[styles.card, stacked ? styles.fullCard : clientStatusLayout ? styles.trendsCard : styles.smTrendsCard, compact && styles.compactCard]}>
+    </View> : null}
+    {!statusOnly ? <View style={[styles.card, hideStatus || stacked ? styles.fullCard : clientStatusLayout ? styles.trendsCard : styles.smTrendsCard, compact && styles.compactCard]}>
       <View style={[styles.trendsRow, mobile && styles.trendsStack]}>
+        {clientStatusLayout && businessTrend ? <><Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} showEmptyLine /><View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
+        {sipTrend ? <>{sipTrend}<View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
         {businessTrend ?? <Trend title={clientStatusLayout ? 'Business Generated Trend' : 'Client Created Trend'} icon={clientStatusLayout ? 'briefcase-outline' : 'account-multiple-plus-outline'} color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} />}
         <View style={[styles.divider, mobile && styles.horizontalDivider]} />
         <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={data.meetings} compact={compact && !mobile} stacked={mobile} />
       </View>
-    </View>
+    </View> : null}
   </View>;
 });
 
 const styles = StyleSheet.create({
   row: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   stacked: { flexDirection: 'column' },
-  card: { minWidth: 0, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  card: { minWidth: 0, padding: 14, paddingVertical: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
   compactCard: { padding: 10 }, statusCard: { flex: 37 }, trendsCard: { flex: 63 },
   smStatusCard: { flex: 30 }, smTrendsCard: { flex: 70 }, fullCard: { width: '100%' },
-  parentHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 27, marginBottom: 10 },
+  parentHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 27, marginBottom: 6 },
   parentTitle: { flexShrink: 1, minWidth: 0, color: '#0F1734', fontSize: 14, lineHeight: 19, fontWeight: '800' },
   tiles: { flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingTop: 3, paddingBottom: 5, flex: 1, alignItems: 'center' },
-  statusOverview: { flex: 1, minHeight: 104, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: 8, paddingHorizontal: 8 },
+  statusOverview: { flex: 1, minHeight: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: 8, paddingHorizontal: 8 },
   pieChart: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   statusActions: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
   statusAction: { width: 142, minHeight: 25, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderWidth: 1, borderRadius: 999 },

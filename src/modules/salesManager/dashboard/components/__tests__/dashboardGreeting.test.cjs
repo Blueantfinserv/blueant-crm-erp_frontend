@@ -13,13 +13,13 @@ test('local-time greeting switches at every specified boundary', () => {
   for (const [hour, minute, expected] of [
     [0, 0, 'Good Night'], [4, 59, 'Good Night'], [5, 0, 'Good Morning'],
     [11, 59, 'Good Morning'], [12, 0, 'Good Afternoon'],
-    [16, 59, 'Good Afternoon'], [17, 0, 'Good Evening'],
-    [20, 59, 'Good Evening'], [21, 0, 'Good Night'], [23, 59, 'Good Night'],
+    [14, 59, 'Good Afternoon'], [15, 0, 'Good Evening'],
+    [18, 59, 'Good Evening'], [19, 0, 'Good Night'], [23, 59, 'Good Night'],
   ]) assert.equal(helper.dashboardGreeting(new Date(2026, 10, 30, hour, minute)), expected);
 });
 
 test('boundary timer advances to the next local greeting, including the next day', () => {
-  for (const [hour, minute] of [[4, 59], [11, 59], [16, 59], [20, 59]]) {
+  for (const [hour, minute] of [[4, 59], [11, 59], [14, 59], [18, 59]]) {
     const now = new Date(2026, 10, 30, hour, minute, 59, 999);
     assert.equal(helper.nextGreetingDelay(now), 1);
     assert.notEqual(helper.dashboardGreeting(now), helper.dashboardGreeting(new Date(now.getTime() + 1)));

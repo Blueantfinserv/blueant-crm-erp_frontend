@@ -81,3 +81,11 @@ export function summarizeNetBusiness(entries: readonly BusinessEntry[]) {
     complete: categories.every(category => category.missingAmounts === 0),
   };
 }
+
+// Stop and redeem amounts are already negative in the normalized entries.
+export function netTrendAmount(summary: ReturnType<typeof summarizeBusiness>, kind: 'business' | 'sip'): number | null {
+  const keys: readonly BusinessCategory[] = kind === 'sip' ? ['sip', 'sipStop'] : ['lumpsum', 'broker', 'redeem'];
+  const categories = summary.filter(item => keys.includes(item.key));
+  if (categories.length !== keys.length || categories.some(item => item.missingAmounts > 0)) return null;
+  return categories.reduce((paise, item) => paise + Math.round(item.amount * 100), 0) / 100;
+}

@@ -67,3 +67,27 @@ test('daily chart sums match summary totals and amounts sum in paise', () => {
   const daily = businessPeriodDates('This Month', new Date(2026, 11, 2)).map(date => summarizeBusiness(entries.filter(entry => entry.date === date))[0].amount);
   assert.equal(Math.round(daily.reduce((sum, amount) => sum + amount, 0) * 100) / 100, total);
 });
+
+test('business and SIP trends calculate independent net amounts without subtracting deductions twice', () => {
+ const summary = summarizeBusiness(businessEntries([row('net', '2026-12-01', {businessItems: [
+  {businessType:'SIP STP Start',amount:123000}, {businessType:'SIP STP Stop',amount:35000},
+  {businessType:'Lumpsum',amount:100000}, {businessType:'Change of Broker',amount:40000},
+  {businessType:'Redeem',amount:50000},
+ ]})], 'RM1', '2026-12-03'));
+ assert.equal(exported.netTrendAmount(summary,'business'),90000);
+ assert.equal(exported.netTrendAmount(summary,'sip'),88000);
+ const deductions = summarizeBusiness(businessEntries([row('deductions','2026-12-01',{businessItems:[
+  {businessType:'Redeem',amount:1000},{businessType:'SIP STP Stop',amount:500},
+ ]})],'RM1','2026-12-03'));
+ assert.equal(exported.netTrendAmount(deductions,'business'),-1000);
+ assert.equal(exported.netTrendAmount(deductions,'sip'),-500);
+ assert.equal(exported.netTrendAmount(summarizeBusiness([]),'business'),0);
+ assert.equal(exported.netTrendAmount(summarizeBusiness([]),'sip'),0);
+});
+test('missing relevant amounts stay unavailable without blocking the other trend', () => {
+ const summary=summarizeBusiness(businessEntries([row('unknown','2026-12-01',{businessItems:[
+  {businessType:'Redeem'},{businessType:'SIP STP Start',amount:500},
+ ]})],'RM1','2026-12-03'));
+ assert.equal(exported.netTrendAmount(summary,'business'),null);
+ assert.equal(exported.netTrendAmount(summary,'sip'),500);
+});
