@@ -15,13 +15,19 @@ function Status({ model }: { model: BusinessGeneratedModel }) {
 export function BusinessGeneratedSummary({ model, role }: { model: BusinessGeneratedModel; role: TargetRole }) {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<BusinessPeriod | null>(null);
+  const [amountCellWidth, setAmountCellWidth] = useState(0);
   const detail = model.periods.find(item => item.period === selected);
   return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
     <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color="#2563EB" size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
-    <View style={styles.amounts}>{model.periods.map((item, index) => <Pressable key={item.period} style={[styles.amountCell, index < model.periods.length - 1 && styles.cellDivider]} disabled={!model.ready} onPress={() => setSelected(item.period)} accessibilityRole="button" accessibilityLabel={`${item.period} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. Open transactions.`}>
+    <View style={styles.amounts}>{model.periods.map((item, index) => <Pressable key={item.period} onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)} style={[styles.amountCell, index < model.periods.length - 1 && styles.cellDivider]} disabled={!model.ready} onPress={() => setSelected(item.period)} accessibilityRole="button" accessibilityLabel={`${item.period} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. Open transactions.`}>
       <Text numberOfLines={1} style={styles.periodLabel}>{item.period}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.netAmount, styles.summaryAmount]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
+          // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
+          // width per bold glyph, including Indian grouping commas and decimals.
+          fontSize: Math.min(18, (amountCellWidth ? amountCellWidth - 8 : 90)
+            / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
+        }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.target}>SIP - {targetMoney(businessTargets(role, item.period).sip)}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={styles.target}>Lumpsum - {targetMoney(businessTargets(role, item.period).lumpsum)}</Text>
     </Pressable>)}</View>
@@ -51,7 +57,7 @@ export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: Bu
   </View>;
 }
 const styles = StyleSheet.create({
-  summaryAmount: { fontSize: 16, lineHeight: 21 },
+  summaryAmount: { width: '100%', minWidth: 0, fontSize: 18, lineHeight: 23, textAlign: 'center' },
   target: { maxWidth: '100%', fontSize: 8, lineHeight: 12, fontWeight: '600', color: '#475569', textAlign: 'center' },
   summary: { minWidth: 0, height: 112, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#BDD2FF', borderLeftWidth: 4, borderLeftColor: '#2563EB', borderRadius: 15, backgroundColor: '#F1F6FF', gap: 2 },
   identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
