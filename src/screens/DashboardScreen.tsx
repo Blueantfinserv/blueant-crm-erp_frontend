@@ -92,7 +92,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   const createdClients = useClientCreatedMetrics(isLayoutOnlyDashboard, user?.employeeId, user?.id);
   const clientConducted = useClientConductedMetrics(isLayoutOnlyDashboard, user?.employeeId, user?.id);
   const business = useBusinessGenerated(isLayoutOnlyDashboard, user?.employeeId, user?.id);
-  const otherMeetings = useOtherMeetings(isLayoutOnlyDashboard && clientConducted.totalMeetingCount !== null, user?.employeeId, user?.fullName);
+  const otherMeetings = useOtherMeetings(isLayoutOnlyDashboard, user?.employeeId, user?.fullName);
   const isLoading = dashboardState === 'loading';
   const isEmpty = dashboardState === 'empty';
   const isError = dashboardState === 'error';

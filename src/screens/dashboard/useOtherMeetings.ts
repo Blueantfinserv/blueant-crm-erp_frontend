@@ -8,8 +8,14 @@ import { getOtherMeetings } from './otherMeetings';
 import type { DashboardListItem } from '../../modules/salesManager/dashboard/types/dashboard';
 
 const cache = new MeetingRecordsCache();
-clientHistoryService.subscribeAccountChange(cache.clear);
-clientHistoryService.subscribeClientChange(cache.clear);
+const cacheFetchedAt = new Map<string, number>();
+const refreshIntervalMs = 60_000;
+const clearCache = () => {
+  cache.clear();
+  cacheFetchedAt.clear();
+};
+clientHistoryService.subscribeAccountChange(clearCache);
+clientHistoryService.subscribeClientChange(clearCache);
 
 export function useOtherMeetings(enabled: boolean, employeeCode = '', fullName = '') {
   let account: number | null = null;
@@ -19,7 +25,12 @@ export function useOtherMeetings(enabled: boolean, employeeCode = '', fullName =
   const scope = `${account}:${employeeCode}:${fullName.trim().toLowerCase()}`;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState(() => ({ scope, records: cache.peek(scope) ?? [], ready: cache.peek(scope) !== undefined, error: null as string | null }));
-  useEffect(() => enabled ? clientHistoryService.subscribeClientChange(() => setRevision(value => value + 1)) : undefined, [enabled]);
+  useEffect(() => {
+    if (!enabled) return;
+    const unsubscribe = clientHistoryService.subscribeClientChange(() => setRevision(value => value + 1));
+    const refresh = setInterval(() => setRevision(value => value + 1), refreshIntervalMs);
+    return () => { unsubscribe(); clearInterval(refresh); };
+  }, [enabled]);
   useEffect(() => {
     if (!enabled) return;
     if (account === null) {
@@ -33,7 +44,11 @@ export function useOtherMeetings(enabled: boolean, employeeCode = '', fullName =
     let disposed = false;
     const today = businessDateKey(new Date());
     const previous = cache.peek(scope);
-    if (cache.fresh(scope, today)) { setState({ scope, records: previous!, ready: true, error: null }); return; }
+    if (cache.fresh(scope, today) && Date.now() - (cacheFetchedAt.get(scope) ?? 0) < refreshIntervalMs) {
+      setState({ scope, records: previous!, ready: true, error: null });
+      return;
+    }
+    if (cache.fresh(scope, today)) cache.invalidate(scope);
     setState({ scope, records: previous ?? [], ready: previous !== undefined, error: null });
     void cache.load(scope, today, async signal => {
       const records: ClientMeetingVerificationResponse[] = [];
@@ -47,17 +62,20 @@ export function useOtherMeetings(enabled: boolean, employeeCode = '', fullName =
         pages = Math.max(1, response.totalPages ?? Math.ceil((response.totalElements ?? response.content.length) / 100));
       }
       return getOtherMeetings(records, employeeCode, fullName);
-    }).then(records => { if (!disposed) setState({ scope, records, ready: true, error: null }); })
+    }).then(records => {
+      cacheFetchedAt.set(scope, Date.now());
+      if (!disposed) setState({ scope, records, ready: true, error: null });
+    })
       .catch(error => { if (!disposed) setState(current => ({ ...current, error: `Other meetings: ${error instanceof Error ? error.message : 'Could not load data.'}` })); });
     return () => { disposed = true; };
   }, [enabled, account, accountError, employeeCode, fullName, scope, revision]);
   const items = useMemo<DashboardListItem[]>(() => state.scope === scope ? state.records.map(record => {
-    const date = record.meetingDate ?? record.newMeetingDate;
+    const date = record.newMeetingDate ?? record.meetingDate;
     return { id: record.meetingCode!, primaryText: record.clientName ?? record.clientCode ?? 'Unnamed client',
       secondaryText: `${record.assignedEmployeeName ?? record.assignedEmployeeCode ?? 'RM/SC'} · ${record.meetingCode}`,
       remarks: record.verificationRemarks ?? record.remarks, mobileNumber: record.clientMobileNumber ?? record.mobileNumber,
       dateLabel: date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date unavailable',
-      dateValue: date, period: 'lastMonth' };
+      dateValue: date, period: 'thisMonth' };
   }) : [], [state.records, state.scope, scope]);
   return { items, count: state.scope === scope && state.ready ? state.records.length : null,
     ready: state.scope === scope && state.ready, error: state.scope === scope ? state.error : null };
