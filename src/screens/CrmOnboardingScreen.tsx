@@ -94,6 +94,8 @@ const roleLabel = (role: CrmAssignmentTarget['role']) => role === 'RELATIONSHIP_
 const roleName = (role: CrmAssignmentTarget['role']) => role === 'RELATIONSHIP_MANAGER' ? 'Relationship Manager' : 'Sales Coordinator';
 // CRM assignments intentionally use this frontend-maintained employee list.
 const CRM_ASSIGNMENT_TARGETS: readonly CrmAssignmentTarget[] = [
+  { id: 0, employeeCode: 'DG1906', fullName: 'DG1906', role: 'SALES_COORDINATOR' },
+  { id: 0, employeeCode: 'MS0508', fullName: 'MS0508', role: 'SALES_COORDINATOR' },
   { id: 0, employeeCode: 'AP2605', fullName: 'AP2605', role: 'RELATIONSHIP_MANAGER' },
   { id: 0, employeeCode: 'VA0607', fullName: 'VA0607', role: 'RELATIONSHIP_MANAGER' },
   { id: 0, employeeCode: 'RK2303', fullName: 'RK2303', role: 'RELATIONSHIP_MANAGER' },
@@ -102,6 +104,8 @@ const CRM_ASSIGNMENT_TARGETS: readonly CrmAssignmentTarget[] = [
   { id: 0, employeeCode: 'TS1208', fullName: 'TS1208', role: 'RELATIONSHIP_MANAGER' },
   { id: 0, employeeCode: 'AT1404', fullName: 'AT1404', role: 'RELATIONSHIP_MANAGER' },
   { id: 0, employeeCode: 'MK1908', fullName: 'MK1908', role: 'RELATIONSHIP_MANAGER' },
+  { id: 0, employeeCode: 'RK0502', fullName: 'RK0502', role: 'RELATIONSHIP_MANAGER' },
+  { id: 0, employeeCode: 'AKS0108', fullName: 'AKS0108', role: 'RELATIONSHIP_MANAGER' },
 ];
 const ASSIGNED_CLIENTS_STORAGE_PREFIX = 'blueant.crm.assignedClients';
 const CLIENT_FORM_DRAFT_STORAGE_PREFIX = 'blueant.crm.clientAssignmentDraft';
