@@ -1,0 +1,66 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+const selectors = {};
+new Function('require', 'exports', compile(path.join(__dirname, '../../modules/salesManager/dashboard/components/conductedMeetingList.ts')))(
+  () => ({ meetingTitleOrder: () => 1 }), selectors,
+);
+let snapshot;
+const dependencies = {
+  react: { useMemo: read => read() },
+  'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
+  '../../modules/salesManager/dashboard/components/DashboardListScreen': { DashboardListScreen: 'List' },
+  '../../modules/salesManager/dashboard/components/conductedMeetingList': selectors,
+  './useClientDashboardData': { useClientDashboardData: (enabled, employeeCode) => {
+    assert.equal(enabled, true);
+    assert.equal(employeeCode, 'RM1');
+    return snapshot;
+  } },
+};
+const screen = {};
+new Function('require', 'exports', compile(path.join(__dirname, 'ClientConductedMeetingListScreen.tsx')))(name => {
+  assert.ok(name in dependencies, `Unexpected read dependency: ${name}`);
+  return dependencies[name];
+}, screen);
+const meeting = (code, client, extra = {}) => ({ meetingCode: code, clientCode: client, clientName: client,
+  assignedEmployeeCode: 'RM1', meetingConducted: 'CONDUCTED', meetingDate: '2026-12-03', ...extra });
+const render = (id, extra = {}) => screen.ClientConductedMeetingListScreen({
+  list: { id, title: 'Meetings', items: [] }, employeeCode: 'RM1', onBack() {}, ...extra,
+}).props;
+
+test('conducted list uses ready bulk data immediately without waiting for directory/history or prospect loads', () => {
+  snapshot = { meetingsReady: true, clientsReady: false, loading: true, clientError: 'Directory unavailable', meetingError: null,
+    meetings: [meeting('M1', 'A', { remarks: 'Discussed SIP', mobileNumber: '123' }), meeting('M1', 'A'),
+      meeting('M2', 'B', { meetingConducted: 'NOT_CONDUCTED' }), meeting('M3', 'C', { assignedEmployeeCode: 'SC2' })] };
+  const props = render('meeting-done-list', { initialPeriod: 'thisMonth' });
+  assert.deepEqual(props.externalState, { loading: false, error: null });
+  assert.equal(props.initialPeriod, 'thisMonth');
+  assert.equal(props.includeClientMeetings, true);
+  assert.equal(props.list.items.length, 1);
+  assert.equal(props.list.items[0].primaryText, 'A');
+  assert.equal(props.list.items[0].dateValue, '2026-12-03');
+  assert.equal(props.list.items[0].remarks, 'Discussed SIP');
+  assert.equal(props.list.items[0].mobileNumber, '123');
+});
+
+test('frequency buckets use all bulk pages and show one client at its latest conducted date', () => {
+  snapshot = { meetingsReady: true, meetingError: null, meetings: [meeting('M1', 'A'), meeting('M1', 'A'),
+    meeting('M2', 'A', { meetingDate: '2026-12-04' }), meeting('M3', 'B')] };
+  const props = render('meeting-number-list', { meetingNumber: 2 });
+  assert.equal(props.list.items.length, 1);
+  assert.equal(props.list.items[0].id, 'A');
+  assert.equal(props.list.items[0].dateValue, '2026-12-04');
+  assert.equal(props.list.items[0].secondaryText, '2 meetings conducted');
+});
+
+test('unavailable list data displays loading or an error rather than a successful empty list', () => {
+  snapshot = { meetingsReady: false, meetingError: null, meetings: [] };
+  assert.deepEqual(render('meeting-done-list').externalState, { loading: true, error: null });
+  snapshot.meetingError = 'List API unavailable';
+  assert.deepEqual(render('meeting-done-list').externalState, { loading: false, error: 'List API unavailable' });
+});

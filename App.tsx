@@ -31,6 +31,7 @@ import { ComingSoon } from './src/components/ComingSoon';
 import { DashboardListScreen } from './src/modules/salesManager/dashboard/components/DashboardListScreen';
 import { dashboardListsData, meetingStatusListCard, otherMeetingListCard } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
 import { OtherMeetingsListScreen } from './src/screens/dashboard/OtherMeetingsListScreen';
+import { ClientConductedMeetingListScreen } from './src/screens/dashboard/ClientConductedMeetingListScreen';
 import { ClientMeetingStatusListScreen } from './src/screens/dashboard/ClientMeetingStatusListScreen';
 import { meetingNumberListData } from './src/modules/salesManager/dashboard/mock/meetingNumberListData';
 import type { DashboardListCard, DashboardListSelection } from './src/modules/salesManager/dashboard/types/dashboard';
@@ -566,6 +567,12 @@ function AppShell() {
         return renderShell(
           selectedList.id === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory && (auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR')
             ? <ClientMeetingStatusListScreen employeeCode={auth.user?.employeeId} category={selectedDashboardListSelection.meetingStatusCategory} onBack={backFromMeetingStatusList} />
+            : (selectedList.id === 'meeting-done-list' || selectedList.id === 'meeting-number-list') && (auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR')
+              ? <ClientConductedMeetingListScreen
+                key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
+                list={selectedList} employeeCode={auth.user?.employeeId}
+                initialPeriod={selectedDashboardListSelection?.period} meetingNumber={selectedDashboardListSelection?.meetingNumber}
+                onBack={goBack} />
             : selectedList.id === 'other-meeting-list' ? <OtherMeetingsListScreen employeeCode={auth.user?.employeeId} fullName={auth.user?.fullName} onBack={goBack} /> : <DashboardListScreen
             key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
             list={selectedList}

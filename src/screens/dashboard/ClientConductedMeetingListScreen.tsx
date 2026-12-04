@@ -1,0 +1,36 @@
+import { useMemo } from 'react';
+import { DashboardListScreen } from '../../modules/salesManager/dashboard/components/DashboardListScreen';
+import { filterConductedMeetingsForEmployee, getClientsByConductedMeetingCount, mergeConductedMeetings, toConductedMeetingListItem } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
+import type { DashboardListCard, DashboardListPeriod } from '../../modules/salesManager/dashboard/types/dashboard';
+import { useClientDashboardData } from './useClientDashboardData';
+
+export function ClientConductedMeetingListScreen({ list, employeeCode, initialPeriod, meetingNumber, onBack }: {
+  list: DashboardListCard;
+  employeeCode?: string;
+  initialPeriod?: DashboardListPeriod;
+  meetingNumber?: number;
+  onBack: () => void;
+}) {
+  // Reuse the dashboard's employee-scoped, paginated verification list. Opening
+  // this screen must not fan out into individual client/meeting history reads.
+  const source = useClientDashboardData(true, employeeCode);
+  const items = useMemo(() => {
+    const records = filterConductedMeetingsForEmployee(mergeConductedMeetings(source.meetings), employeeCode);
+    const frequency = list.id === 'meeting-number-list';
+    const matching = frequency ? getClientsByConductedMeetingCount(records, meetingNumber ?? 0) : records;
+    const formatter = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    return matching.flatMap(meeting => {
+      const date = meeting.meetingDate?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+      if (!frequency && !date) return [];
+      const item = toConductedMeetingListItem(meeting, 'thisMonth', frequency
+        ? `${meetingNumber} meetings conducted`
+        : formatter.format(new Date(`${date}T12:00:00`)));
+      return [{ ...item, mobileNumber: meeting.mobileNumber,
+        ...(frequency ? { id: meeting.clientCode ?? item.id, secondaryText: `${meetingNumber} meetings conducted` } : {}),
+      }];
+    });
+  }, [source.meetings, employeeCode, list.id, meetingNumber]);
+  return <DashboardListScreen list={{ ...list, items }} includeClientMeetings initialPeriod={initialPeriod}
+    meetingNumber={meetingNumber} onBack={onBack}
+    externalState={{ loading: !source.meetingsReady && !source.meetingError, error: source.meetingError }} />;
+}

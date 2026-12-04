@@ -264,9 +264,9 @@ test('SM conducted list includes verified history absent from the queue without 
     return mocks[name];
   }, screen);
   screen.DashboardListScreen({ list: { id: 'meeting-done-list', items: [] }, userName: 'SM', employeeCode: 'SM1' });
-  const cleanup = effects[0]();
+  const cleanups = effects.map(effect => effect()).filter(cleanup => typeof cleanup === 'function');
   await new Promise(resolve => setTimeout(resolve, 0));
-  cleanup();
+  cleanups.forEach(cleanup => cleanup());
   assert.equal(historyCalls, 0);
   assert.ok(published.some(value => Array.isArray(value) && value.some(item => item.id === 'M1')));
   const rows = published.find(value => Array.isArray(value) && value.some(item => item.id === 'M1'));

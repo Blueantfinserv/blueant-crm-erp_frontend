@@ -101,7 +101,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
   const [clientCreatedState, setClientCreatedState] = useState(() => clientCreatedService.getState());
   const [greeting, setGreeting] = useState(() => dashboardGreeting(new Date()));
   const greetingTextRef = useRef<Text>(null);
-  const greetingLabel = `${greeting}\n${user?.fullName?.trim().split(/\s+/)[0] || 'Executive'} 👋`;
+  const greetingLabel = `${greeting}${width < 768 ? ' ' : '\n'}${user?.fullName?.trim().split(/\s+/)[0] || 'Executive'} 👋`;
   const greetingMaxFontSize = width >= 1024 ? 22 : width < 360 ? 22 : width < 768 ? 24 : 28;
 
   useLayoutEffect(() => {
@@ -393,7 +393,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
               {hasSalesDashboardLayout ? (
                 <View style={[styles.smTopRow, width < 1024 && styles.smTopStack, width < 768 && styles.smTopPhone]}>
                 <View style={[styles.greeting, width >= 1024 && styles.greetingInline, width < 768 && styles.greetingMobile]}>
-                  <Text ref={greetingTextRef} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.1} style={[
+                  <Text ref={greetingTextRef} accessibilityRole="header" numberOfLines={width < 768 ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.1} style={[
                     styles.greetingText,
                     width < 1024 && styles.greetingTextTablet,
                     width < 768 && styles.greetingTextMobile,

@@ -20,17 +20,31 @@ export function BusinessGeneratedSummary({ model, role }: { model: BusinessGener
   return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
     <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color="#2563EB" size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
-    <View style={styles.amounts}>{model.periods.map((item, index) => <Pressable key={item.period} onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)} style={[styles.amountCell, index < model.periods.length - 1 && styles.cellDivider]} disabled={!model.ready} onPress={() => setSelected(item.period)} accessibilityRole="button" accessibilityLabel={`${item.period} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. Open transactions.`}>
-      <Text numberOfLines={1} style={styles.periodLabel}>{item.period}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
+    <View style={styles.amounts}>
+      {model.periods.map(item => <Pressable key={item.period}
+        style={({ pressed }) => [styles.amountCell, pressed && styles.amountCellPressed]}
+        onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
+        disabled={!model.ready} onPress={() => setSelected(item.period)} accessibilityRole="button"
+        accessibilityLabel={`${item.period} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. SIP ${targetMoney(businessTargets(role, item.period).sip)}. Lumpsum ${targetMoney(businessTargets(role, item.period).lumpsum)}. Open transactions.`}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.periodLabel}>{item.period}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
           // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
           // width per bold glyph, including Indian grouping commas and decimals.
           fontSize: Math.min(18, (amountCellWidth ? amountCellWidth - 8 : 90)
             / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
         }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.target}>SIP - {targetMoney(businessTargets(role, item.period).sip)}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.target}>Lumpsum - {targetMoney(businessTargets(role, item.period).lumpsum)}</Text>
-    </Pressable>)}</View>
+        <View style={styles.targetBreakdown}>
+          <View style={styles.targetRow}>
+            <Text numberOfLines={1} style={styles.targetLabel}>SIP</Text>
+            <Text numberOfLines={1} style={styles.targetValue}>{targetMoney(businessTargets(role, item.period).sip)}</Text>
+          </View>
+          <View style={styles.targetRow}>
+            <Text numberOfLines={1} style={styles.targetLabel}>Lumpsum</Text>
+            <Text numberOfLines={1} style={styles.targetValue}>{targetMoney(businessTargets(role, item.period).lumpsum)}</Text>
+          </View>
+        </View>
+      </Pressable>)}
+    </View>
     <Modal visible={selected !== null} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
       <View style={styles.backdrop}><View style={styles.dialog}>
         <View style={styles.heading}><View><Text style={styles.title}>{detail?.period} · Net Business</Text><Text style={styles.netAmount}>{detail?.complete ? money(detail.amount) : '—'}</Text></View><Pressable accessibilityRole="button" onPress={() => setSelected(null)}><Text style={styles.refresh}>Close</Text></Pressable></View>
@@ -58,7 +72,7 @@ export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: Bu
 }
 const styles = StyleSheet.create({
   summaryAmount: { width: '100%', minWidth: 0, fontSize: 18, lineHeight: 23, textAlign: 'center' },
-  target: { maxWidth: '100%', fontSize: 8, lineHeight: 12, fontWeight: '600', color: '#475569', textAlign: 'center' },
+  amountCellPressed: { backgroundColor: '#E3ECFF' },
   summary: { minWidth: 0, height: 112, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#BDD2FF', borderLeftWidth: 4, borderLeftColor: '#2563EB', borderRadius: 15, backgroundColor: '#F1F6FF', gap: 2 },
   identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   businessIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3ECFF', alignItems: 'center', justifyContent: 'center' },
@@ -66,9 +80,13 @@ const styles = StyleSheet.create({
   title: { fontSize: 13, fontWeight: '800', color: '#10172B', flexShrink: 1 },
   refresh: { fontSize: 11, color: '#2563EB', fontWeight: '700', padding: 5 },
   netLabel: { fontSize: 10, fontWeight: '700', color: '#64748B' }, netAmount: { fontSize: 18, lineHeight: 23, fontWeight: '900', color: '#16A34A' },
-  amounts: { flexDirection: 'row', paddingTop: 2 }, amountCell: { flex: 1, minWidth: 0, gap: 1, paddingVertical: 2, paddingHorizontal: 3, alignItems: 'center' },
-  cellDivider: { borderRightWidth: 1, borderRightColor: '#CBD5E1', borderBottomRightRadius: 12, borderTopRightRadius: 12 },
-  periodLabel: { fontSize: 11, fontWeight: '700', color: '#17233C' },
+  amounts: { flex: 1, flexDirection: 'row', gap: 5, paddingTop: 2 },
+  amountCell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 2, borderWidth: 1, borderColor: '#DCE7F8', borderRadius: 9, backgroundColor: '#FFFFFF' },
+  periodLabel: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: '#17233C' },
+  targetBreakdown: { alignSelf: 'stretch', marginHorizontal: 4, marginTop: 1, paddingTop: 2, gap: 1, borderTopWidth: 1, borderTopColor: '#E2EAF6' },
+  targetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
+  targetLabel: { flex: 1, minWidth: 0, fontSize: 7, lineHeight: 9, fontWeight: '600', color: '#64748B' },
+  targetValue: { fontSize: 8, lineHeight: 9, fontWeight: '700', color: '#334155' },
   category: { fontSize: 11, fontWeight: '700', color: '#17233C' },
   note: { fontSize: 9, lineHeight: 14, color: '#64748B' }, error: { color: '#B91C1C', fontSize: 11 },
   trend: { flex: 1, minWidth: 0, gap: 7 },

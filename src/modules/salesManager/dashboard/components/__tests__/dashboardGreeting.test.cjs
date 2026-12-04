@@ -205,8 +205,8 @@ test('hamburger navigation and dismissal run in the same event without deferring
 
 test('greeting fits its measured width on web, grows back on resize and cleans up observers', async () => {
   const screen = fs.readFileSync(path.join(__dirname, '../../../../../screens/DashboardScreen.tsx'), 'utf8');
-  assert.match(screen, /ref=\{greetingTextRef\}[^>]*numberOfLines=\{1\}[^>]*adjustsFontSizeToFit/);
-  const effect = screen.match(/useLayoutEffect\(\(\) => \{[\s\S]*?\}, \[greetingLabel, greetingMaxFontSize, width, role\]\);/)?.[0];
+  assert.match(screen, /ref=\{greetingTextRef\}[^>]*numberOfLines=\{width < 768 \? 1 : 2\}[^>]*adjustsFontSizeToFit/);
+  const effect = screen.match(/useLayoutEffect\(\(\) => \{[\s\S]*?\}, \[greetingLabel, greetingMaxFontSize, width, hasSalesDashboardLayout\]\);/)?.[0];
   assert.ok(effect);
   const compiled = ts.transpileModule(effect, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   const container = { clientWidth: 210 };
@@ -217,8 +217,8 @@ test('greeting fits its measured width on web, grows back on resize and cleans u
   };
   let resize, disconnected = false, start, resolveFonts;
   const ready = new Promise(resolve => { resolveFonts = resolve; });
-  new Function('useLayoutEffect', 'Platform', 'role', 'greetingTextRef', 'greetingLabel', 'greetingMaxFontSize', 'width', 'ResizeObserver', 'document', compiled)(
-    callback => { start = callback; }, { OS: 'web' }, 'SALES_MANAGER', { current: element }, 'Good Morning, Abhijeet 👋', 22, 1024,
+  new Function('useLayoutEffect', 'Platform', 'hasSalesDashboardLayout', 'greetingTextRef', 'greetingLabel', 'greetingMaxFontSize', 'width', 'ResizeObserver', 'document', compiled)(
+    callback => { start = callback; }, { OS: 'web' }, true, { current: element }, 'Good Morning, Abhijeet 👋', 22, 320,
     class { constructor(callback) { resize = callback; } observe() {} disconnect() { disconnected = true; } }, { fonts: { ready } },
   );
   const cleanup = start();
