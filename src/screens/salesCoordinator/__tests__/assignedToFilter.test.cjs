@@ -22,7 +22,7 @@ const {createAssignedClientVerificationSearch}=load(path.join(root,'assignedClie
 const {loadVerifiedClientSearchRecords}=load(path.join(root,'coordinatorData.ts'));
 const {filterMeetingRecords}=load(path.join(root,'coordinatorFilters.ts'));
 const {matchesVerifiedMeetingSearch}=load(path.join(root,'verifiedMeetingSearch.ts'));
-const {loadVerifiedSummaryExport,verifiedSummaryExportRows}=load(path.join(root,'verifiedSummaryExport.ts'));
+const {loadVerifiedSummaryExport,verifiedSummaryExportRows,VERIFIED_SUMMARY_EXPORT_HEADERS}=load(path.join(root,'verifiedSummaryExport.ts'));
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const selected=(name,search='',other={})=>({key:JSON.stringify([name,search,other]),search,clientFilters:{employeeName:name,...other},
  matches:records=>filterMeetingRecords(records.filter(row=>matchesVerifiedMeetingSearch(row,search)),{employeeName:name,...other})});
@@ -270,7 +270,58 @@ test('export retains every Assigned To match beyond the visible page',async()=>{
  const page=await h.pager.getPage(0,undefined,undefined,filtered);assert.equal(page.records.length,100);
  const exported=await loadVerifiedSummaryExport({scope:()=> 'A',leads:async()=>[...leads,lead('Other',999)],leadSearch:async()=>{throw Error('No keyword');},clients:(keyword,filters,signal)=>searchClientVerifications(h.clientRead,keyword,filters,signal)},
   {search:'',filters:{employeeName:'Rajat Gupta'}},new AbortController().signal);
- assert.equal(exported.length,255);assert.ok(verifiedSummaryExportRows(exported).every(row=>row.length===5&&row[1]==='Rajat Gupta'));
+ assert.equal(exported.length,255);assert.ok(verifiedSummaryExportRows(exported).every(row=>row.length===VERIFIED_SUMMARY_EXPORT_HEADERS.length&&row[1]==='Rajat Gupta'));
+});
+
+test('changing Assigned To column filters reuses broad candidates, preserves widening, dates and totals',async()=>{
+ let leadReads=0,clientReads=0;
+ const records=[
+  {...lead('Rajat Gupta',1),aloneWith:'SELF',meetingDate:'2026-12-01'},
+  {...lead('Rajat Gupta',2),aloneWith:'SOMEONE',meetingDate:'2026-12-02'},
+ ];
+ const pager=create({scope:()=> 'A',fetchLeads:async()=>[],fetchClients:async()=>({content:[]}),hydrate:async rows=>rows,
+  searchLeads:async()=>{leadReads++;return records;},
+  searchClients:async(_keyword,filters)=>{clientReads++;assert.deepEqual(filters,{employeeName:'Rajat Gupta'});return[];}});
+ const narrow=await pager.getPage(0,undefined,undefined,selected('Rajat Gupta','',{aloneWith:'SELF'}));
+ assert.deepEqual(narrow.records.map(row=>row.meetingCode),['L1']);
+ const wide=await pager.getPage(0,undefined,undefined,selected('Rajat Gupta'));
+ assert.equal(wide.total,2);
+ const other=await pager.getPage(0,undefined,undefined,selected('Rajat Gupta','',{aloneWith:'SOMEONE'}));
+ assert.deepEqual(other.records.map(row=>row.meetingCode),['L2']);
+ const dated=await pager.getPage(0,undefined,undefined,selected('Rajat Gupta','',{meetingDate:'range:2026-12-02,2026-12-02'}));
+ assert.deepEqual(dated.records.map(row=>row.meetingCode),['L2']);
+ assert.equal(leadReads,1);assert.equal(clientReads,1);
+ pager.clear();await pager.getPage(0,undefined,undefined,selected('Rajat Gupta'));
+ assert.equal(leadReads,2);assert.equal(clientReads,2);
+});
+
+test('different simultaneous column filters share employee candidates and cancellation isolates consumers',async()=>{
+ const blocked=(()=>{let release;const promise=new Promise(resolve=>{release=resolve;});return{promise,release};})();
+ let reads=0,sharedSignal;
+ const pager=create({scope:()=> 'A',fetchLeads:async()=>[],fetchClients:async()=>({content:[]}),hydrate:async rows=>rows,
+  searchLeads:async(_query,signal)=>{reads++;sharedSignal=signal;await blocked.promise;return[
+   {...lead('Rajat Gupta',1),aloneWith:'SELF'},{...lead('Rajat Gupta',2),aloneWith:'SOMEONE'}];},searchClients:async()=>[]});
+ const controller=new AbortController();
+ const cancelled=assert.rejects(pager.getPage(0,controller.signal,undefined,selected('Rajat Gupta','',{aloneWith:'SELF'})),{name:'AbortError'});
+ const current=pager.getPage(0,undefined,undefined,selected('Rajat Gupta','',{aloneWith:'SOMEONE'}));
+ await flush();controller.abort();assert.equal(sharedSignal.aborted,false);blocked.release();
+ await cancelled;
+ assert.deepEqual((await current).records.map(row=>row.meetingCode),['L2']);assert.equal(reads,1);
+});
+
+test('complete verified client snapshot serves later column filters without new network reads',async()=>{
+ let lists=0,searches=0;
+ const rows=[{...client('Rajat Gupta',1),aloneWith:'SELF'},{...client('Divya Gupta',2,'SC'),aloneWith:'SOMEONE'}];
+ const source=createAssignedClientVerificationSearch({scope:()=> 'A',
+  searchPage:async()=>{searches++;return{content:[],totalPages:0,totalElements:0};},
+  verifiedPage:async()=>{lists++;return{content:rows,totalPages:1,totalElements:2};}});
+ await source.search('',{employeeName:'Rajat Gupta'});
+ assert.deepEqual((await source.search('',{aloneWith:'SOMEONE'})).map(row=>row.meetingCode),['C2']);
+ assert.deepEqual((await source.search('',{employeeRole:'SC'})).map(row=>row.meetingCode),['C2']);
+ assert.equal(searches,0);assert.equal(lists,1);
+ // Backend keywords may match fields absent from the list, so keep server searches.
+ await source.search('backend-only',{});assert.equal(searches,1);
+ source.clear();await source.search('',{employeeName:'Rajat Gupta'});assert.equal(lists,2);
 });
 
 

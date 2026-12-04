@@ -48,6 +48,7 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
   const pages = new Map<number, VerifiedPage>();
   const queryResults = new Map<string, MeetingResponse[]>();
   const assignmentFlights = new Map<string, SharedFlight<MeetingResponse[]>>();
+  const assignmentCandidates = new Map<string, MeetingResponse[]>();
   const queryPages = new Map<string, VerifiedPage>();
   const catalogs = new Map<'all' | 'clients', MeetingResponse[]>();
   const catalogFlights = new Map<'all' | 'clients', SharedFlight<MeetingResponse[]>>();
@@ -65,6 +66,7 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
     catalogFlights.clear();
     for (const flight of assignmentFlights.values()) flight.controller.abort();
     assignmentFlights.clear();
+    assignmentCandidates.clear();
     clientSearchResults.clear();
     leads = undefined; rawPages.clear(); filterCatalog = undefined; pages.clear();
     queryResults.clear(); queryPages.clear(); catalogs.clear();
@@ -304,33 +306,46 @@ export const createVerifiedMeetingPager = (deps: Dependencies) => {
     matches: (records: MeetingResponse[]) => MeetingResponse[];
   }, signal: AbortSignal | undefined, owner: Owner) => {
     guard(signal, owner);
-    let flight = assignmentFlights.get(filter.key);
+    const names = [...new Set(filter.clientFilters!.employeeName!.split('|').map(name => name.trim()).filter(Boolean))];
+    const keyword = filter.search?.trim() ?? '';
+    const meetingDate = filter.clientFilters?.meetingDate;
+    // Keep the complete selected-employee candidates. Changing Joined With,
+    // Conducted, type, role or next-plan filters only needs a local pass.
+    const candidateKey = JSON.stringify([keyword, [...names].sort(), meetingDate ?? '']);
+    const select = (records: MeetingResponse[]) => {
+      guard(signal, owner);
+      const matching = unique(filter.matches(records));
+      rememberQuery(filter.key, matching);
+      return matching;
+    };
+    const cached = assignmentCandidates.get(candidateKey)
+      ?? (meetingDate ? assignmentCandidates.get(JSON.stringify([keyword, [...names].sort(), ''])) : undefined);
+    if (cached) return Promise.resolve(select(cached));
+    let flight = assignmentFlights.get(candidateKey);
     if (!flight || flight.controller.signal.aborted) {
       const controller = new AbortController();
       const next: SharedFlight<MeetingResponse[]> = { controller, consumers: new Set(), promise: Promise.resolve([]) };
-      const filters = { ...filter.clientFilters };
-      const names = [...new Set(filters.employeeName!.split('|').map(name => name.trim()).filter(Boolean))];
+      const filters: MeetingColumnFilter = { employeeName: names.join('|'), ...(meetingDate ? { meetingDate } : {}) };
       next.promise = Promise.resolve().then(async () => {
         guard(controller.signal, owner);
         if (!deps.searchLeads || !deps.searchClients) throw new Error('Assigned employee search is unavailable.');
-        const keyword = filter.search?.trim() ?? '';
-        const meetingDate = filters.meetingDate;
         const [leadMatches, clientMatches] = await Promise.all([
           deps.searchLeads({ salesPersonNames: names, ...(keyword ? { keyword } : {}), ...(meetingDate ? { meetingDate } : {}) }, controller.signal, leads),
           deps.searchClients(keyword, filters, controller.signal),
         ]);
         guard(controller.signal, owner);
-        const records = unique(filter.matches([
+        const records = unique([
           ...leadMatches.map(record => ({ ...record, isClientMeeting: false, backendMatchedKeyword: keyword })),
           ...clientMatches.map(record => ({ ...record, isClientMeeting: true, backendMatchedKeyword: keyword })),
-        ]));
-        rememberQuery(filter.key, records);
+        ]);
+        if (assignmentCandidates.size >= 12) assignmentCandidates.delete(assignmentCandidates.keys().next().value!);
+        assignmentCandidates.set(candidateKey, records);
         return records;
       }).catch(error => { controller.abort(); throw error; })
-        .finally(() => { if (assignmentFlights.get(filter.key) === next) assignmentFlights.delete(filter.key); });
-      flight = next; assignmentFlights.set(filter.key, flight);
+        .finally(() => { if (assignmentFlights.get(candidateKey) === next) assignmentFlights.delete(candidateKey); });
+      flight = next; assignmentFlights.set(candidateKey, flight);
     }
-    return joinFlight(flight, signal, owner);
+    return joinFlight(flight, signal, owner).then(select);
   };
   const getPagedPage = async (page: number, signal: AbortSignal | undefined, owner: Owner,
     onRecords: (result: VerifiedPage) => void): Promise<VerifiedPage> => {

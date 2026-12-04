@@ -45,11 +45,15 @@ export const createAssignedClientVerificationSearch = (deps: Dependencies) => {
     };
     check();
     const names = filters.employeeName?.split('|').map(name => name.trim()).filter(Boolean) ?? [];
-    const searched = names.length ? [] : await searchClientVerifications(deps.searchPage, keyword, filters, signal, employees);
+    // A complete authorized snapshot already contains the fields needed by
+    // column filters. Reuse it without issuing another equivalent list search.
+    // Keywords still go to the backend for matches beyond displayed fields.
+    const reuseSnapshot = Boolean(snapshot && !keyword.trim());
+    const searched = names.length || reuseSnapshot ? [] : await searchClientVerifications(deps.searchPage, keyword, filters, signal, employees);
     check();
     const needsClientTypeFallback = !searched.length && Boolean(filters.meetingTitle?.split('|')
       .some(value => value.trim().toLowerCase() === 'client meeting'));
-    if (!needsClientTypeFallback && (!names.length || names.every(name => searched.some(entry => matchesEmployee(entry, name, employees))))) return searched;
+    if (!reuseSnapshot && !needsClientTypeFallback && (!names.length || names.every(name => searched.some(entry => matchesEmployee(entry, name, employees))))) return searched;
     if (!snapshot) {
       const first = await deps.verifiedPage(0, VERIFIED_ASSIGNED_PAGE_SIZE, signal); check();
       if (!Array.isArray(first.content)) throw new Error('Verified client list response is incomplete.');
