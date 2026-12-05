@@ -10,6 +10,9 @@ export type ClientVerificationSearchRequest = {
   meetingCode?: string; clientName?: string; mobileNumber?: string;
   fromDate?: string; toDate?: string; verificationStatus?: string;
   businessGenerated?: string; businessType?: string;
+  employeeCodes?: string[]; employeeRoles?: string[]; verifiedFromDate?: string; verifiedToDate?: string;
+  nextPlanDate?: string; nextPlanFromDate?: string; nextPlanToDate?: string;
+  aloneWith?: string[]; meetingConducted?: string[]; verificationStatuses?: string[]; businessTypes?: string[];
 };
 
 const fetchGet = async <T>(path: string, signal?: AbortSignal, expectedScope?: string | null, payload?: unknown): Promise<T> => {
@@ -130,8 +133,8 @@ const meetingClients = new Map<string, string>();
 
 export const clientMeetingApi = {
   clearCoordinatorCache,
-  searchVerifications(criteria: ClientVerificationSearchRequest, page = 0, size = 100, signal?: AbortSignal): Promise<ClientMeetingVerificationPage> {
-    return get(`/v1/client-meetings/verification/search?page=${page}&size=${size}`, signal, undefined, criteria);
+  searchVerifications(criteria: ClientVerificationSearchRequest, page = 0, size = 100, signal?: AbortSignal, sort: readonly string[] = []): Promise<ClientMeetingVerificationPage> {
+    return get(`/v1/client-meetings/verification/search?page=${page}&size=${size}${sort.map(value => `&sort=${encodeURIComponent(value)}`).join('')}`, signal, undefined, criteria);
   },
   async getBusinessOptions(): Promise<string[]> {
     const values = await get<unknown>('/v1/client-meetings/verification/business-options');

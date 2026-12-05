@@ -11,6 +11,10 @@ export type MeetingSummary = {
   nextMeetingDate?: string; nextMeetingTime?: LocalTime; aloneWith?: string; personName?: string;
   position?: string; clientName?: string; leadId?: number; leadCode?: string;
   assignedEmployeeName?: string; location?: string; createdAt?: string; updatedAt?: string;
+  assignedEmployeeFullName?: string; employeeCode?: string; employeeRole?: string; mobileNumber?: string;
+  meetingMode?: MeetingMode; meetingConducted?: 'CONDUCTED' | 'NOT_CONDUCTED';
+  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION';
+  verifiedBy?: string; verifiedAt?: string; verificationRemarks?: string; meetingRemarks?: string;
 };
 
 export type MeetingResponse = MeetingSummary & {
@@ -29,7 +33,7 @@ export type MeetingResponse = MeetingSummary & {
   meetingRemarks?: string;
   leadStatus?: MeetingLeadStatus; latitude?: number; longitude?: number; locationAccuracy?: number;
   lastModifiedDate?: string; createdDate?: string; workflowUpdatedAt?: string; googleMapsUrl?: string;
-  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION';
   meetingVerificationDate?: string; verifiedBy?: string; verificationRemarks?: string;
   /** PC-entered client verification date, separate from the RM/SC meeting date. */
   verificationMeetingDate?: string | null;
@@ -77,7 +81,13 @@ export type MeetingVerificationRequest = {
   personName?: string;
   position?: string;
 };
-export type MeetingSearchRequest = { keyword?: string; verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION'; salesPersonId?: number; salesPersonName?: string };
+export type MeetingSearchRequest = {
+  keyword?: string; verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION'; salesPersonId?: number; salesPersonName?: string;
+  employeeCodes?: string[]; employeeRoles?: string[]; meetingTypes?: MeetingType[]; meetingTitles?: string[]; meetingTitle?: string;
+  fromDate?: string; toDate?: string; verifiedFromDate?: string; verifiedToDate?: string;
+  nextPlanDate?: string; nextPlanFromDate?: string; nextPlanToDate?: string;
+  aloneWith?: string[]; meetingConducted?: string[]; verificationStatuses?: string[];
+};
 export type RescheduleMeetingRequest = { meetingCode: string; meetingDate: string; meetingTime: LocalTime; meetingLocation: string; rescheduleReason: string };
 export type CancelMeetingRequest = { meetingId: number; cancellationReason: string };
 

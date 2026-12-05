@@ -52,7 +52,7 @@ export const meetingApi = {
   getJourney: (leadId: string) => call<MeetingSummary[]>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/journey`),
   getHistory: (leadId: string, signal?: AbortSignal) => call<MeetingSummary[]>(`/v1/meetings/lead/${encodeURIComponent(leadId)}/history`, { signal }),
   getUpdateHistory: (code: string) => call<MeetingUpdate[]>(`/v1/meetings/${codePath(code)}/update-history`),
-  search: (body: MeetingSearchRequest, page = 0, size = 100, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/search?page=${page}&size=${size}`, { ...json(body), signal }),
+  search: (body: MeetingSearchRequest, page = 0, size = 100, signal?: AbortSignal, sort: readonly string[] = []) => call<PageResponse<MeetingSummary>>(`/v1/meetings/search?page=${page}&size=${size}${sort.map(value => `&sort=${encodeURIComponent(value)}`).join('')}`, { ...json(body), signal }),
   schedule: (body: ScheduleMeetingRequest) => call<MeetingResponse>('/v1/meetings/schedule', json(body)),
   reschedule: (code: string, body: RescheduleMeetingRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/reschedule`, json(body)),
   cancel: (code: string, body: CancelMeetingRequest) => call<void>(`/v1/meetings/${codePath(code)}/cancel`, json(body)),

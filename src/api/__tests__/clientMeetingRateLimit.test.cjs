@@ -57,6 +57,20 @@ test('four reads start together while additional reads wait for a slot', async (
 
 const success = data => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ success: true, data }) });
 
+test('client verification POST search keeps its own contract and forwards filter arrays, paging and sort', async () => {
+  const result={content:[],pageNumber:3,pageSize:100,totalElements:0,totalPages:0};
+  const h=harness([success(result)]);
+  const body={verificationStatus:'VERIFIED',employeeCodes:['RM1','SC1'],employeeRoles:['RM','SC'],aloneWith:['SOMEONE'],meetingConducted:['CONDUCTED'],fromDate:'2026-12-01',toDate:'2026-12-04'};
+  assert.deepEqual(await h.api.searchVerifications(body,3,100,undefined,['id,desc']),result);
+  const call=h.calls[0],url=new URL(call.url);
+  assert.ok(url.pathname.endsWith('/client-meetings/verification/search'));
+  assert.equal(url.searchParams.get('page'),'3');assert.equal(url.searchParams.get('size'),'100');assert.equal(url.searchParams.get('sort'),'id,desc');
+  assert.equal(call.method,'POST');assert.deepEqual(JSON.parse(call.body),body);
+  await h.api.getVerifiedVerification(0,100);
+  assert.ok(h.calls[1].url.endsWith('/client-meetings/verification/verified?page=0&size=100'));
+  assert.equal(h.calls[1].method,undefined);
+});
+
 test('different signals and revisions share a resource; cancelling one leaves the other valid', async () => {
   let finish;
   const h = harness([() => new Promise(resolve => { finish = () => resolve(success({ meetingCode: 'M1' })); })]);

@@ -354,13 +354,16 @@ export const loadLeadVerificationAutofill = async (meeting: MeetingResponse, sig
   });
 };
 
-export const loadCoordinatorAssignedLeads = async (onProgress?: LoadingProgress, signal?: AbortSignal) => {
-  const search = (page: number) => leadSearchApi.search({ page, size: 100, sortBy: 'assignedAt', sortDirection: 'DESC' }, signal);
+export const loadCoordinatorAssignedLeads = async (onProgress?: LoadingProgress, signal?: AbortSignal, pageSize = 100) => {
+  const search = (page: number) => leadSearchApi.search({ page, size: pageSize, sortBy: 'assignedAt', sortDirection: 'DESC' }, signal);
   throwIfAborted(signal);
   const firstPage = await search(0);
   throwIfAborted(signal);
-  const leads = [...(firstPage.data?.content ?? [])];
-  const totalPages = Math.max(1, firstPage.data?.totalPages ?? 1);
+  if (!Array.isArray(firstPage.data?.content)) throw new Error('Assigned lead list is incomplete. Please retry.');
+  const leads = [...firstPage.data.content];
+  const returnedSize = firstPage.data.pageSize ?? (leads.length || pageSize);
+  const totalPages = Math.max(1, firstPage.data.totalPages
+    ?? Math.ceil((firstPage.data.totalElements ?? leads.length) / Math.max(1, returnedSize)));
   const completedPages = 1;
   onProgress?.(completedPages / totalPages);
   const remainingPages = await loadBatch(
@@ -368,13 +371,16 @@ export const loadCoordinatorAssignedLeads = async (onProgress?: LoadingProgress,
       throwIfAborted(signal);
       const response = await search(index + 1);
       throwIfAborted(signal);
-      return response.data?.content ?? [];
+      if (!Array.isArray(response.data?.content)) throw new Error('Assigned lead page is incomplete. Please retry.');
+      return response.data.content;
     }),
     fraction => onProgress?.((completedPages + fraction * (totalPages - 1)) / totalPages),
   );
   throwIfAborted(signal);
   // loadBatch preserves page order even when responses arrive out of order.
   leads.push(...remainingPages.flat());
+  if (firstPage.data.totalElements != null && leads.length < firstPage.data.totalElements)
+    throw new Error('Assigned lead list is incomplete. Please retry.');
   // Keep backend ownership for other employees. TS1208 belongs to the current
   // PC team even when historical rows still carry CRM/direct assignment flags.
   const assignedLeads = leads

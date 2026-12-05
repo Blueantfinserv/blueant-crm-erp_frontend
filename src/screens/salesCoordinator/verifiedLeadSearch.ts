@@ -46,7 +46,7 @@ export const normalizeVerifiedLeadRecord = (value: MeetingResponse): MeetingResp
   const normalized = normalizeLeadMeetingFields(value);
   return { ...normalized, ...answers,
     ...(typeof meetingTiming === 'string' ? { meetingTiming } : {}),
-    employeeName: detail.employeeName ?? detail.assignedEmployeeName,
+    employeeName: detail.employeeName ?? detail.assignedEmployeeFullName ?? detail.assignedEmployeeName,
     aloneWith: verification?.aloneWith ?? normalized.aloneWith ?? verification?.meetingWith ?? normalized.meetingWith,
     verificationStatus: verification?.verificationStatus ?? detail.verificationStatus,
     verifiedBy: verification?.verifiedBy ?? detail.verifiedBy,

@@ -319,6 +319,8 @@ export type ClientMeetingVerificationResponse = {
 
 export type ClientMeetingVerificationPage = {
   content?: ClientMeetingVerificationResponse[];
+  pageNumber?: number;
+  pageSize?: number;
   totalPages?: number;
   totalElements?: number;
 };

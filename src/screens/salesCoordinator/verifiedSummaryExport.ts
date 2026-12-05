@@ -3,7 +3,7 @@ import type { ClientMeetingVerificationResponse, ClientMeetingResponse, ClientPr
 import type { MeetingColumnFilter } from './coordinatorTypes';
 import { filterMeetingRecords } from './coordinatorFilters';
 import { matchesVerifiedMeetingSearch } from './verifiedMeetingSearch';
-import { normalizeLeadMeetingFields } from './verifiedLeadSearch';
+import { normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './verifiedLeadSearch';
 
 const text = (...values: (string | null | undefined)[]) => values.find(value => value?.trim()
   && !['no provided', 'not provided', 'not available', 'n/a', '—', '-'].includes(value.trim().toLowerCase()))?.trim() ?? '';
@@ -40,6 +40,7 @@ export const resolveVerifiedSummaryExportFields = async (
   records: readonly MeetingResponse[],
   reads: {
     meeting: (code: string, signal: AbortSignal) => Promise<ClientMeetingResponse>;
+    prospectMeeting?: (code: string, signal: AbortSignal) => Promise<MeetingResponse | undefined>;
     profile: (code: string, signal: AbortSignal) => Promise<ClientProfileResponse>;
     scope: () => string;
   },
@@ -71,6 +72,30 @@ export const resolveVerifiedSummaryExportFields = async (
   };
   try {
     check();
+    // Search summaries may omit PAN/address/business fields used only by the
+    // explicit export. Hydrate those missing fields from the correct source.
+    if (reads.prospectMeeting) {
+      const prospects = new Map<string, MeetingResponse[]>();
+      for (const record of result) {
+        if (isClientRecord(record) || (text(record.panNumber) && address(record) && location(record) && !needsBusinessDetails(record))) continue;
+        if (!record.meetingCode) throw new Error('Prospect meeting identity is missing. Export not downloaded.');
+        const entries = prospects.get(record.meetingCode) ?? [];
+        entries.push(record); prospects.set(record.meetingCode, entries);
+      }
+      await runJobs([...prospects], 'Loading prospect export fields', async (code, entries) => {
+        const detail = await reads.prospectMeeting!(code, controller.signal);
+        check();
+        if (!detail || detail.meetingCode !== code || detail.isClientMeeting || entries.some(record => (
+          record.leadId != null && detail.leadId != null && record.leadId !== detail.leadId
+          || record.leadCode && detail.leadCode && record.leadCode !== detail.leadCode
+        ))) throw new Error('Prospect identity mismatch. Export not downloaded.');
+        const normalized = normalizeVerifiedLeadRecord(detail);
+        for (const record of entries) for (const field of ['panNumber', 'residentialAddress', 'address', 'clinicAddress', 'currentCity',
+          'location', 'meetingLocation', 'businessGenerated', 'businessItems', 'meetingDate', 'clientName', 'employeeName', 'assignedEmployeeName'] as const) {
+          if (normalized[field] !== undefined) Object.assign(record, { [field]: normalized[field] });
+        }
+      });
+    }
     const meetings = new Map<string, MeetingResponse[]>();
     for (const record of result) {
       if (!isClientRecord(record) || (address(record) && location(record) && (text(record.panNumber) || record.clientCode?.trim()) && !needsBusinessDetails(record))) continue;

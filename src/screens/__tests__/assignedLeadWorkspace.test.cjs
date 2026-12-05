@@ -15,6 +15,26 @@ function loader(apis={}){
  }return name=>load(path.join(root,name+'.ts'));
 }
 const pure=loader();const ownership=pure('assignedLeadWorkspace');
+
+test('task-sized pages load 1,200 leads in three reads and honor backend page-size caps',async()=>{
+ for(const returnedSize of [500,100]){
+  const calls=[];
+  const rows=Array.from({length:1200},(_,id)=>({leadId:id,assignedEmployeeCode:'AT1404',assignmentSource:'SALES_COORDINATOR'}));
+  const load=loader({'/clientMeeting':{clientMeetingApi:{}},'/meeting':{meetingApi:{}},'/lead':{leadApi:{}},'/leadSearch':{leadSearchApi:{search:async body=>{
+   calls.push(body.page);assert.equal(body.size,500);
+   return{data:{content:rows.slice(body.page*returnedSize,(body.page+1)*returnedSize),pageSize:returnedSize,totalElements:rows.length}};
+  }}}});
+  const result=await load('salesCoordinator/coordinatorData').loadCoordinatorAssignedLeads(undefined,undefined,500);
+  assert.equal(result.length,1200);assert.equal(calls.length,Math.ceil(1200/returnedSize));
+  assert.deepEqual(result.map(row=>row.leadId),rows.map(row=>row.leadId));
+ }
+});
+
+test('a missing assigned lead page is an error rather than an incomplete task count',async()=>{
+ const load=loader({'/clientMeeting':{clientMeetingApi:{}},'/meeting':{meetingApi:{}},'/lead':{leadApi:{}},'/leadSearch':{leadSearchApi:{search:async body=>body.page===0
+  ?{data:{content:[{leadId:1}],totalPages:2,totalElements:2}}:{data:{}}}}});
+ await assert.rejects(load('salesCoordinator/coordinatorData').loadCoordinatorAssignedLeads(undefined,undefined,500),/incomplete/);
+});
 function crmLoader(search,currentUser={employeeId:'CRM1'}){
  const source=fs.readFileSync(path.join(root,'CrmOnboardingScreen.tsx'),'utf8');
  const snippet=source.slice(source.indexOf('const loadCrmAssignedLeads ='),source.indexOf('export function CrmOnboardingScreen'));

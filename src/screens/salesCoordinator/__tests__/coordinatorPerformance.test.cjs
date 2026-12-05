@@ -119,12 +119,26 @@ test('duplicate forced Verified refreshes share the active request and queue onl
   assert.equal(h.state.verified[0].meetingCode, 'fresh');
 });
 
-test('date-only Verified filter forwards the date range to lead search',async()=>{
+test('date-only Verified filter forwards the date range to server paging',async()=>{
  const filters={meetingDate:'range:2026-11-13,2026-11-13'},requests=[];
  const h=screenHarness({verifiedPager:{clear(){},getPage:async(page,signal,publish,filter)=>{requests.push(filter);return{records:[],total:0};}}});
  h.context.verifiedView.current={page:0,search:'',filters};
  await h.verified(true);
- assert.deepEqual(requests[0].leadQuery,{meetingDate:filters.meetingDate});
+ assert.deepEqual(requests[0].clientFilters,filters);
+});
+
+test('manual Sync during an active Verified read queues a fresh backend search instead of retaining its empty result',async()=>{
+ const first=deferred();let calls=0,clears=0;
+ const h=screenHarness({invalidateVerifiedSnapshot:()=>{clears++;},verifiedPager:{getPage:async()=>{
+  calls++;return calls===1?first.promise:{records:[{meetingCode:'BA-CLM-NEW',isClientMeeting:true}],total:1,totalPages:1};
+ }}});
+ h.context.activeTabRef.current='responses';
+ const initial=h.verified(true);await flush();
+ const manual=h.load(true);
+ assert.equal(h.context.verifiedRefreshQueued.current,true);
+ first.resolve({records:[],total:0,totalPages:0});await initial;await manual;
+ await new Promise(resolve=>setTimeout(resolve,10));await flush();
+ assert.equal(calls,2);assert.ok(clears>=1);assert.equal(h.state.verified[0].meetingCode,'BA-CLM-NEW');
 });
 
 test('multi-day Verified filter does not start a full paginated lead search',async()=>{

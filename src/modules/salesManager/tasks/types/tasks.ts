@@ -14,7 +14,7 @@ export interface SalesTask {
   meetingTitle?: string;
   meetingType?: string;
   meetingStatus?: string;
-  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION';
   verificationPending?: boolean;
   leadCode?: string;
   leadId?: number;

@@ -1,8 +1,7 @@
-import { createVerifiedLeadSearch, loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
-import { createAssignedClientVerificationSearch } from './salesCoordinator/assignedClientVerificationSearch';
-import { matchesVerifiedMeetingSearch } from './salesCoordinator/verifiedMeetingSearch';
+import { loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
+import { createServerVerifiedMeetingPager } from './salesCoordinator/serverVerifiedMeetingPager';
+import { buildCoordinatorTasks } from './salesCoordinator/coordinatorTasks';
 import { crmAssignmentApi } from '../api/crmAssignment';
-import { createVerifiedMeetingPager } from './salesCoordinator/verifiedMeetingPaging';
 import { loadAssignedLeadHistoryExport } from './salesCoordinator/assignedLeadHistoryExport';
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
 import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
@@ -27,14 +26,14 @@ import { LeadHistoryContent } from './salesCoordinator/components/LeadHistory';
 import { ClientVerificationDetails,Details,VerificationDetails } from './salesCoordinator/components/MeetingDetails';
 import { Cards,MeetingTableHeader } from './salesCoordinator/components/MeetingTable';
 import { ClientVerificationFields,LeadVerificationPopup } from './salesCoordinator/components/VerificationForms';
-import { clientBusinessDefinition,EXCLUDED_TASK_LEAD_STATUSES,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
-import { normalizeClientVerification,searchedClientVerificationRecord,loadVerifiedClientSearchRecords,canRenderClientMeeting,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
+import { clientBusinessDefinition,FIELDS,NOT_CONDUCTED_FIELDS,PAGE_SIZE,SALES_PERSONS,TABS } from './salesCoordinator/coordinatorConstants';
+import { searchedClientVerificationRecord,loadVerifiedClientSearchRecords,assignedSalesPersonForMobile,priorClientVerification,clientMeetingAsCoordinatorRecord,hydrateCoordinatorClientMeeting,loadClientVerificationAutofill,loadLeadVerificationAutofill,loadCoordinatorAssignedLeads,loadPendingClientMeetings } from './salesCoordinator/coordinatorData';
 import { downloadCsv,exportDatePart,exportNamePart } from './salesCoordinator/coordinatorExport';
-import { loadVerifiedSummaryExport,resolveVerifiedSummaryExportFields,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
+import { resolveVerifiedSummaryExportFields,VERIFIED_SUMMARY_EXPORT_HEADERS,verifiedSummaryExportRows } from './salesCoordinator/verifiedSummaryExport';
 import { filterMeetingRecords } from './salesCoordinator/coordinatorFilters';
 import { clientBusinessTypes,clientInvestmentTotal,emptyAssignForm,emptyClientVerificationForm,emptyForm } from './salesCoordinator/coordinatorForms';
 import type { AssignedDateRange,ClientVerificationForm,MeetingColumnFilter,Tab } from './salesCoordinator/coordinatorTypes';
-import { matchesCoordinatorAssignment,clientMeetingTime,digitsOnly,isAlreadyAssignedError,isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday,matchesAssignedDate,matchesSearch,timeText } from './salesCoordinator/coordinatorUtils';
+import { matchesCoordinatorAssignment,clientMeetingTime,isAlreadyAssignedError,isNotConductedMeeting,isValidAmount,isVerificationFieldVisible,localToday,matchesAssignedDate,matchesSearch,timeText } from './salesCoordinator/coordinatorUtils';
 import { mergeVerifiedMeetings,saveStoredVerifiedClientMeetings } from './salesCoordinator/verifiedMeetingStorage';
 import { popupStyles,styles } from './salesCoordinatorStyles';
 
@@ -106,49 +105,23 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     entry.request = request;
     return request;
   }, []);
-  const verifiedLeadSearch = useMemo(() => createVerifiedLeadSearch({
-    search: async (body, page, size, signal) => {
-      const response = await meetingApi.search(body, page, size, signal);
-      if (!response.data) throw new Error('Lead meeting search is unavailable.');
-      return response.data;
-    },
-    verified: signal => meetingService.getVerificationMeetings('VERIFIED', signal),
-    searchByDate: async (date, signal) => {
-      const response = await meetingApi.getByDate(date, signal);
-      if (!response.data) throw new Error('Lead meeting date search is unavailable.');
-      return response.data;
-    },
-    scope: () => SecureStorageService.getSessionScope(),
-  }), []);
-  const verifiedClientSearch = useMemo(() => createAssignedClientVerificationSearch({
-    searchPage: (body, page, size, signal) => clientMeetingApi.searchVerifications(body, page, size, signal),
-    verifiedPage: (page, size, signal) => clientMeetingApi.getVerifiedVerification(page, size, signal),
-    scope: () => SecureStorageService.getSessionScope(),
-  }), []);
-  const verifiedPager = useMemo(() => createVerifiedMeetingPager({
-    fetchLeads: signal => meetingService.getVerificationMeetings('VERIFIED', signal),
-    fetchLeadPage: async (page, size, signal) => {
-      const response = await meetingApi.search({ verificationStatus: 'VERIFIED' }, page, size, signal);
+  const verifiedPager = useMemo(() => createServerVerifiedMeetingPager({
+    prospects: async (body, page, size, signal, sort) => {
+      const response = await meetingApi.search(body, page, size, signal, sort);
       if (!response.data || !Array.isArray(response.data.content)) throw new Error('Verified lead page is unavailable.');
-      return {
-        ...response.data,
-        content: response.data.content.map(record => {
-          const normalized = normalizeVerifiedLeadRecord(record);
-          return { ...normalized, verificationStatus: normalized.verificationStatus ?? 'VERIFIED' };
-        }),
-      };
+      return response.data;
     },
-    fetchClients: (page, size, signal) => clientMeetingApi.getVerifiedVerification(page, size, signal),
-    hydrate: (entries, signal) => loadVerifiedClientSearchRecords(entries, signal),
-    canRenderPreview: entry => canRenderClientMeeting(normalizeClientVerification(entry)),
+    clients: (body, page, size, signal, sort) => clientMeetingApi.searchVerifications(body, page, size, signal, sort),
+    mapProspect: record => ({ ...normalizeVerifiedLeadRecord(record), verificationStatus: record.verificationStatus ?? 'VERIFIED' }),
+    mapClients: (entries, signal) => loadVerifiedClientSearchRecords(entries, signal),
+    directory: async () => {
+      const targets = await loadVerifiedEmployeeDirectory();
+      const names = new Set(targets.map(target => target.fullName.trim().toLowerCase()));
+      return [...targets, ...SALES_PERSONS.filter(employee => !names.has(employee.name.toLowerCase()))
+        .map(employee => ({ employeeCode: employee.code, fullName: employee.name }))];
+    },
     scope: () => SecureStorageService.getSessionScope(),
-    searchClients: async (query, filters, signal) => {
-      const employees = filters.employeeName ? await loadVerifiedEmployeeDirectory() : [];
-      const entries = await verifiedClientSearch.search(query, filters, signal, employees);
-      return loadVerifiedClientSearchRecords(entries, signal);
-    },
-    searchLeads: (query, signal, known) => verifiedLeadSearch.search(query, signal, known),
-    onClear: () => { verifiedLeadSearch.clear(); verifiedClientSearch.clear(); verifiedEmployeeDirectory.current = { scope: SecureStorageService.getSessionScope() }; },
+    onClear: () => { verifiedEmployeeDirectory.current = { scope: SecureStorageService.getSessionScope() }; },
   }), []);
   const loadVerifiedAssignedEmployeeNames = useCallback(async (onDirectoryNames?: (names: string[]) => void) => {
     const directory = loadVerifiedEmployeeDirectory(targets => {
@@ -270,24 +243,12 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     setVerifiedExportError(null);
     try {
       const view = verifiedView.current;
-      const records = await loadVerifiedSummaryExport({
-        leads: async signal => {
-          const result = await meetingApi.getByVerificationStatus('VERIFIED', signal);
-          if (!Array.isArray(result.data)) throw new Error('Verified lead list is incomplete.');
-          return result.data;
-        },
-        leadSearch: async (keyword, page, size, signal) => {
-          const result = await meetingApi.search({ verificationStatus: 'VERIFIED', keyword }, page, size, signal);
-          if (!result.data) throw new Error('Lead search is unavailable.');
-          return result.data;
-        },
-        clients: async (keyword, filters, signal) => verifiedClientSearch.search(keyword, filters, signal,
-          filters.employeeName ? await loadVerifiedEmployeeDirectory() : []),
-        scope: () => SecureStorageService.getSessionScope(),
-      }, { search: view.search, filters: { ...view.filters } }, controller.signal, setVerifiedExportProgress);
+      const records = await verifiedPager.exportMatches({ search: view.search, clientFilters: { ...view.filters } },
+        controller.signal, setVerifiedExportProgress);
       if (exportScope !== SecureStorageService.getSessionScope()) throw new Error('Authentication session changed. Please retry the export.');
       const exportRecords = await resolveVerifiedSummaryExportFields(records, {
         meeting: (code, signal) => clientMeetingApi.getMeeting(code, signal),
+        prospectMeeting: async (code, signal) => (await meetingApi.getMeeting(code, signal)).data,
         profile: (code, signal) => clientMeetingApi.getProfile(code, signal),
         scope: () => SecureStorageService.getSessionScope(),
       }, controller.signal, setVerifiedExportProgress);
@@ -430,23 +391,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     };
     const request = (async () => {
       try {
-        const filtered = Boolean(view.search.trim() || Object.values(view.filters).some(Boolean));
-        const [dateFrom = '', dateTo = ''] = view.filters.meetingDate?.startsWith('range:')
-          ? view.filters.meetingDate.slice(6).split(',')
-          : [];
-        const leadDateFilter = dateFrom && dateFrom === dateTo ? view.filters.meetingDate : undefined;
-        const result = await verifiedPager.getPage(view.page, controller.signal, publish, filtered ? {
-          key: JSON.stringify([view.search, view.filters]), search: view.search, clientFilters: view.filters,
-          leadQuery: view.search.trim() || leadDateFilter ? {
-            ...(view.search.trim() ? { keyword: view.search.trim() } : {}),
-            ...(view.filters.employeeName ? { salesPersonNames: view.filters.employeeName.split('|').filter(Boolean) } : {}),
-            ...(leadDateFilter ? { meetingDate: leadDateFilter } : {}),
-          } : undefined,
-          requiresFullRecords: Object.values(view.filters).some(Boolean),
-          matches: records => filterMeetingRecords(records.filter(meeting => matchesVerifiedMeetingSearch(meeting, view.search)), view.filters),
-        } : undefined);
+        const result = await verifiedPager.getPage(view.page, controller.signal, publish,
+          { search: view.search, clientFilters: view.filters });
         if (!current()) return null;
-        const lastPage = Math.max(0, Math.ceil(result.total / 100) - 1);
+        const lastPage = Math.max(0, result.totalPages - 1);
         if (view.page > lastPage) { setMobileMeetingPage(lastPage); return null; }
         commitVerifiedMeetings(result.records); setVerifiedTotal(result.total); hasVerifiedData.current = true;
         setVerifiedLoadError(null); setRefreshError('responses', null);
@@ -500,7 +448,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     loadInFlight.current = true;
     setRefreshing(true);
     try {
-      if (manual && activeTabRef.current === 'responses' && verifiedRun.current) { await verifiedRun.current; return; }
+      if (manual && activeTabRef.current === 'responses' && verifiedRun.current) {
+        clientMeetingApi.clearCoordinatorCache();
+        await refreshVerifiedMeetings(!hasVerifiedData.current, true);
+        return;
+      }
       if (manual) { clientMeetingApi.clearCoordinatorCache(); invalidateVerifiedSnapshot(); }
       const target = activeTabRef.current;
       if (target === 'responses') await refreshVerifiedMeetings(!hasVerifiedData.current);
@@ -585,7 +537,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
               meetingService.getAllMeetingRecords(controller.signal).then((result) => { updateProgress(0, 1); return result; }),
               hasAssignedLeadsData.current
                 ? Promise.resolve(assignedLeads).then((result) => { updateProgress(1, 1); return result; })
-                : loadCoordinatorAssignedLeads((progress) => updateProgress(1, progress), controller.signal),
+                : loadCoordinatorAssignedLeads((progress) => updateProgress(1, progress), controller.signal, 500),
             ]);
             if (generation !== dataGeneration.current) return;
             setMeetings(taskMeetings);
@@ -632,50 +584,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (m.meetingTitle === 'Lead') return !taskDate || taskDate < localToday() ? 'PENDING' : 'OTHER';
     return taskDate && taskDate < localToday() ? 'PENDING' : 'OTHER';
   };
-  const taskMeetings = useMemo(() => {
-    if (tab !== 'tasks') return [];
-    return meetings.filter((meeting) => {
-      if (String(meeting.meetingStatus ?? '').toUpperCase() === 'COMPLETED') return false;
-      const assignedLead = assignedLeads.find((lead) => (meeting.leadId !== undefined && lead.leadId === meeting.leadId) || (Boolean(meeting.leadCode) && lead.leadCode === meeting.leadCode));
-      return !EXCLUDED_TASK_LEAD_STATUSES.has(String(meeting.leadStatus ?? '').toUpperCase())
-        && !EXCLUDED_TASK_LEAD_STATUSES.has(String(assignedLead?.leadStatus ?? '').toUpperCase());
-    });
-  }, [assignedLeads, meetings, tab]);
-  const taskLeads = useMemo<MeetingResponse[]>(() => {
-    if (tab !== 'tasks') return [];
-    const meetingLeadKeys = new Set(taskMeetings.flatMap((meeting) => [
-      meeting.leadId !== undefined ? `id:${meeting.leadId}` : '',
-      meeting.leadCode ? `code:${meeting.leadCode}` : '',
-    ]).filter(Boolean));
-    const updatedStamp = (m: MeetingResponse) => String(m.workflowUpdatedAt ?? m.updatedAt ?? m.lastModifiedDate ?? m.meetingDate ?? '');
-    return assignedLeads
-      .filter((lead) => {
-        const keys = [lead.leadId !== undefined ? `id:${lead.leadId}` : '', lead.leadCode ? `code:${lead.leadCode}` : ''].filter(Boolean);
-        return !EXCLUDED_TASK_LEAD_STATUSES.has(String(lead.leadStatus ?? '').toUpperCase()) && keys.every((key) => !meetingLeadKeys.has(key));
-      })
-      .map((lead) => {
-        const latestMeetingWithNextPlan = [...meetings, ...pending, ...verified]
-          .filter((meeting) => Boolean(meeting.nextMeetingDate) && (
-            (lead.leadId !== undefined && meeting.leadId === lead.leadId)
-            || (Boolean(lead.leadCode) && meeting.leadCode === lead.leadCode)
-            || Boolean(lead.mobileNumber && meeting.mobileNumber && digitsOnly(lead.mobileNumber) === digitsOnly(meeting.mobileNumber))
-          ))
-          .sort((left, right) => updatedStamp(right).localeCompare(updatedStamp(left)))[0];
-        return {
-          leadId: lead.leadId,
-          leadCode: lead.leadCode,
-          clientName: lead.clientName,
-          mobileNumber: lead.mobileNumber,
-          employeeName: lead.assignedEmployeeName,
-          employeeCode: lead.assignedEmployeeCode,
-          meetingTitle: 'Lead',
-          meetingDate: String(latestMeetingWithNextPlan?.nextMeetingDate ?? lead.assignedAt ?? '').slice(0, 10),
-          meetingStatus: 'SCHEDULED',
-          leadStatus: lead.leadStatus as MeetingResponse['leadStatus'],
-        };
-      });
-  }, [assignedLeads, meetings, pending, tab, taskMeetings, verified]);
-  const taskRecords = useMemo(() => tab === 'tasks' ? [...taskLeads, ...taskMeetings] : [], [tab, taskLeads, taskMeetings]);
+  const taskRecords = useMemo(() => tab === 'tasks' ? buildCoordinatorTasks(assignedLeads, meetings, pending, verified) : [],
+    [assignedLeads, meetings, pending, tab, verified]);
   const filteredTasks = useMemo(() => {
     if (tab !== 'tasks') return [];
     const query = taskSearch.trim().toLowerCase();
@@ -1016,7 +926,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
             onTyping={cancelVerifiedSearch}
             onExport={startVerifiedExport}
           /> : null}
-          {tab === 'tasks' && !loading && !error ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
+          {tab === 'tasks' && !tabLoading.tasks && !tabLoadingError.tasks ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
           {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
             <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
             {!compact ? <PasswordProtectedExportButton kind="assigned" compact={compact} disabled={exportingAssignedLeads} busy={exportingAssignedLeads} onExport={() => void exportAssignedLeads()} /> : null}
@@ -1031,11 +941,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
       <View style={styles.verifiedResultsViewport}>
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
-        <View style={styles.taskStickyHeader}>{!compact && !loading && !error && !tabLoading.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
+        <View style={styles.taskStickyHeader}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
         <View>
           {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
-          {loading || tabLoading.tasks ? <State key={tab} loading progress={loading ? loadingProgress : tabLoadingProgress.tasks ?? 0} message="Loading sales person tasks..." onProgressComplete={loading ? () => { setLoading(false); setRefreshing(false); } : () => setTabLoading((current) => ({ ...current, tasks: false }))} /> : tabLoadingError.tasks ? <State message={tabLoadingError.tasks} /> : error ? <State message={error} /> : null}
-          {!loading && !tabLoading.tasks && !tabLoadingError.tasks && !error ? <><Cards taskOnly items={pagedTasks} empty="No meeting tasks match these filters." />{!compact ? <Pagination page={taskPage} total={filteredTasks.length} onPageChange={setTaskPage} /> : null}</> : null}
+          {tabLoading.tasks ? <State key={tab} loading simple progress={tabLoadingProgress.tasks ?? 0} message="Loading sales person tasks..." /> : tabLoadingError.tasks ? <State message={tabLoadingError.tasks} /> : null}
+          {!tabLoading.tasks && !tabLoadingError.tasks ? <><Cards taskOnly items={pagedTasks} empty="No meeting tasks match these filters." />{!compact ? <Pagination page={taskPage} total={filteredTasks.length} onPageChange={setTaskPage} /> : null}</> : null}
         </View>
       </ScrollView> : <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={tab === 'responses'} stickyHeaderIndices={tab === 'responses' ? [0] : undefined}>
         <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>

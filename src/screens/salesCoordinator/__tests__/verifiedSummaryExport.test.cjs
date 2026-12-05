@@ -13,6 +13,19 @@ const lead=i=>({meetingCode:'L'+i,clientName:'Client '+i,employeeName:'Vikram',e
 const client=i=>({meetingCode:'C'+i,clientId:i,clientName:'Client '+i,assignedEmployeeName:'Divya Gupta',assignedEmployeeCode:'DG1906',employeeRole:'SC',meetingDate:'2026-11-02',meetingConducted:'CONDUCTED',verificationStatus:'VERIFIED',businessGenerated:'NO'});
 const dependencies=(overrides={})=>({scope:()=> 'user:session',leads:async()=>[],clients:async()=>[],leadSearch:async()=>{throw Error('Unexpected search');},...overrides});
 const view={search:'',filters:{}};
+
+test('prospect exports hydrate missing search-summary fields only through the prospect detail endpoint',async()=>{
+ let reads=0;
+ const complete={...lead(1),panNumber:'PAN1',address:'Address',location:'Noida'};
+ const enriched=await enrich([complete,{...lead(2)}],{scope:()=> 'A',
+  meeting:async()=>assert.fail('A prospect cannot use client details'),profile:async()=>assert.fail('No client profile for prospects'),
+  prospectMeeting:async code=>{reads++;return{...lead(2),meetingCode:code,panNumber:'PAN2',address:'Delhi address',location:'Delhi'};},
+ },new AbortController().signal);
+ assert.equal(reads,1);assert.equal(enriched[0].panNumber,'PAN1');assert.equal(enriched[1].panNumber,'PAN2');
+ assert.equal(rows(enriched)[1][3],'Delhi address');
+ await assert.rejects(enrich([lead(2)],{scope:()=> 'A',meeting:async()=>assert.fail(),profile:async()=>assert.fail(),
+  prospectMeeting:async()=>({...lead(999)}),},new AbortController().signal),/identity mismatch/);
+});
 test('summary export has exactly the ten requested columns with CSV-ready values',()=>{
  assert.deepEqual(headers,['Client Name','SM/RM/SC Name','PAN Number','Address','Location','Business Generated','SIP STP Start','Lumpsum Switch / Change','Change of Broker','Meeting Date']);
  const input=[{...lead(1),panNumber:'ABCDE1234F',residentialAddress:'House 1',currentCity:'Delhi'},{clientName:'A, "quoted"',assignedEmployeeName:'SC',address:'Clinic 2',meetingLocation:'Noida'}];

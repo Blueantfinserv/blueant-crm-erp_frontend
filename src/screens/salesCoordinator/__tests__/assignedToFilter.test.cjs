@@ -89,7 +89,7 @@ test('Assigned To skips ineffective name/code searches and locally filters the v
 
 test('sparse Verified list, page navigation and Assigned To search never request individual Lead/Client details or profiles',async()=>{
  const source=fs.readFileSync('src/screens/SalesCoordinatorScreen.tsx','utf8');
- assert.match(source,/hydrate: \(entries, signal\) => loadVerifiedClientSearchRecords\(entries, signal\)/);
+ assert.match(source,/mapClients: \(entries, signal\) => loadVerifiedClientSearchRecords\(entries, signal\)/);
  let detailCalls=0;
  const leads=Array.from({length:101},(_,i)=>({meetingCode:'L'+i,leadId:i,assignedEmployeeName:'Atul',clientName:'Lead '+i}));
  const clients=[{meetingCode:'C1',clientId:7,clientCode:'CLIENT7',assignedEmployeeName:'Atul Kumar',clientName:'Client'}];
@@ -192,7 +192,7 @@ test('RM/SC Assigned To uses one name query across every page, accepts confirmed
 
 test('directory requests share work and reject obsolete account/session results',async()=>{
  const source=fs.readFileSync('src/screens/SalesCoordinatorScreen.tsx','utf8');
- const snippet=source.slice(source.indexOf('  const verifiedEmployeeDirectory ='),source.indexOf('  const verifiedLeadSearch ='));
+ const snippet=source.slice(source.indexOf('  const verifiedEmployeeDirectory ='),source.indexOf('  const verifiedPager ='));
  let scope='A',calls=0,release;
  const targets=[{fullName:'Divya Gupta',employeeCode:'DG1906'}],ctx={useRef:()=>({current:{scope:'A',targets:[{fullName:'Old CRM employee',employeeCode:'OLD-CRM'}]}}),useCallback:fn=>fn,
   SecureStorageService:{getSessionScope:()=>scope},crmAssignmentApi:{getVerificationTargets:async publish=>{calls++;await new Promise(resolve=>{release=resolve;});publish(targets);return targets;}}};
