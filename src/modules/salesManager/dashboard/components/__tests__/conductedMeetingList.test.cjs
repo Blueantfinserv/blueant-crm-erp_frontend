@@ -286,6 +286,7 @@ test('SM conducted list includes verified history absent from the queue without 
     './conductedMeetingList': exportedFunctions,
     './clientConversionDate': {},
     '../../tasks/taskMeetingSelectors': {},
+    '../../tasks/taskMappers': { mapMeetingToSalesTask: meeting => ({ taskKind: 'MEETING', leadId: meeting.leadId }) },
     '../meetingTrends': { buildMeetingStatusLeadGroups: () => null },
     '../meetingStatusListUtils': {
       filterMeetingStatusListItems: items => items,

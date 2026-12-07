@@ -571,6 +571,7 @@ function AppShell() {
               ? <ClientConductedMeetingListScreen
                 key={`${selectedList.id}:${selectedDashboardListSelection?.period ?? ''}:${selectedDashboardListSelection?.meetingNumber ?? ''}`}
                 list={selectedList} employeeCode={auth.user?.employeeId}
+                onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }}
                 initialPeriod={selectedDashboardListSelection?.period} meetingNumber={selectedDashboardListSelection?.meetingNumber}
                 onBack={goBack} />
             : selectedList.id === 'other-meeting-list' ? <OtherMeetingsListScreen employeeCode={auth.user?.employeeId} fullName={auth.user?.fullName} onBack={goBack} /> : <DashboardListScreen
@@ -582,6 +583,7 @@ function AppShell() {
             initialPeriod={selectedDashboardListSelection?.period}
             meetingNumber={selectedDashboardListSelection?.meetingNumber}
             meetingStatusCategory={selectedDashboardListSelection?.meetingStatusCategory}
+            onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }}
             onBack={selectedDashboardListSelection?.meetingStatusCategory ? backFromMeetingStatusList : goBack}
           />,
           { salesMenu: true, scrollable: false, onModulePress: (module) => { setActiveModule(module.key); navigate('dashboard'); } }

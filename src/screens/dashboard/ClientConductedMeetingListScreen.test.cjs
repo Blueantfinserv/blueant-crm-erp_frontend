@@ -13,13 +13,14 @@ new Function('require', 'exports', compile(path.join(__dirname, '../../modules/s
 let snapshot;
 const dependencies = {
   react: { useMemo: read => read() },
+  '../../modules/salesManager/tasks/taskMappers': { mapClientBaseToSalesTask: client => ({ taskKind: 'CLIENT', clientCode: client.clientCode, name: client.clientName }) },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
   '../../modules/salesManager/dashboard/components/DashboardListScreen': { DashboardListScreen: 'List' },
   '../../modules/salesManager/dashboard/components/conductedMeetingList': selectors,
   './useClientDashboardData': { useClientDashboardData: (enabled, employeeCode) => {
     assert.equal(enabled, true);
     assert.equal(employeeCode, 'RM1');
-    return snapshot;
+    return { clients: [], ...snapshot };
   } },
 };
 const screen = {};
@@ -51,7 +52,11 @@ test('conducted list uses ready bulk data immediately without waiting for direct
 test('frequency buckets use all bulk pages and show one client at its latest conducted date', () => {
   snapshot = { meetingsReady: true, meetingError: null, meetings: [meeting('M1', 'A'), meeting('M1', 'A'),
     meeting('M2', 'A', { meetingDate: '2026-12-04' }), meeting('M3', 'B')] };
-  const props = render('meeting-number-list', { meetingNumber: 2 });
+  let opened;
+  const props = render('meeting-number-list', { meetingNumber: 2, onOpenDetails: task => { opened = task; } });
+  props.onOpenDetails(props.list.items[0].detailsTask);
+  assert.equal(opened.taskKind, 'CLIENT');
+  assert.equal(opened.clientCode, 'A');
   assert.equal(props.list.items.length, 1);
   assert.equal(props.list.items[0].id, 'A');
   assert.equal(props.list.items[0].dateValue, '2026-12-04');

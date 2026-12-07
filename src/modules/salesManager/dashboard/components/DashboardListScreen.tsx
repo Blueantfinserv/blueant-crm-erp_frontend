@@ -5,6 +5,9 @@ import { InlineCalendar } from '../../../../screens/salesCoordinator/components/
 import { theme } from '../../../../theme/theme';
 import { DashboardListCard, DashboardListPeriod } from '../types/dashboard';
 import type { LeadResponse } from '../../../../types/lead';
+import type { SalesTask } from '../../tasks/types/tasks';
+import { mapMeetingToSalesTask } from '../../tasks/taskMappers';
+import type { MeetingResponse } from '../../../../types/meeting';
 import { leadSearchService } from '../../../../services/LeadSearchService';
 import { meetingService } from '../../../../services/MeetingService';
 import { clientCreatedService } from '../../../../services/ClientCreatedService';
@@ -28,6 +31,7 @@ type Props = {
   meetingNumber?: number;
   meetingStatusCategory?: MeetingStatusCategory;
   onBack: () => void;
+  onOpenDetails?: (task: SalesTask) => void;
   externalState?: { loading: boolean; error: string | null };
 };
 
@@ -94,7 +98,7 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack, externalState }: Props) {
+export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
@@ -197,7 +201,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             date ? dateFormatter.format(date) : 'Date unavailable',
             matchingLead?.clientName,
           );
-          return { ...item, secondaryText: `${completedMeetingCount} meetings conducted` };
+          return { ...item, secondaryText: `${completedMeetingCount} meetings conducted`, detailsTask: mapMeetingToSalesTask(meeting as MeetingResponse, 0, matchingLead) };
         }));
         }
       } else {
@@ -488,6 +492,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                   {isMeetingStatusList && item.mobileNumber ? <Text style={styles.remarksText}>{item.mobileNumber}</Text> : null}
                   {list.id === 'meeting-done-list' ? <Text numberOfLines={2} style={styles.remarksText}>Remarks: {item.remarks}</Text> : null}
                 </View>
+                {list.id === 'meeting-number-list' && item.detailsTask && onOpenDetails ? <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${item.primaryText}`} onPress={() => onOpenDetails(item.detailsTask!)} hitSlop={6} style={{ paddingVertical: 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 999, backgroundColor: rowColor.soft }}><Text style={{ color: rowColor.accent, fontWeight: '700', fontSize: 10 }}>Details</Text><Icon source="chevron-right" size={13} color={rowColor.accent} /></Pressable> : null}
                 <View style={[styles.dateBadge, isMobile && styles.mobileDateBadge, { backgroundColor: rowColor.soft }]}>
                   <Icon source="clock-outline" size={14} color={rowColor.accent} />
                   <Text style={[styles.dateText, { color: rowColor.accent }]}>{item.dateLabel}</Text>

@@ -77,6 +77,7 @@ export type DashboardListSelection = {
 };
 
 export interface DashboardListItem {
+  detailsTask?: import('../../tasks/types/tasks').SalesTask;
   id: string;
   primaryText: string;
   secondaryText: string;
