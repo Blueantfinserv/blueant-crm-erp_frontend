@@ -40,7 +40,7 @@ test('SM KPI configuration uses actual task counts and replaces the old score/pe
   new Function('exports', compiled)(data);
   const cards = data.smTaskOverviewCards({ today: 6, overdue: 5, pending: 3, taskToDo: 19, future: 18, allTasks: 8240 });
   const metrics = cards.filter(card => !card.scoreDetails);
-  assert.deepEqual(metrics.map(card => card.title), ["Today's Task", 'Overdue Task', 'Pending Task', 'Task To Do', 'Future 3 Days', 'All Task']);
+  assert.deepEqual(metrics.map(card => card.title), ["Today's Task", 'Overdue Task', 'Pending Task', 'Total Task Due', 'Upcoming Meetings', 'All Task']);
   assert.deepEqual(metrics.map(card => card.value), [6, 5, 3, 19, 18, 8240]);
   assert.equal(cards.find(card => card.scoreDetails).scoreDetails.rank, null);
   const empty = data.smTaskOverviewCards({ today: 0, overdue: 0, pending: 0, taskToDo: 0, future: 0, allTasks: 0 });
@@ -103,8 +103,8 @@ test('dashboard loading survives the parent account-scope reset after child effe
   };
   const leads = makeService('leads'), meetings = makeService('meetings');
   let start;
-  new Function('useEffect', 'isSalesWorkspace', 'meetingService', 'leadSearchService', 'setMeetingState', 'setLeadState', 'user', compiled)(
-    callback => { start = callback; }, true, meetings, leads, () => {}, () => {}, { id: 1, employeeId: 'SM1' },
+  new Function('useEffect', 'isSalesWorkspace', 'meetingService', 'leadSearchService', 'setMeetingState', 'setLeadState', 'user', 'isLayoutOnlyDashboard', 'refreshCycle', compiled)(
+    callback => { start = callback; }, true, meetings, leads, () => {}, () => {}, { id: 1, employeeId: 'SM1' }, false, 0,
   );
   const cleanup = start();
   leads.reset(); meetings.reset();

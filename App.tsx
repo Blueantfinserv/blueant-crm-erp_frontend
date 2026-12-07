@@ -372,11 +372,11 @@ function AppShell() {
     const moduleItems = getModuleItemsForExperience(experience);
     const salesPersonMenu = [
       { key: 'dashboard', label: 'Dashboard' },
-      { key: 'all-task', label: 'All Task' },
-      { key: 'task-to-do', label: 'Task To Do' },
+      { key: 'all-task', label: backendRole === 'SALES_MANAGER' ? 'All Prospect' : 'All Task' },
+      { key: 'task-to-do', label: 'Total Task Due' },
       { key: 'today-task', label: "Today's Task" },
       { key: 'pending-task', label: 'Pending Task' },
-      { key: 'future-3-days', label: 'Future 3 Days' },
+      { key: 'future-3-days', label: 'Upcoming Meetings' },
       ...(backendRole === 'SALES_MANAGER' ? [] : [{ key: 'all-leads', label: 'All Prospects' }]),
       ...(backendRole === 'RELATIONSHIP_MANAGER' || backendRole === 'SALES_COORDINATOR' ? [{ key: 'all-clients', label: 'All Clients' }] : []),
       { key: 'profile', label: 'My Profile' },

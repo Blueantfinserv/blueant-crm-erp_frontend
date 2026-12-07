@@ -2,9 +2,9 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const source=fs.readFileSync(path.join(__dirname,'../MeetingStatusTrendsSection.tsx'),'utf8');
-let width=1440,id=0;
+let width=1440,id=0,hoveredStatus=null;
 const element=(type,props)=>typeof type==='function'?type(props):({type,props});
-const dependencies={react:{memo:component=>component,useId:()=>String(++id)},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Pressable:'Pressable',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
+const dependencies={react:{createElement:(type,props,...children)=>element(type,{...props,children:children.length===1?children[0]:children}),memo:component=>component,useId:()=>String(++id),useState:()=>[hoveredStatus,value=>{hoveredStatus=typeof value==='function'?value(hoveredStatus):value;}]},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Pressable:'Pressable',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const exported={};new Function('require','exports',output)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},exported);
 const trend={points:[{month:'2026-08',label:"Aug '26",count:1},{month:'2026-09',label:"Sep '26",count:2},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
@@ -142,4 +142,17 @@ test('RM four-chart row places SIP between client created and net business',()=>
  const all=nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout:true,hideStatus:true,
   sipTrend:{type:'Text',props:{children:'SIP Trend'}},businessTrend:{type:'Text',props:{children:'Business Generated Trend'}}}));
  assert.deepEqual(all.filter(node=>node.type==='Text'&&String(node.props.children).endsWith('Trend')).map(node=>node.props.children),['Client Created Trend','SIP Trend','Business Generated Trend','Meeting Conducted Trend']);
+});
+
+
+test('pie hover shows the percentage for each role layout and clears on leave',()=>{
+ for(const clientStatusLayout of [false,true]){
+  hoveredStatus=null;
+  const render=()=>nodes(exported.MeetingStatusTrendsSection({data:model,clientStatusLayout}));
+  const slice=render().find(node=>node.props?.testID==='meeting-status-pie-slice');
+  slice.props.onMouseEnter();
+  assert.ok(render().some(node=>node.type==='Text'&&JSON.stringify(node.props.children).includes(clientStatusLayout?'50.0':'25.0')));
+  slice.props.onMouseLeave();
+  assert.equal(hoveredStatus,null);
+ }
 });

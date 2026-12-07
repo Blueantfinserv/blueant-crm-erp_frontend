@@ -1,4 +1,4 @@
-import { memo, useId, type ReactNode } from 'react';
+import { memo, useId, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -70,6 +70,7 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   statusHeight?: number;
 }) {
   const { width } = useWindowDimensions();
+  const [hoveredStatus, setHoveredStatus] = useState<MeetingStatusCategory | null>(null);
   const stacked = width < 1024, mobile = width < 768, compact = width < 1200;
   const tiles: { key: MeetingStatusCategory; label: string; value: number | null; icon: string; color: string; background: string; border: string; wave: string }[] = [
     { key: 'twice', label: 'Twice + Met', value: data.status.twice, icon: 'check-circle', color: '#1266F1', background: '#F0F6FF', border: '#C6DAFF', wave: '#77AEFF' },
@@ -82,6 +83,12 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   const statusReady = visibleTiles.every(tile => tile.value !== null);
   const statusTotal = statusReady ? visibleTiles.reduce((total, tile) => total + (tile.value ?? 0), 0) : 0;
   const positiveTiles = visibleTiles.filter(tile => (tile.value ?? 0) > 0);
+  const activeTile = statusReady && statusTotal > 0 ? positiveTiles.find(tile => tile.key === hoveredStatus) : undefined;
+  const sliceEvents = (key: MeetingStatusCategory) => ({
+    onMouseEnter: () => setHoveredStatus(key),
+    onMouseLeave: () => setHoveredStatus(null),
+    onPress: () => setHoveredStatus(current => current === key ? null : key),
+  });
   let startAngle = -Math.PI / 2;
   const pieSegments = positiveTiles.map(tile => {
     const segmentAngle = ((tile.value ?? 0) / statusTotal) * Math.PI * 2;
@@ -102,9 +109,10 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
         <View accessible accessibilityLabel={`Meeting status pie chart: ${visibleTiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: statusOnly ? 64 : mobile ? 96 : 108, height: statusOnly ? 64 : mobile ? 96 : 108 }]}>
           <Svg testID="meeting-status-pie" width={statusOnly ? 64 : mobile ? 96 : 108} height={statusOnly ? 64 : mobile ? 96 : 108} viewBox="0 0 120 120">
             {!statusReady || statusTotal === 0 ? <Circle cx="60" cy="60" r="56" fill="#E2E8F0" /> : positiveTiles.length === 1
-              ? <Circle cx="60" cy="60" r="56" fill={positiveTiles[0].color} />
-              : pieSegments.map(segment => <Path key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke="#FFFFFF" strokeWidth="1.5" />)}
+              ? <Circle {...sliceEvents(positiveTiles[0].key)} cx="60" cy="60" r="56" fill={positiveTiles[0].color} />
+              : pieSegments.map(segment => <Path {...sliceEvents(segment.key)} key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke="#FFFFFF" strokeWidth="1.5" />)}
           </Svg>
+          {activeTile ? <View pointerEvents="none" style={styles.pieTooltip}><Text style={styles.pieTooltipText}>{activeTile.label}: {((activeTile.value ?? 0) / statusTotal * 100).toFixed(1)}%</Text></View> : null}
         </View>
         <View style={styles.statusActions}>{visibleTiles.map(tile => (
           <Pressable
@@ -146,6 +154,8 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingTop: 3, paddingBottom: 5, flex: 1, alignItems: 'center' },
   statusOverview: { flex: 1, minHeight: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: 8, paddingHorizontal: 8 },
   pieChart: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  pieTooltip: { position: 'absolute', bottom: '100%', backgroundColor: '#172B50', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, minWidth: 135, zIndex: 10 },
+  pieTooltipText: { color: '#FFFFFF', fontSize: 11, textAlign: 'center' },
   statusActions: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
   statusAction: { width: 142, minHeight: 25, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderWidth: 1, borderRadius: 999 },
   statusActionLabel: { flex: 1, minWidth: 0, fontSize: 9, fontWeight: '800' },

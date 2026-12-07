@@ -35,7 +35,7 @@ import { ConversionPerformanceSection } from '../modules/salesManager/dashboard/
 import { conversionPerformanceData } from '../modules/salesManager/dashboard/mock/conversionPerformanceData';
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
-import { getCompletedMeetingCountsFromScheduledMeetings, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getCompletedMeetingCounts, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
 import { getClientConversionDate } from '../modules/salesManager/dashboard/components/clientConversionDate';
 import { leadSearchService } from '../services/LeadSearchService';
 import { clientCreatedService } from '../services/ClientCreatedService';
@@ -241,7 +241,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       const cards = smTaskOverviewCards({ today: todayTasks, overdue: overdueTasks, pending: normalPendingTasks, taskToDo: todayTasks + overdueTasks + normalPendingTasks, future: futureTasks, allTasks })
         .map(card => isLayoutOnlyDashboard && !['todays-meetings', 'task-to-do', 'future-3-days', 'all-task'].includes(card.id)
           ? { ...card, value: '-' }
-          : card);
+          : card.id === 'all-task' && !isLayoutOnlyDashboard ? { ...card, title: 'All Prospect' } : card);
       // A fresh read must not hide values already available for this account.
       const waitingForLeads = (leadState.isLoading || leadState.error) && !leadState.timestamp && leadState.leads.length === 0;
       const waitingForMeetings = (meetingState.isLoading || meetingState.error) && !meetingState.timestamp && meetingState.meetings.length === 0;
@@ -358,10 +358,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
         { label: 'Last Month', value: waitingForMeetings ? '—' : meetings.lastMonth, target: 160, period: 'lastMonth' as DashboardListPeriod },
       ],
       meetingCounts: waitingForMeetings ? Array<number | null>(10).fill(null)
-        : getCompletedMeetingCountsFromScheduledMeetings(
-          getActionableTaskMeetings(meetingState.meetings, leadState.leads),
-          leadState.leads,
-        ),
+        : getCompletedMeetingCounts(verifiedMeetings),
       totalMeetingCount: waitingForMeetings || (meetingState.isLoading && verifiedMeetings.length === 0)
         ? null : mergeConductedMeetings(verifiedMeetings).length,
       clientError: clientCreatedState.error,

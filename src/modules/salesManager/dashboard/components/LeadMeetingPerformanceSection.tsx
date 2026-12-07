@@ -146,7 +146,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
         <Icon source="chart-bar" size={23} color="#2563EB" />
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Lead &amp; Meeting Performance</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>{businessGeneratedLayout ? 'Lead & Meeting Performance' : 'Sales Scorecard'}</Text>
       </View>
       <View style={[styles.content, isDesktop && styles.desktopContent]}>
         <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && styles.tabletMetricCards]}>
@@ -178,8 +178,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
               <Icon source="account-group-outline" size={22} color="#2563EB" />
               <Text style={styles.chartTitle}>Meeting Frequency</Text>
             </View>
-            <View testID="total-meeting-count" accessible accessibilityLabel={`Total Meeting Count: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
-              <Text style={styles.totalBadgeLabel}>Total Meeting Count</Text>
+            <View testID="total-meeting-count" accessible accessibilityLabel={`${businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count'}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
+              <Text style={styles.totalBadgeLabel}>{businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count'}</Text>
               <Text style={styles.totalBadgeValue}>{totalMeetingCount === null ? '—' : totalMeetingCount.toLocaleString('en-IN')}</Text>
             </View>
           </View>

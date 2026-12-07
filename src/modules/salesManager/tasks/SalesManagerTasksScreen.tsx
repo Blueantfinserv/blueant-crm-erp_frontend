@@ -24,7 +24,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
           <View style={styles.headerCard}>
             <View style={[styles.heading, isMobile && styles.mobileHeading]}>
               <View style={[styles.headingCopy, isMobile && styles.mobileHeadingCopy]}>
-                <Text style={styles.title}>{overdueTaskMode ? 'Overdue Task' : allTaskMode ? 'All Task' : allLeadsMode ? 'All Prospects' : taskToDoMode ? 'Task To Do' : todaysTaskMode ? "Today's Task" : pendingTaskMode ? 'Pending Task' : future3DaysTaskMode ? 'Future 3 Days' : 'Your Tasks'}</Text>
+                <Text style={styles.title}>{overdueTaskMode ? 'Overdue Task' : allTaskMode ? (includeClientTasks ? 'All Task' : 'All Prospect') : allLeadsMode ? 'All Prospects' : taskToDoMode ? 'Total Task Due' : todaysTaskMode ? "Today's Task" : pendingTaskMode ? 'Pending Task' : future3DaysTaskMode ? 'Upcoming Meetings' : 'Your Tasks'}</Text>
               </View>
               <View style={[styles.headingActions, isMobile && styles.mobileHeadingActions]}>
                 <Pressable

@@ -165,7 +165,19 @@ test('meeting-number counts include distinct leads with exactly N verified condu
   assert.deepEqual(getLeadsByCompletedMeetingCount(records, 2).map(meeting => meeting.leadId), [1]);
 });
 
-test('completed meeting bars use the next scheduled meeting badge and count distinct leads', () => {
+test('a scheduled 8th meeting and unsuccessful visits do not inflate three conducted meetings', () => {
+  const records = Array.from({ length: 8 }, (_, index) => ({
+    meetingCode: `MANISH-${index}`, leadId: 42, verificationStatus: 'VERIFIED',
+    meetingTitle: index === 7 ? '8th Meeting' : '3rd Meeting',
+    meetingStatus: index === 7 ? 'SCHEDULED' : 'COMPLETED',
+    meetingConducted: index < 3 ? 'CONDUCTED' : index < 7 ? 'NOT_CONDUCTED' : undefined,
+  }));
+  assert.deepEqual(exportedFunctions.getCompletedMeetingCounts(records), [0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(exportedFunctions.getLeadsByCompletedMeetingCount(records, 3)[0].leadId, 42);
+  assert.equal(exportedFunctions.getLeadsByCompletedMeetingCount(records, 7).length, 0);
+});
+
+test('legacy scheduled meeting helper counts distinct leads', () => {
   const { getCompletedMeetingCountsFromScheduledMeetings, getLeadsByNextScheduledMeetingNumber } = exportedFunctions;
   const leads = Array.from({ length: 21 }, (_, index) => ({
     leadId: index + 1,
@@ -204,14 +216,17 @@ test('custom date retains older conducted records and filters without reloading 
   assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingStatusCategory, showRemovedLeads, userId\]\)/);
 });
 
-test('conducted rows use scoped history while meeting-number lists use scheduled badges', () => {
+test('conducted rows and meeting-number lists use history instead of scheduled badges', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.match(source, /\.\.\.meetingService.getPendingVerificationMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getVerifiedMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getConductedMeetingSource\(\)/);
   assert.match(source, /mergeConductedMeetings\(prospectMeetings, clientMeetings\)/);
   assert.match(source, /filterConductedMeetingsForEmployee\([\s\S]*flatMap\(\(\{ history \}\) => history\)[\s\S]*employeeCode/);
-  assert.match(source, /list\.id === 'meeting-number-list'[\s\S]*?getActionableTaskMeetings\(meetingService\.getState\(\)\.meetings, leads\)[\s\S]*?getLeadsByNextScheduledMeetingNumber/);
+  assert.match(source, /list\.id === 'meeting-number-list'[\s\S]*?const verifiedMeetings = meetingService\.getVerifiedMeetings\(\)[\s\S]*?getLeadsByCompletedMeetingCount\(verifiedMeetings, meetingNumber\)/);
+  const dashboard = fs.readFileSync(path.resolve('src/screens/DashboardScreen.tsx'), 'utf8');
+  assert.match(dashboard, /getCompletedMeetingCounts\(verifiedMeetings\)/);
+  assert.doesNotMatch(dashboard, /getCompletedMeetingCountsFromScheduledMeetings/);
   assert.match(source, /loadClientTaskQueue\(/);
   assert.match(source, /clientHistoryService\.getSnapshot\(code\)\.history/);
   assert.match(source, /onProgress:\s*\(progress\)/);

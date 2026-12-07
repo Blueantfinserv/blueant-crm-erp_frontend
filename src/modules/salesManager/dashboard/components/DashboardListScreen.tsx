@@ -11,8 +11,8 @@ import { clientCreatedService } from '../../../../services/ClientCreatedService'
 import { clientHistoryService } from '../../../../services/ClientHistoryService';
 import type { ClientMeetingResponse,ClientWorkFollowResponse } from '../../../../types/crm';
 import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clientTaskData';
-import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByNextScheduledMeetingNumber } from './conductedMeetingList';
-import { getActionableTaskMeetings, isRemovedLead } from '../../tasks/taskMeetingSelectors';
+import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByCompletedMeetingCount } from './conductedMeetingList';
+import { isRemovedLead } from '../../tasks/taskMeetingSelectors';
 import { getClientsByConductedMeetingCount } from './conductedMeetingList';
 import { getClientConversionDate } from './clientConversionDate';
 import { buildMeetingStatusLeadGroups } from '../meetingTrends';
@@ -179,10 +179,10 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             mobileNumber: meeting.mobileNumber,
           })));
         } else {
-        const actionableMeetings = getActionableTaskMeetings(meetingService.getState().meetings, leads);
+        const verifiedMeetings = meetingService.getVerifiedMeetings();
         const completedMeetingCount = meetingNumber ?? 0;
         const matchingMeetings = meetingNumber
-          ? getLeadsByNextScheduledMeetingNumber(actionableMeetings, leads, meetingNumber)
+          ? getLeadsByCompletedMeetingCount(verifiedMeetings, meetingNumber)
           : [];
         setLiveLeadItems(matchingMeetings.map((meeting) => {
           const date = toCalendarDate(meeting.meetingDate);
@@ -197,7 +197,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             date ? dateFormatter.format(date) : 'Date unavailable',
             matchingLead?.clientName,
           );
-          return { ...item, secondaryText: `Meeting ${completedMeetingCount + 1} scheduled · ${completedMeetingCount} completed` };
+          return { ...item, secondaryText: `${completedMeetingCount} meetings conducted` };
         }));
         }
       } else {
