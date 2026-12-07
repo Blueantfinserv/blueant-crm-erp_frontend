@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme/theme';
+import { PWA_ICON_REVISION } from '../generated/pwaIconRevision';
 
 type InstallChoice = {
   outcome: 'accepted' | 'dismissed';
@@ -84,7 +85,7 @@ const ensurePwaDocumentMetadata = () => {
     manifest.rel = 'manifest';
     document.head.appendChild(manifest);
   }
-  manifest.href = publicUrl('manifest.webmanifest');
+  manifest.href = publicUrl(`manifest.webmanifest?v=${PWA_ICON_REVISION}`);
 
   const metaValues = [
     ['theme-color', '#2563EB'],
@@ -102,12 +103,13 @@ const ensurePwaDocumentMetadata = () => {
     meta.content = content;
   });
 
-  if (!document.querySelector('link[rel="apple-touch-icon"]')) {
-    const appleIcon = document.createElement('link');
+  let appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (!appleIcon) {
+    appleIcon = document.createElement('link');
     appleIcon.rel = 'apple-touch-icon';
-    appleIcon.href = publicUrl('pwa-icon-192.png');
     document.head.appendChild(appleIcon);
   }
+  appleIcon.href = publicUrl(`pwa-icon-192.png?v=${PWA_ICON_REVISION}`);
 };
 
 export function PwaInstallPrompt() {

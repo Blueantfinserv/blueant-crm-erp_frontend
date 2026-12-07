@@ -16,6 +16,25 @@ new Function('require', 'exports', output)(name => {
   throw new Error(`Unexpected dependency: ${name}`);
 }, exportedFunctions);
 
+test('monthly unique trend counts each client once and permits the same client in another month', () => {
+  const { countUniqueConductedClients, mergeConductedMeetings, filterConductedMeetingsForEmployee } = exportedFunctions;
+  const rows = [
+    { meetingCode: 'M1', clientCode: 'C1', clientId: 1, meetingDate: '2026-12-01' },
+    { meetingCode: 'M2', clientCode: 'C1', clientId: 1, meetingDate: '2026-12-02' },
+    { meetingCode: 'M3', clientId: 1, meetingDate: '2026-12-03' },
+    { meetingCode: 'M4', clientCode: 'C2', meetingDate: '2026-12-03' },
+    { meetingCode: 'M5', clientCode: 'C1', meetingDate: '2026-11-20' },
+    { meetingCode: 'FUTURE', clientCode: 'C3', meetingDate: '2026-12-07' },
+    { meetingCode: 'UNKNOWN', clientName: 'Same name', meetingDate: '2026-12-03' },
+    { meetingCode: 'OTHER', clientCode: 'C4', meetingDate: '2026-12-03', assignedEmployeeCode: 'OTHER' },
+    { meetingCode: 'NOT-DONE', clientCode: 'C5', meetingDate: '2026-12-03', meetingConducted: 'NOT_CONDUCTED' },
+  ].map(row => ({ assignedEmployeeCode: 'RM1', meetingConducted: 'CONDUCTED', ...row }));
+  const meetings = filterConductedMeetingsForEmployee(mergeConductedMeetings(rows), 'RM1');
+  assert.equal(countUniqueConductedClients(meetings, '2026-12-01', '2026-12-06'), 2);
+  assert.equal(countUniqueConductedClients(meetings, '2026-11-01', '2026-11-30'), 1);
+  assert.equal(countUniqueConductedClients([], '2026-12-01', '2026-12-06'), 0);
+});
+
 test('client meeting buckets count distinct conducted meetings per client', () => {
   const { getClientsByConductedMeetingCount, filterConductedMeetingsForEmployee } = exportedFunctions;
   const records = [

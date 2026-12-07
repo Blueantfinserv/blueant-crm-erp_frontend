@@ -35,7 +35,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Export web app
-        run: npx expo export --platform web
+        run: npm run export:web
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

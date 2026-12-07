@@ -7,6 +7,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "generate:pwa-icons": "node scripts/generate-pwa-icons.cjs",
+    "preweb": "npm run generate:pwa-icons",
+    "preexport:web": "npm run generate:pwa-icons",
     "export:web": "expo export --platform web"
   },
   "dependencies": {

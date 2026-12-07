@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useClientDashboardData } from './useClientDashboardData';
-import { filterConductedMeetingsForEmployee, mergeConductedMeetings, matchesConductedMeetingDateRange, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
+import { countUniqueConductedClients, filterConductedMeetingsForEmployee, mergeConductedMeetings, matchesConductedMeetingDateRange, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import type { DashboardListPeriod } from '../../modules/salesManager/dashboard/types/dashboard';
 import { getClientsByConductedMeetingCount } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import { getClientMeetingStatus } from './clientMeetingStatus';
@@ -40,7 +40,8 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
       const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       return { month, label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}`,
-        count: ready ? meetings.filter(meeting => meeting.meetingDate?.slice(0, 7) === month && meeting.meetingDate.slice(0, 10) <= today).length : null };
+        count: ready ? countUniqueConductedClients(meetings, `${month}-01`, month === today.slice(0, 7)
+          ? today : `${month}-${new Date(now.getFullYear(), now.getMonth() - offset + 1, 0).getDate()}`) : null };
     });
     return { points, growth: null };
   }, [records, employeeCode, ready, error]);

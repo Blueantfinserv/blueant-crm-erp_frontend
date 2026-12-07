@@ -23,6 +23,7 @@ export type ConductedMeetingRecord = {
   employeeCode?: string;
   assignedEmployeeCode?: string;
   clientCode?: string;
+  clientId?: number;
   leadCode?: string;
   leadId?: number;
   clientName?: string;
@@ -105,6 +106,21 @@ export const mergeConductedMeetings = (...groups: readonly ConductedMeetingRecor
     records.set(key, merged);
   });
   return [...records.values()].filter(isConductedMeeting);
+};
+
+export const countUniqueConductedClients = (meetings: readonly ConductedMeetingRecord[], from: string, to: string) => {
+  const codesById = new Map<number, string>();
+  for (const meeting of meetings) {
+    if (meeting.clientId != null && meeting.clientCode?.trim()) codesById.set(meeting.clientId, meeting.clientCode.trim());
+  }
+  const clients = new Set<string>();
+  for (const meeting of meetings) {
+    if (!matchesConductedMeetingDateRange(meeting.meetingDate, from, to)) continue;
+    const code = meeting.clientCode?.trim() || (meeting.clientId != null ? codesById.get(meeting.clientId) : undefined);
+    const identity = code ? `code:${code}` : meeting.clientId != null ? `id:${meeting.clientId}` : undefined;
+    if (identity) clients.add(identity);
+  }
+  return clients.size;
 };
 
 const leadIdentity = (meeting: ConductedMeetingRecord) => (
