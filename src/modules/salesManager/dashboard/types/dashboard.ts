@@ -73,7 +73,7 @@ export type DashboardListPeriod = 'today' | 'thisWeek' | 'thisMonth' | 'lastMont
 export type DashboardListSelection = {
   period?: DashboardListPeriod;
   meetingNumber?: number;
-  meetingStatusCategory?: 'twice' | 'once' | 'notMet';
+  meetingStatusCategory?: 'twice' | 'once' | 'notMet' | 'visitedNotMet';
 };
 
 export interface DashboardListItem {

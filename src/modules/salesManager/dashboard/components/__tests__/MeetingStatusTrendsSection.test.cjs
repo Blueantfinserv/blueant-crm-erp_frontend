@@ -8,7 +8,7 @@ const dependencies={react:{memo:component=>component,useId:()=>String(++id)},'re
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const exported={};new Function('require','exports',output)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},exported);
 const trend={points:[{month:'2026-08',label:"Aug '26",count:1},{month:'2026-09',label:"Sep '26",count:2},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
-const model={status:{total:4,twice:1,once:1,notMet:1},clients:trend,meetings:trend};
+const model={status:{total:4,twice:1,once:1,notMet:1,visitedNotMet:1},clients:trend,meetings:trend};
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}
 const style=node=>{const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;return Object.assign({},...([value].flat().filter(Boolean)));};
 
@@ -31,21 +31,22 @@ test('unavailable data displays dashes without drawing false zero charts and SVG
  const full=nodes(exported.MeetingStatusTrendsSection({data:model}));const ids=full.filter(node=>node.type==='LinearGradient').map(node=>node.props.id);assert.equal(new Set(ids).size,2);
 });
 
-test('SM meeting status renders a pie chart and three buttons that open the matching lists',()=>{
+test('SM meeting status renders a pie chart and four buttons that open the matching lists',()=>{
  const opened=[];
  const all=nodes(exported.MeetingStatusTrendsSection({data:model,onSelectStatus:category=>opened.push(category)}));
  const buttons=all.filter(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.includes('Open list.'));
- assert.equal(buttons.length,3);
+ assert.equal(buttons.length,4);
  assert.deepEqual(buttons.map(node=>node.props.accessibilityLabel),[
   'Twice + Met: 1 lead in the last 30 days. Open list.',
   'Once Met: 1 lead in the last 30 days. Open list.',
+  'Visited but not met: 1 lead in the last 30 days. Open list.',
   'Not Met: 1 lead in the last 30 days. Open list.',
  ]);
  assert.ok(all.some(node=>node.props?.testID==='meeting-status-pie'));
- assert.equal(all.filter(node=>node.props?.testID==='meeting-status-pie-slice').length,3);
+ assert.equal(all.filter(node=>node.props?.testID==='meeting-status-pie-slice').length,4);
  assert.equal(all.some(node=>node.props?.testID==='meeting-status-total'),false);
  buttons.forEach(button=>button.props.onPress());
- assert.deepEqual(opened,['twice','once','notMet']);
+ assert.deepEqual(opened,['twice','once','visitedNotMet','notMet']);
 });
 
 test('RM and SC show Last 2 Months with only Once Met and Not Met at all widths',()=>{
@@ -104,9 +105,9 @@ test('compact analytics keeps the SM status chart and buttons responsive at mobi
  assert.equal(all.filter(node=>node.type==='Text'&&node.props.children==='Client Created Trend & Meeting Conducted Trend').length,0);
  for(const title of ['Client Created Trend','Meeting Conducted Trend'])assert.equal(all.filter(node=>node.type==='Text'&&node.props.children===title).length,1);
  const buttons=all.filter(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.includes('Open list.'));
- assert.equal(buttons.length,3);
+ assert.equal(buttons.length,4);
  assert.ok(buttons.every(button=>style(button).minHeight===25&&style(button).borderRadius===999));
- assert.ok(buttons.every(button=>style(button).width===142));
+ assert.ok(buttons.every(button=>style(button).width===178));
  const pie=all.find(node=>node.props?.testID==='meeting-status-pie');
  assert.equal(pie.props.width,width<768?96:108);
  assert.equal(all.some(node=>node.props?.testID==='meeting-status-total'),false);

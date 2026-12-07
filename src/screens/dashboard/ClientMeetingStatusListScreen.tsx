@@ -12,7 +12,7 @@ export function ClientMeetingStatusListScreen({ employeeCode, category, onBack }
   const ready = source.clientsReady && source.meetingsReady;
   const error = source.clientError ?? source.meetingError;
   const items = useMemo(() => {
-    if (!ready || category === 'twice') return [];
+    if (!ready || (category !== 'once' && category !== 'notMet')) return [];
     return getClientMeetingStatusGroups(source.clients, source.meetings, employeeCode)[category].map(client => ({
       id: client.clientCode || `id:${client.clientId}`,
       primaryText: client.clientName || client.clientCode || 'Unnamed client',

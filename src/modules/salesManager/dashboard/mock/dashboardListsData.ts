@@ -7,6 +7,7 @@ export const otherMeetingListCard: DashboardListCard = {
 };
 
 const meetingStatusStyles: Record<MeetingStatusCategory, { title: string; label: string; accentColor: string; cardBackgroundColor: string }> = {
+  visitedNotMet: { title: 'Visited but not met – Last 30 Days', label: 'Visited but not met Leads', accentColor: '#D97706', cardBackgroundColor: '#FFFBEB' },
   twice: { title: 'Twice Met – Last 30 Days', label: 'Twice Met Leads', accentColor: '#1266F1', cardBackgroundColor: '#F0F6FF' },
   once: { title: 'Once Met – Last 30 Days', label: 'Once Met Leads', accentColor: '#8754F7', cardBackgroundColor: '#F5F0FF' },
   notMet: { title: 'Not Met – Last 30 Days', label: 'Not Met Leads', accentColor: '#EF4444', cardBackgroundColor: '#FFF3F3' },

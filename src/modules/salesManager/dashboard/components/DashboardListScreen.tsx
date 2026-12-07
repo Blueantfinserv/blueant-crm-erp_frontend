@@ -156,7 +156,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           primaryText: lead.clientName ?? 'Unnamed prospect',
           secondaryText: [lead.leadStatus, lead.leadStage].filter(Boolean).join(' · ') || 'Prospect',
           mobileNumber: lead.mobileNumber ?? lead.alternateMobileNumber,
-          dateLabel: `${meetingCount} valid ${meetingCount === 1 ? 'meeting' : 'meetings'}`,
+          dateLabel: category === 'visitedNotMet' ? 'Visited but not met in the last 30 days' : `${meetingCount} valid ${meetingCount === 1 ? 'meeting' : 'meetings'}`,
           period: 'lastMonth',
         })));
       } else if (list.id === 'lead-collected-list') {

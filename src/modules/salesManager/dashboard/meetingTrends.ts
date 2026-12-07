@@ -9,11 +9,11 @@ type AnalyticsMeeting = MeetingResponse & { assignedEmployeeCode?: string };
 export type MonthlyPoint = { month: string; label: string; count: number | null };
 export type MonthlyTrend = { points: MonthlyPoint[]; growth: number | null };
 export type MeetingTrends = {
-  status: { total: number | null; twice: number | null; once: number | null; notMet: number | null };
+  status: { total: number | null; twice: number | null; once: number | null; notMet: number | null; visitedNotMet?: number | null };
   clients: MonthlyTrend;
   meetings: MonthlyTrend;
 };
-export type MeetingStatusCategory = 'twice' | 'once' | 'notMet';
+export type MeetingStatusCategory = 'twice' | 'once' | 'notMet' | 'visitedNotMet';
 type MeetingStatusInput = {
   leads: readonly LeadResponse[];
   meetings: readonly AnalyticsMeeting[];
@@ -88,10 +88,24 @@ function getMeetingStatusData(input: MeetingStatusInput, now: Date): MeetingStat
     const lead = idMatch ?? codeMatch;
     if (lead) counts.set(leadKey(lead)!, counts.get(leadKey(lead)!)! + 1);
   }
-  const groups: MeetingStatusData['groups'] = { twice: [], once: [], notMet: [] };
+  const visitedNotMet = new Set<string>();
+  for (const meeting of uniqueMeetings.values()) {
+    const date = calendarDate(meeting.meetingDate);
+    const verified = meeting.verificationStatus ? meeting.verificationStatus === 'VERIFIED' : Boolean(meeting.verifiedBy);
+    const status = meeting.meetingStatus?.trim().toUpperCase();
+    const notConducted = meeting.meetingConducted?.trim().toUpperCase() === 'NOT_CONDUCTED' || status === 'NOT_CONDUCTED';
+    if (!verified || !notConducted || !date || date < firstDate || date > today
+      || ['CANCELLED', 'NO_SHOW', 'RESCHEDULED', 'SCHEDULED'].includes(status ?? '')) continue;
+    const idMatch = meeting.leadId != null ? byId.get(meeting.leadId) : undefined;
+    const codeMatch = meeting.leadCode ? byCode.get(meeting.leadCode) : undefined;
+    if (idMatch && codeMatch && leadKey(idMatch) !== leadKey(codeMatch)) continue;
+    const lead = idMatch ?? codeMatch;
+    if (lead) visitedNotMet.add(leadKey(lead)!);
+  }
+  const groups: MeetingStatusData['groups'] = { twice: [], once: [], notMet: [], visitedNotMet: [] };
   leads.forEach(lead => {
     const count = counts.get(leadKey(lead)!);
-    if (count === 0) groups.notMet.push(lead);
+    if (count === 0) (visitedNotMet.has(leadKey(lead)!) ? groups.visitedNotMet : groups.notMet).push(lead);
     else if (count === 1) groups.once.push(lead);
     else if (count !== undefined && count >= 2) groups.twice.push(lead);
   });
@@ -127,6 +141,7 @@ export function buildMeetingTrends(input: MeetingTrendsInput, now = new Date()):
     status: { total: ready ? leads.length : null,
       twice: ready ? groups.twice.length : null,
       once: ready ? groups.once.length : null,
+      visitedNotMet: ready ? groups.visitedNotMet.length : null,
       notMet: ready ? groups.notMet.length : null },
     clients: trend(clientDates, Boolean(code) && input.clientsReady !== false),
     meetings: trend(validMeetings.map(meeting => meeting.meetingDate), Boolean(code) && input.meetingsReady !== false),

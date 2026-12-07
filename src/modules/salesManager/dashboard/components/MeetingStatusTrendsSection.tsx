@@ -74,9 +74,10 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   const tiles: { key: MeetingStatusCategory; label: string; value: number | null; icon: string; color: string; background: string; border: string; wave: string }[] = [
     { key: 'twice', label: 'Twice + Met', value: data.status.twice, icon: 'check-circle', color: '#1266F1', background: '#F0F6FF', border: '#C6DAFF', wave: '#77AEFF' },
     { key: 'once', label: 'Once Met', value: data.status.once, icon: 'calendar-check-outline', color: '#8754F7', background: '#F5F0FF', border: '#DFD1FF', wave: '#BB97FF' },
+    { key: 'visitedNotMet', label: 'Visited but not met', value: data.status.visitedNotMet ?? null, icon: 'account-clock-outline', color: '#D97706', background: '#FFFBEB', border: '#FDE68A', wave: '#FBBF24' },
     { key: 'notMet', label: 'Not Met', value: data.status.notMet, icon: 'close-circle', color: '#EF4444', background: '#FFF3F3', border: '#FFD6D9', wave: '#FFA5AC' },
   ];
-  const visibleTiles = clientStatusLayout ? tiles.filter(tile => tile.key !== 'twice') : tiles;
+  const visibleTiles = clientStatusLayout ? tiles.filter(tile => tile.key !== 'twice' && tile.key !== 'visitedNotMet') : tiles;
   const periodLabel = clientStatusLayout ? 'Last 2 Months' : 'Last 30 Days';
   const statusReady = visibleTiles.every(tile => tile.value !== null);
   const statusTotal = statusReady ? visibleTiles.reduce((total, tile) => total + (tile.value ?? 0), 0) : 0;
@@ -113,7 +114,7 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
             accessibilityState={{ disabled: !onSelectStatus || tile.value === null }}
             disabled={!onSelectStatus || tile.value === null}
             onPress={() => onSelectStatus?.(tile.key)}
-            style={({ pressed }) => [styles.statusAction, statusOnly && { width: '100%', maxWidth: 142 }, { backgroundColor: tile.background, borderColor: tile.border }, pressed && styles.tilePressed]}
+            style={({ pressed }) => [styles.statusAction, !clientStatusLayout && { width: 178, maxWidth: '100%' }, statusOnly && { width: '100%', maxWidth: clientStatusLayout ? 142 : 178 }, { backgroundColor: tile.background, borderColor: tile.border }, pressed && styles.tilePressed]}
           >
             <Icon source={tile.icon} size={15} color={tile.color} />
             <Text numberOfLines={1} style={[styles.statusActionLabel, { color: tile.color }]}>{tile.label}</Text>
