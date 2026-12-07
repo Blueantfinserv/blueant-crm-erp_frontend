@@ -1,5 +1,5 @@
 import { MobileMeetingCards } from './MobileMeetingCards';
-import { memo,useMemo,useRef,useState } from 'react';
+import { Fragment,memo,useMemo,useRef,useState } from 'react';
 import { Modal,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import type { MeetingResponse } from '../../../types/meeting';
@@ -117,11 +117,11 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
   const dateFilterOpen = openFilter === 'meetingDate' && verified;
   return <>
     <View style={[styles.listHeader, styles.verifiedListHeader, styles.desktopRow]}>
-      {columns.map((column, index) => <View key={column.key} style={[styles.headerColumn, styles.fluidColumn, index === 0 && styles.clientColumn, column.key === 'leadStatus' && styles.leadStatusColumn, verified && column.key === 'meetingConducted' && styles.verifiedConductedColumn]}>
+      {columns.map((column, index) => <Fragment key={column.key}><View style={[styles.headerColumn, styles.fluidColumn, index === 0 && styles.clientColumn, column.key === 'leadStatus' && styles.leadStatusColumn, verified && column.key === 'meetingConducted' && styles.verifiedConductedColumn]}>
         {dropdownKeys.includes(column.key)
           ? <View style={styles.headerFilterWrap}><Pressable onPress={() => openChoices(column.key)} style={styles.headerFilterButton}><Text numberOfLines={1} style={[styles.headerFilterText, filters[column.key] && styles.columnLabelFiltered]}>{column.label}</Text><View style={[styles.headerFilterIcon, filters[column.key] && styles.headerFilterIconActive]}><Icon source="filter-variant" size={10} color={filters[column.key] ? '#FFFFFF' : '#536B9F'} /></View></Pressable></View>
           : <Text numberOfLines={1} style={styles.columnLabel}>{column.label}</Text>}
-      </View>)}
+      </View>{verified && column.key === 'aloneWith' ? <View style={[styles.headerColumn, styles.fluidColumn]}><Text numberOfLines={1} style={styles.columnLabel}>MEETING MODE</Text></View> : null}</Fragment>)}
       {taskOnly && (filters.employeeName || filters.employeeRole) ? <Pressable accessibilityLabel="Clear assignment filters" onPress={() => onFiltersChange((current) => ({ ...current, employeeName: '', employeeRole: '' }))} style={styles.taskFilterClear}><Text style={styles.clearFiltersText}>Clear</Text></Pressable> : null}
       {!taskOnly ? <Pressable onPress={() => onFiltersChange({})} style={[styles.clearFilters, verified && styles.verifiedActionColumn]}><Text style={styles.clearFiltersText}>Clear</Text></Pressable> : null}
     </View>
@@ -155,6 +155,7 @@ export const Cards = memo(function Cards({ items, empty, action, onOpen, verifie
     ['MEETING DATE', (m: MeetingResponse) => m.meetingDate],
     ['NEXT PLAN DATE', (m: MeetingResponse) => m.nextMeetingDate ?? m.nextFollowupDate],
     ['JOINED', (m: MeetingResponse) => m.aloneWith ?? m.meetingWith],
+    ...(verified ? [['MEETING MODE', (m: MeetingResponse) => m.meetingMode] as const] : []),
     ['CONDUCTED', (m: MeetingResponse) => m.meetingConducted],
   ]).filter(([label]) => !hideMeetingDate || label !== 'MEETING DATE') as unknown as readonly [string, (m: MeetingResponse) => unknown][];
   return <View style={styles.desktopTable}>{items.map((m, i) => <View key={m.meetingCode ?? m.id ?? i} style={[styles.listRow, styles.desktopRow, i % 2 === 1 && styles.listRowAlternate]}>

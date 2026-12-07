@@ -17,6 +17,7 @@ export function MobileMeetingCards({ items, action, verified, onOpen, hideMobile
             <View style={mobile.personRow}><Icon source="account-outline" size={13} color="#64748B" /><Text numberOfLines={1} style={mobile.personName}>{show(meeting.employeeName)}</Text><Text style={mobile.role}>{meetingRole(meeting)}</Text></View>
           </View>
           <View style={mobile.actionColumn}>
+            {verified ? <Text style={mobile.meta}>Mode: {show(meeting.meetingMode)}</Text> : null}
             <Text style={[mobile.status, isNotConductedMeeting(meeting) && mobile.notConducted]}>{conducted}</Text>
             {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={`${verified ? 'Details' : 'Verify'} for ${show(meeting.clientName)}`} onPress={() => onOpen(meeting)} style={[mobile.verify, verified && mobile.detailsButton]}><Text style={[mobile.verifyText, verified && mobile.detailsText]}>{verified ? 'Details' : 'Verify'}</Text><Icon source="chevron-right" size={15} color={verified ? '#0F766E' : '#4338CA'} /></Pressable> : null}
           </View>

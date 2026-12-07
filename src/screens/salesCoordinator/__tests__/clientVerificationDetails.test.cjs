@@ -46,12 +46,27 @@ test('normal Verified list to selected Details preserves distinct PC and RM/SC v
  let detailCalls=0;
  const data=loader({getMeeting:async()=>{throw Error('Complete list must not hydrate');},getProfile:async()=>{throw Error('Complete list must not fetch profiles');}})('coordinatorData');
  const [record]=await data.loadVerifiedClientSearchRecords([entry()]);
+ assert.equal(record.meetingDate,'2026-11-20','Verified list uses the PC-confirmed meeting date');
  const selected=structuredClone(record);
  const popup=await data.hydrateCoordinatorClientMeeting(record,undefined,{...reads,getMeeting:async()=>{detailCalls++;return detail;}},'verified-popup');
  assert.equal(detailCalls,1);assert.equal(popup.meetingRemarks,'RM/SC original discussion');assert.equal(popup.verificationRemarks,'PC verification note');
+ assert.equal(popup.meetingDate,'2026-11-20','Details must retain the same confirmed date as the list');
  assert.equal(popup.meetingTiming,'17:30:00');assert.equal(popup.verificationMeetingDate,'2026-11-20');assert.deepEqual(popup.meetingTime,{hour:9,minute:15,second:0});
  const fields=responseFields(popup);assert.equal(fields['Meeting Time'],'17:30:00');assert.equal(fields['Remarks by PC'],'PC verification note');assert.equal(fields['Meeting Date'],'2026-11-20');
  assert.deepEqual(record,selected);
+});
+
+test('RM and SC verified dates use confirmed meeting dates and never verifiedAt',async()=>{
+ const data=loader()('coordinatorData');
+ for(const employeeRole of ['RM','SC']){
+  const [confirmed,fallback]=await data.loadVerifiedClientSearchRecords([
+   entry({employeeRole,meetingDate:'2026-12-07',newMeetingDate:'2026-12-05',verifiedAt:'2026-12-07T11:05:12'}),
+   entry({employeeRole,newMeetingDate:undefined,meetingDate:'2026-12-04',verifiedAt:'2026-12-07T11:05:12'}),
+  ]);
+  assert.equal(confirmed.meetingDate,'2026-12-05');
+  assert.equal(fallback.meetingDate,'2026-12-04');
+  assert.equal(confirmed.meetingVerificationDate,'2026-12-07T11:05:12');
+ }
 });
 test('backend-search and Assigned To results keep PC answers when opening Details',async()=>{
  const load=loader(),data=load('coordinatorData');

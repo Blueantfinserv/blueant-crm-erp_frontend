@@ -193,7 +193,7 @@ const clientVerificationSearchSummary = (entry: ClientMeetingVerificationRespons
   meetingCode: entry.meetingCode,
   meetingNumber: entry.meetingNumber,
   meetingTitle: 'Client Meeting',
-  meetingDate: entry.meetingDate,
+  meetingDate: clientVerificationAnswers(entry).verificationMeetingDate || entry.meetingDate,
   nextMeetingDate: hasOwn(entry, 'nextFollowupDate') ? entry.nextFollowupDate : entry.nextPlanDate,
   nextFollowupDate: entry.nextFollowupDate,
   clientId: entry.clientId,
@@ -307,6 +307,8 @@ export const hydrateCoordinatorClientMeeting = async (meeting: MeetingResponse, 
   // Preserve PC answers and ordering from the verification list over the original sales meeting.
   return { ...Object.fromEntries(Object.entries(hydrated).filter(([, value]) => value !== undefined)), ...Object.fromEntries(Object.entries(meeting).filter(([, value]) => value !== undefined)),
     ...selectedDetails,
+    ...(meeting.verificationStatus === 'VERIFIED' && meeting.verificationMeetingDate
+      ? { meetingDate: meeting.verificationMeetingDate } : {}),
     ...(purpose === 'verified-popup' && Object.prototype.hasOwnProperty.call(detail, 'nextPlanDate') ? { nextMeetingDate: detail.nextPlanDate } : {}),
     email: profile?.email ?? meeting.email, speciality: profile?.speciality ?? meeting.speciality,
     clinicAddress: profile?.clinicAddress ?? meeting.clinicAddress, location: profile?.location ?? meeting.location,
