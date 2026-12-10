@@ -2,7 +2,7 @@ import type { ClientWorkFollowResponse } from '../../types/crm';
 import { mergeConductedMeetings, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 
 export type ContactCycleMetric = 'total' | 'unique' | 'notMet';
-export type ContactCycle = { label: string; total: number | null; unique: number | null; notMet: number | null };
+export type ContactCycle = { label: string; total: number | null; unique: number | null; notMet: number | null; physicalUnique?: number | null; phoneUnique?: number | null };
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const labels = ['Jan–Feb', 'Mar–Apr', 'May–Jun', 'Jul–Aug', 'Sep–Oct', 'Nov–Dec'];
 
@@ -24,6 +24,8 @@ export function getClientContactCycleDetails(clients: readonly ClientWorkFollowR
     .map(record => ({ ...record, meetingDate: record.newMeetingDate || record.meetingDate })))
     .filter(record => record.verificationStatus !== 'REJECTED');
   const met = new Set<string>();
+  const physical = new Set<string>();
+  const phone = new Set<string>();
   const meetings: ConductedMeetingRecord[] = [];
   for (const meeting of conducted) {
     const key = meeting.clientCode?.trim() || (meeting.clientId != null ? codesById.get(meeting.clientId) : undefined);
@@ -34,8 +36,11 @@ export function getClientContactCycleDetails(clients: readonly ClientWorkFollowR
     if (assigned && date < assigned) continue;
     meetings.push({ ...meeting, clientCode: client.clientCode ?? meeting.clientCode, clientName: client.clientName ?? meeting.clientName, mobileNumber: meeting.mobileNumber ?? client.mobileNumber });
     met.add(key);
+    const mode = meeting.meetingMode?.trim().toUpperCase().replace(/[\s/-]+/g, '_');
+    if (mode === 'PHYSICAL') physical.add(key);
+    if (mode && ['PHONE', 'CALL', 'ON_CALL', 'PHONE_CALL', 'TELEPHONIC'].includes(mode)) phone.add(key);
   }
-  return { label: labels[periodIndex], from, to, available, meetings,
+  return { label: labels[periodIndex], from, to, available, meetings, physicalUnique: physical.size, phoneUnique: phone.size,
     metClients: [...eligible].filter(([key]) => met.has(key)).map(([, client]) => client),
     notMetClients: [...eligible].filter(([key]) => !met.has(key)).map(([, client]) => client),
   };
@@ -43,9 +48,9 @@ export function getClientContactCycleDetails(clients: readonly ClientWorkFollowR
 
 export function buildClientContactCycles(clients: readonly ClientWorkFollowResponse[], records: readonly (ConductedMeetingRecord & { newMeetingDate?: string })[], employeeCode?: string, ready = true, now = new Date()): ContactCycle[] {
   return labels.map((label, index) => {
-    if (!ready) return { label, total: null, unique: null, notMet: null };
+    if (!ready) return { label, total: null, unique: null, notMet: null, physicalUnique: null, phoneUnique: null };
     const group = getClientContactCycleDetails(clients, records, employeeCode, index, now);
-    return group.available ? { label, total: group.meetings.length, unique: group.metClients.length, notMet: group.notMetClients.length }
-      : { label, total: null, unique: null, notMet: null };
+    return group.available ? { label, total: group.meetings.length, unique: group.metClients.length, notMet: group.notMetClients.length, physicalUnique: group.physicalUnique, phoneUnique: group.phoneUnique }
+      : { label, total: null, unique: null, notMet: null, physicalUnique: null, phoneUnique: null };
   });
 }

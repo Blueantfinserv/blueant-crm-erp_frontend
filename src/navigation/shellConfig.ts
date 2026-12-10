@@ -20,7 +20,9 @@ const baseModuleItems: ModuleItem[] = [
 ];
 
 export const getTopTabsForExperience = (experience: FrontendExperience): TopTabItem[] => {
-  if (experience === 'SALES_COORDINATOR' || experience === 'CRM_ONBOARDING') {
+  if (experience === 'SALES_COORDINATOR') return [];
+
+  if (experience === 'CRM_ONBOARDING') {
     return [{ key: 'dashboard', label: 'Dashboard', route: 'dashboard' }];
   }
 

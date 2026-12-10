@@ -410,6 +410,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
               {hasSalesDashboardLayout ? (
                 <>
                   <LeadMeetingPerformanceSection
+                    showSecondCoverageGraph={role === 'RELATIONSHIP_MANAGER'}
                     contactCycles={isLayoutOnlyDashboard ? clientConducted.contactCycles : undefined}
                     cycleError={isLayoutOnlyDashboard ? clientConducted.cycleError : null}
                     clientMetrics={isLayoutOnlyDashboard ? createdClients.metrics : leadMeetingPerformance.clientMetrics}

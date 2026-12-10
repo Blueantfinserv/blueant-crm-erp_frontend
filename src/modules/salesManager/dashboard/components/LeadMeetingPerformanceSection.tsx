@@ -33,6 +33,7 @@ type MetricCardProps = {
 
 type Props = {
   contactCycles?: readonly ContactCycle[];
+  showSecondCoverageGraph?: boolean;
   cycleError?: string | null;
   clientMetrics: readonly Metric[];
   meetingMetrics: readonly Metric[];
@@ -122,6 +123,7 @@ const MetricCard = memo(function MetricCard({
 
 export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanceSection({
   contactCycles,
+  showSecondCoverageGraph = false,
   cycleError,
   clientMetrics,
   meetingMetrics,
@@ -196,7 +198,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           </View>
           {meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{meetingError}</Text> : null}
           {cycleError && !meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{cycleError}</Text> : null}
-          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart cycles={contactCycles} height={graphHeight} onSelectMetric={(metric, periodIndex, year) => onOpenList('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, isMobile && styles.mobileChartBody]}>
+          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart showSecondCoverageGraph={showSecondCoverageGraph} cycles={contactCycles} height={graphHeight} onSelectMetric={(metric, periodIndex, year) => onOpenList('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, isMobile && styles.mobileChartBody]}>
             <View style={[styles.yAxis, { height: graphHeight }]}>
               {ticks.map((tick) => (
                 <Text

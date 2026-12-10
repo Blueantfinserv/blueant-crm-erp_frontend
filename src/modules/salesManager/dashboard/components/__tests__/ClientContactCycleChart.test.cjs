@@ -5,14 +5,14 @@ const path = require('node:path');
 const ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../ClientContactCycleChart.tsx'), 'utf8');
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-function harness(cycles, onSelectMetric) {
+function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
   let selected;
   const exports = {};
   const element = (type, props) => ({ type, props });
   const deps = {
     react: { useId: () => 'test-coverage', useRef: initial => ({ current: initial }), useState(initial) { selected ??= initial; return [selected, value => { selected = value; }]; } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
-    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: x => x } },
+    'react-native': { useWindowDimensions: () => ({ width: viewportWidth }), View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: x => x } },
     'react-native-paper': { Icon: 'Icon' },
     'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path', Circle: 'Circle', Line: 'Line', Rect: 'Rect', Defs: 'Defs', RadialGradient: 'RadialGradient', LinearGradient: 'SvgGradient', Stop: 'Stop', Text: 'SvgText', TSpan: 'TSpan' },
   };
@@ -24,7 +24,7 @@ function harness(cycles, onSelectMetric) {
       if (!node || typeof node !== 'object') return;
       nodes.push(node); visit(node.props?.children);
     }
-    visit(exports.ClientContactCycleChart({ cycles, height: 100, onSelectMetric }));
+    visit(exports.ClientContactCycleChart({ cycles, height: 100, onSelectMetric, ...options }));
     return nodes;
   };
 }
@@ -91,4 +91,42 @@ test('summary buttons open the matching metric and selected cycle, including zer
  assert.deepEqual(calls,['total','unique','notMet'].map(metric=>[metric,0,new Date().getFullYear()]));
  const pending=harness(cycles.map(cycle=>({...cycle,total:null,unique:null,notMet:null})),()=>{})();
  assert.ok(pending.filter(n=>n.props.accessibilityRole==='button').every(n=>n.props.disabled));
+});
+
+test('RM places one month selector between mode-specific gauges with separate gradients',()=>{
+ const cycles=Array.from({length:6},(_,index)=>({label:`Period ${index}`,total:30,unique:25,notMet:116,physicalUnique:10,phoneUnique:20}));
+ cycles[0]={label:'Jan-Feb',total:10,unique:5,notMet:20,physicalUnique:4,phoneUnique:2};
+ const render=harness(cycles,()=>{},{showSecondCoverageGraph:true});
+ const nodes=render();
+ const gauges=nodes.filter(node=>node.props.accessibilityRole==='progressbar');
+ assert.equal(gauges.length,2);
+ assert.equal(gauges[0].props.accessibilityValue.now,10);
+ assert.equal(gauges[1].props.accessibilityValue.now,20);
+ assert.equal(gauges[0].props.accessibilityLabel,'Unique physical meetings');
+ assert.equal(gauges[1].props.accessibilityLabel,'Unique phone calls');
+ assert.equal(nodes.filter(node=>node.type==='ScrollView').length,1);
+ nodes.find(node=>node.props.accessibilityRole==='tab').props.onPress();
+ assert.deepEqual(render().filter(node=>node.props.accessibilityRole==='progressbar').map(node=>node.props.accessibilityValue.now),[4,2]);
+ assert.equal(new Set(nodes.filter(node=>node.type==='RadialGradient').map(node=>node.props.id)).size,6);
+ const other=harness(cycles,()=>{})();
+ assert.equal(other.filter(node=>node.props.accessibilityRole==='progressbar').length,1);
+ assert.equal(other.filter(node=>node.type==='ScrollView').length,1);
+});
+
+test('phone layout reserves its height and places the vertical picker between smaller gauges',()=>{
+ const cycles=Array.from({length:6},(_,index)=>({label:`Period ${index}`,total:30,unique:25,notMet:116,physicalUnique:10,phoneUnique:20}));
+ const render=harness(cycles,()=>{},{showSecondCoverageGraph:true},360);
+ const nodes=render();
+ assert.equal(nodes.filter(node=>node.props.accessibilityRole==='progressbar').length,2);
+ assert.ok(!nodes.some(node=>node.props.children==='PERIOD'));
+ const rootStyle=Object.assign({},...nodes[0].props.style.filter(Boolean));
+ assert.equal(rootStyle.flexBasis,'auto');
+ assert.equal(rootStyle.flexShrink,0);
+ const coverage=nodes.find(node=>Array.isArray(node.props.style)&&node.props.style.some(style=>style?.height===124));
+ assert.ok(coverage,'Mobile chart must reserve its full height in the document flow');
+ const picker=nodes.find(node=>node.type==='ScrollView');
+ assert.equal(picker.props.horizontal,false);
+ assert.ok(nodes.some(node=>node.props.accessibilityLabel==='Previous period'));
+ nodes.find(node=>node.props.accessibilityRole==='tab').props.onPress();
+ assert.ok(render().find(node=>node.props.accessibilityRole==='tab').props.accessibilityState.selected);
 });

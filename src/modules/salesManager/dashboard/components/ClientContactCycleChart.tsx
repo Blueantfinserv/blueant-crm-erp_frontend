@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop, Text as SvgText, TSpan } from 'react-native-svg';
 import type { ContactCycle, ContactCycleMetric } from '../../../../screens/dashboard/clientContactCycles';
@@ -23,7 +23,10 @@ export function getContactCyclePace(periodIndex: number, now = new Date()) {
   return { fraction: elapsed / days, expected: Math.round(elapsed / days * 100), remaining: days - elapsed };
 }
 
-export function ClientContactCycleChart({ cycles, height, onSelectMetric }: { cycles: readonly ContactCycle[]; height: number; onSelectMetric?: (metric: ContactCycleMetric, periodIndex: number, year: number) => void }) {
+export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSecondCoverageGraph = false }: { cycles: readonly ContactCycle[]; height: number; showSecondCoverageGraph?: boolean; onSelectMetric?: (metric: ContactCycleMetric, periodIndex: number, year: number) => void }) {
+  const { width } = useWindowDimensions();
+  const mobilePair = showSecondCoverageGraph && width < 768;
+  const scrollPosition = (index: number) => ({ x: 0, y: index * 32 });
   const gradientId = useId().replace(/:/g, '');
   const currentPeriod = Math.floor(new Date().getMonth() / 2);
   const [selectedPeriod, setSelectedPeriod] = useState(currentPeriod);
@@ -42,12 +45,56 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric }: { cy
   };
   const expectedX = 100 - 80 * Math.cos(Math.PI * pace.fraction);
   const expectedY = 84 - 80 * Math.sin(Math.PI * pace.fraction);
-  return <View style={[styles.dashboard, { minHeight: height + 36 }]}>
+  const renderGauge = (id: string, mode?: 'physical' | 'phone') => {
+    const unique = mode === 'physical' ? cycle?.physicalUnique : mode === 'phone' ? cycle?.phoneUnique : cycle?.unique;
+    const gaugeReady = ready && unique != null;
+    const gaugeExpected = showExpected && gaugeReady;
+    const label = mode === 'physical' ? 'Unique physical meetings' : mode === 'phone' ? 'Unique phone calls' : 'Client contact coverage';
+    return (
+      <View accessibilityRole="progressbar" accessibilityLabel={label}
+        accessibilityHint={gaugeExpected ? `${unique} clients contacted. Expected by today: ${expectedClients} of ${totalClients} clients.` : undefined}
+        accessibilityValue={gaugeReady && totalClients > 0 ? { min: 0, max: totalClients, now: unique! } : { text: future ? 'Upcoming period' : ready ? 'No assigned clients' : 'Unavailable' }}
+        style={[styles.progressChart, showSecondCoverageGraph && styles.pairedProgressChart, mobilePair && styles.mobileProgressChart]}>
+        <Svg width="100%" height="100%" viewBox="0 -20 200 120" accessible={false}>
+          <Defs>
+            {[{ key: 'track', color: '#E4D4BC' }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#0D9488' }].map(gradient => (
+              <RadialGradient key={gradient.key} id={`${id}-${gradient.key}`} gradientUnits="userSpaceOnUse" cx={100} cy={84} r={80}>
+                <Stop offset="0%" stopColor={gradient.color} stopOpacity={0} />
+                <Stop offset="45%" stopColor={gradient.color} stopOpacity={0} />
+                <Stop offset="70%" stopColor={gradient.color} stopOpacity={0.18} />
+                <Stop offset="100%" stopColor={gradient.color} stopOpacity={0.9} />
+              </RadialGradient>
+            ))}
+          </Defs>
+          <Path d={sector(1)} fill={`url(#${id}-track)`} />
+          {gaugeExpected && pace.fraction > 0 ? <Path d={sector(pace.fraction)} fill={`url(#${id}-expected)`} /> : null}
+          {gaugeReady && totalClients > 0 && unique! > 0 ? <Path d={sector(unique! / totalClients)} fill={`url(#${id}-actual)`} /> : null}
+          {gaugeExpected ? <Circle cx={expectedX} cy={expectedY} r={4.5} fill="#7C3AED" stroke="#FFFFFF" strokeWidth={2} /> : null}
+          {Array.from({ length: 11 }, (_, index) => {
+            const angle = Math.PI * index / 10;
+            return <Line key={`tick-${index}`} x1={100 - 83 * Math.cos(angle)} y1={84 - 83 * Math.sin(angle)}
+              x2={100 - 87 * Math.cos(angle)} y2={84 - 87 * Math.sin(angle)} stroke="#94A3B8" strokeWidth={0.8} />;
+          })}
+          {[0, 20, 40, 60, 80, 100].map(value => {
+            const angle = Math.PI * value / 100;
+            return <SvgText key={`scale-${value}`} x={100 - 94 * Math.cos(angle)} y={87 - 94 * Math.sin(angle)}
+              textAnchor="middle" fontSize={6} fontWeight="600" fill="#64748B">{gaugeExpected ? Math.round(totalClients * value / 100) : '\u2014'}</SvgText>;
+          })}
+          <SvgText x={100} y={81} textAnchor="middle" fontWeight="800" fill="#172B4D">
+            <TSpan fontSize={mobilePair ? 28 : 24}>{gaugeReady && totalClients > 0 ? String(unique) : '\u2014'}</TSpan>
+            {gaugeExpected ? <TSpan fontSize={mobilePair ? 12 : 11} fill="#7C3AED">{`/${expectedClients}`}</TSpan> : null}
+          </SvgText>
+          <SvgText x={100} y={96} textAnchor="middle" fontSize={mobilePair ? 10 : 7} fontWeight="600" letterSpacing={mobilePair ? 0.3 : 1} fill="#64748B">{mode === 'physical' ? 'UNIQUE PHYSICAL' : mode === 'phone' ? 'UNIQUE PHONE CALLS' : 'CLIENTS COVERED'}</SvgText>
+        </Svg>
+      </View>
+  );
+  };
+  return <View style={[styles.dashboard, { minHeight: height + 36 }, mobilePair && styles.mobileDashboard]}>
     <View style={styles.metrics}>
       {metrics.map(metric => <Pressable key={metric.key} accessibilityRole="button"
         accessibilityLabel={`${metric.label}: ${cycle?.[metric.key] ?? 'unavailable'}. Open list for ${periodLabels[selectedPeriod]}.`}
         disabled={!ready || !onSelectMetric} onPress={() => onSelectMetric?.(metric.key, selectedPeriod, new Date().getFullYear())}
-        style={({ pressed }) => [styles.metric, { backgroundColor: metric.background }, pressed && styles.pressedTab]}>
+        style={({ pressed }) => [styles.metric, mobilePair && styles.mobileMetric, { backgroundColor: metric.background }, pressed && styles.pressedTab]}>
         <View style={styles.metricHeading}>
           <Icon source={metric.icon} size={14} color={metric.color} />
           <Text style={styles.metricLabel}>{metric.label}</Text>
@@ -55,7 +102,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric }: { cy
         <Text style={[styles.metricValue, { color: metric.color }]}>{cycle?.[metric.key]?.toLocaleString('en-IN') ?? '—'}</Text>
       </Pressable>)}
     </View>
-    <View style={styles.coverage}>
+    <View style={[styles.coverage, mobilePair && styles.mobileCoverage]}>
       <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.decoration}>
         <Svg width="100%" height="100%" viewBox="0 0 800 160" preserveAspectRatio="none" accessible={false}>
           {[0, 1, 2].map(index => <Path key={`wave-${index}`}
@@ -68,66 +115,43 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric }: { cy
           {Array.from({ length: 15 }, (_, index) => <Circle key={`right-dot-${index}`} cx={647 + index % 5 * 12} cy={72 + Math.floor(index / 5) * 12} r={2} fill="#008CB8" opacity={0.10} />)}
         </Svg>
       </View>
-      <View style={styles.progressArea}>
-      <View accessibilityRole="progressbar" accessibilityLabel="Client contact coverage"
-        accessibilityHint={showExpected ? `${cycle?.unique} clients contacted. Expected by today: ${expectedClients} of ${totalClients} clients.` : undefined}
-        accessibilityValue={ready && totalClients > 0 ? { min: 0, max: totalClients, now: cycle.unique! } : { text: future ? 'Upcoming period' : ready ? 'No assigned clients' : 'Unavailable' }}
-        style={styles.progressChart}>
-        <Svg width="100%" height="100%" viewBox="0 -20 200 120" accessible={false}>
-          <Defs>
-            {[{ key: 'track', color: '#E4D4BC' }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#0D9488' }].map(gradient => (
-              <RadialGradient key={gradient.key} id={`${gradientId}-${gradient.key}`} gradientUnits="userSpaceOnUse" cx={100} cy={84} r={80}>
-                <Stop offset="0%" stopColor={gradient.color} stopOpacity={0} />
-                <Stop offset="45%" stopColor={gradient.color} stopOpacity={0} />
-                <Stop offset="70%" stopColor={gradient.color} stopOpacity={0.18} />
-                <Stop offset="100%" stopColor={gradient.color} stopOpacity={0.9} />
-              </RadialGradient>
-            ))}
-          </Defs>
-          <Path d={sector(1)} fill={`url(#${gradientId}-track)`} />
-          {showExpected && pace.fraction > 0 ? <Path d={sector(pace.fraction)} fill={`url(#${gradientId}-expected)`} /> : null}
-          {ready && totalClients > 0 && cycle.unique! > 0 ? <Path d={sector(cycle.unique! / totalClients)} fill={`url(#${gradientId}-actual)`} /> : null}
-          {showExpected ? <Circle cx={expectedX} cy={expectedY} r={4.5} fill="#7C3AED" stroke="#FFFFFF" strokeWidth={2} /> : null}
-          {Array.from({ length: 11 }, (_, index) => {
-            const angle = Math.PI * index / 10;
-            return <Line key={`tick-${index}`} x1={100 - 83 * Math.cos(angle)} y1={84 - 83 * Math.sin(angle)}
-              x2={100 - 87 * Math.cos(angle)} y2={84 - 87 * Math.sin(angle)} stroke="#94A3B8" strokeWidth={0.8} />;
-          })}
-          {[0, 20, 40, 60, 80, 100].map(value => {
-            const angle = Math.PI * value / 100;
-            return <SvgText key={`scale-${value}`} x={100 - 94 * Math.cos(angle)} y={87 - 94 * Math.sin(angle)}
-              textAnchor="middle" fontSize={6} fontWeight="600" fill="#64748B">{showExpected ? Math.round(totalClients * value / 100) : '\u2014'}</SvgText>;
-          })}
-          <SvgText x={100} y={81} textAnchor="middle" fontWeight="800" fill="#172B4D">
-            <TSpan fontSize={24}>{ready && totalClients > 0 ? String(cycle.unique) : '\u2014'}</TSpan>
-            {showExpected ? <TSpan fontSize={11} fill="#7C3AED">{`/${expectedClients}`}</TSpan> : null}
-          </SvgText>
-          <SvgText x={100} y={96} textAnchor="middle" fontSize={7} fontWeight="600" letterSpacing={1} fill="#64748B">CLIENTS COVERED</SvgText>
-        </Svg>
+      <View style={[styles.progressArea, showSecondCoverageGraph && styles.firstPairedArea, mobilePair && styles.mobileFirstArea]}>
+      {renderGauge(gradientId, showSecondCoverageGraph ? 'physical' : undefined)}
       </View>
-      </View>
-      <View style={styles.picker}>
-        <View style={styles.wheel}>
-          <View pointerEvents="none" style={styles.selectionBand} />
-          <ScrollView ref={pickerRef} showsVerticalScrollIndicator={false} nestedScrollEnabled
+      {showSecondCoverageGraph ? <View style={[styles.secondProgressArea, mobilePair && styles.mobileSecondArea]}>
+        {renderGauge(`${gradientId}-second`, 'phone')}
+      </View> : null}
+      <View style={mobilePair ? styles.mobilePicker : showSecondCoverageGraph ? styles.centerPicker : styles.picker}>
+        {showSecondCoverageGraph ? <Pressable accessibilityRole="button" accessibilityLabel="Previous period" disabled={selectedPeriod === 0}
+          onPress={() => { const next = selectedPeriod - 1; setSelectedPeriod(next); pickerRef.current?.scrollTo({ y: next * 32, animated: true }); }}
+          style={[styles.periodArrow, selectedPeriod === 0 && styles.unavailableArrow]}>
+          <Icon source="chevron-up" size={16} color="#64748B" />
+        </Pressable> : null}
+        <View style={[styles.wheel, showSecondCoverageGraph && styles.periodRail, mobilePair && styles.mobileWheel]}>
+          <View pointerEvents="none" style={[styles.selectionBand, showSecondCoverageGraph && styles.railSelection, mobilePair && styles.mobileSelectionBand]} />
+          <ScrollView ref={pickerRef} horizontal={false} showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} nestedScrollEnabled
             snapToInterval={32} decelerationRate="fast" scrollEventThrottle={32}
-            contentOffset={{ x: 0, y: currentPeriod * 32 }}
-            onContentSizeChange={() => pickerRef.current?.scrollTo({ y: selectedPeriod * 32, animated: false })}
+            contentOffset={scrollPosition(currentPeriod)}
+            onContentSizeChange={() => pickerRef.current?.scrollTo({ ...scrollPosition(selectedPeriod), animated: false })}
             onScroll={event => {
               const index = Math.max(0, Math.min(cycles.length - 1, Math.round(event.nativeEvent.contentOffset.y / 32)));
               if (index !== selectedPeriod) setSelectedPeriod(index);
             }}
-            style={styles.tabScroll} contentContainerStyle={styles.tabs}>
+            style={styles.tabScroll} contentContainerStyle={mobilePair ? styles.mobileVerticalTabs : styles.tabs}>
             {cycles.map((period, index) => <Pressable key={period.label} accessibilityRole="tab"
               accessibilityLabel={`${periodLabels[index] ?? period.label}${index === currentPeriod ? ', current period' : ''}`}
               accessibilityState={{ selected: index === selectedPeriod }}
-              onPress={() => { setSelectedPeriod(index); pickerRef.current?.scrollTo({ y: index * 32, animated: true }); }}
+              onPress={() => { setSelectedPeriod(index); pickerRef.current?.scrollTo({ ...scrollPosition(index), animated: true }); }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressedTab]}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.tabText, index === selectedPeriod && styles.selectedTabText]}>{periodLabels[index] ?? period.label}</Text>
-              {index === currentPeriod ? <View style={[styles.currentDot, index === selectedPeriod && styles.selectedDot]} /> : null}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.tabText, showSecondCoverageGraph && styles.railText, index === selectedPeriod && (showSecondCoverageGraph ? styles.selectedRailText : styles.selectedTabText)]}>{showSecondCoverageGraph ? period.label : periodLabels[index] ?? period.label}</Text>
             </Pressable>)}
           </ScrollView>
         </View>
+        {showSecondCoverageGraph ? <Pressable accessibilityRole="button" accessibilityLabel="Next period" disabled={selectedPeriod === cycles.length - 1}
+          onPress={() => { const next = selectedPeriod + 1; setSelectedPeriod(next); pickerRef.current?.scrollTo({ y: next * 32, animated: true }); }}
+          style={[styles.periodArrow, selectedPeriod === cycles.length - 1 && styles.unavailableArrow]}>
+          <Icon source="chevron-down" size={16} color="#64748B" />
+        </Pressable> : null}
       </View>
     </View>
   </View>;
@@ -143,7 +167,27 @@ const styles = StyleSheet.create({
   coverage: { flexGrow: 1, flexBasis: 74, minHeight: 74, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F9FC', borderWidth: 1, borderColor: '#DFE7F1', borderLeftWidth: 4, borderLeftColor: '#0D9488', borderRightWidth: 4, borderRightColor: '#8754F7', borderRadius: 11, overflow: 'hidden' },
   decoration: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   progressArea: { position: 'absolute', left: 0, right: '50%', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  firstPairedArea: { left: '2%', right: '58%' },
+  secondProgressArea: { position: 'absolute', left: '58%', right: '2%', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  pairedProgressChart: { width: '84%', maxWidth: 270 },
   progressChart: { width: '100%', maxWidth: 340, height: '100%', maxHeight: 190, transform: [{ translateY: -6 }] },
+  mobileDashboard: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  mobileMetric: { flexDirection: 'column', alignItems: 'flex-start', paddingHorizontal: 7, paddingVertical: 6, gap: 3 },
+  mobileCoverage: { height: 124, minHeight: 124, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  mobileFirstArea: { left: 0, right: '60%', top: 0, bottom: 0 },
+  mobileSecondArea: { left: '60%', right: 0, top: 0, bottom: 0 },
+  mobileProgressChart: { width: '100%', maxWidth: 150, transform: [{ translateY: 0 }] },
+  mobilePicker: { position: 'absolute', left: '40%', width: '20%', top: 4, bottom: 4, alignItems: 'center', justifyContent: 'center' },
+  mobileWheel: { width: '100%', height: 80 },
+  mobileSelectionBand: { top: 24 },
+  mobileVerticalTabs: { paddingVertical: 24 },
+  centerPicker: { position: 'absolute', left: '40%', top: 8, bottom: 8, width: '20%', alignItems: 'center', justifyContent: 'center' },
+  periodRail: { maxWidth: 128, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
+  railSelection: { left: 2, right: 2, borderRadius: 7, backgroundColor: '#E8EDF6', borderLeftWidth: 3, borderLeftColor: '#0D9488' },
+  railText: { fontSize: 9, color: '#94A3B8' },
+  selectedRailText: { color: '#172B4D', fontWeight: '800' },
+  periodArrow: { width: '100%', maxWidth: 80, height: 16, alignItems: 'center', justifyContent: 'center' },
+  unavailableArrow: { opacity: 0.25 },
   picker: { position: 'absolute', right: 12, top: 8, bottom: 8, width: '28%', maxWidth: 176, alignItems: 'center', justifyContent: 'center', gap: 5 },
   wheel: { height: 96, width: '100%', borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E8F0', overflow: 'hidden' },
   selectionBand: { position: 'absolute', left: 5, right: 5, top: 32, height: 32, borderRadius: 10, backgroundColor: '#172B4D' },
@@ -153,6 +197,4 @@ const styles = StyleSheet.create({
   pressedTab: { opacity: 0.75 },
   tabText: { fontSize: 10, lineHeight: 16, includeFontPadding: true, fontWeight: '600', color: '#64748B', flexShrink: 1 },
   selectedTabText: { color: '#FFFFFF' },
-  currentDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#00B5E2' },
-  selectedDot: { backgroundColor: '#EF3340' },
 });
