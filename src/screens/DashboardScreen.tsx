@@ -36,6 +36,7 @@ import { conversionPerformanceData } from '../modules/salesManager/dashboard/moc
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
 import { getCompletedMeetingCounts, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { getOutsideProspectMeetingCounts } from '../modules/salesManager/dashboard/components/meetingProspectHighlight';
 import { getClientConversionDate } from '../modules/salesManager/dashboard/components/clientConversionDate';
 import { leadSearchService } from '../services/LeadSearchService';
 import { clientCreatedService } from '../services/ClientCreatedService';
@@ -306,6 +307,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
         { label: 'Last Month', value: '-', period: 'lastMonth' as DashboardListPeriod },
       ],
       meetingCounts: Array<number | null>(10).fill(null),
+      outsideMeetingCounts: Array<number | null>(10).fill(null),
       totalMeetingCount: null,
       clientError: null,
       meetingError: null,
@@ -359,6 +361,8 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
       ],
       meetingCounts: waitingForMeetings ? Array<number | null>(10).fill(null)
         : getCompletedMeetingCounts(verifiedMeetings),
+      outsideMeetingCounts: getOutsideProspectMeetingCounts(verifiedMeetings, leadState.leads, meetingState.meetings,
+        !waitingForMeetings && Boolean(leadState.timestamp) && !leadState.isLoading && !leadState.error),
       totalMeetingCount: waitingForMeetings || (meetingState.isLoading && verifiedMeetings.length === 0)
         ? null : mergeConductedMeetings(verifiedMeetings).length,
       clientError: clientCreatedState.error,
@@ -406,9 +410,12 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
               {hasSalesDashboardLayout ? (
                 <>
                   <LeadMeetingPerformanceSection
+                    contactCycles={isLayoutOnlyDashboard ? clientConducted.contactCycles : undefined}
+                    cycleError={isLayoutOnlyDashboard ? clientConducted.cycleError : null}
                     clientMetrics={isLayoutOnlyDashboard ? createdClients.metrics : leadMeetingPerformance.clientMetrics}
                     meetingMetrics={isLayoutOnlyDashboard ? clientConducted.metrics.map((metric, index) => ({ ...metric, target: meetingTargets(role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR')[index] })) : leadMeetingPerformance.meetingMetrics}
                     meetingCounts={isLayoutOnlyDashboard ? clientConducted.meetingCounts : leadMeetingPerformance.meetingCounts}
+                    outsideMeetingCounts={isLayoutOnlyDashboard ? undefined : leadMeetingPerformance.outsideMeetingCounts}
                     totalMeetingCount={isLayoutOnlyDashboard ? clientConducted.totalMeetingCount : leadMeetingPerformance.totalMeetingCount}
                     meetingEntityLabel={isLayoutOnlyDashboard ? 'clients' : 'leads'}
                     businessGeneratedLayout={isLayoutOnlyDashboard}
@@ -423,7 +430,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
                     clientError={isLayoutOnlyDashboard ? createdClients.error : leadMeetingPerformance.clientError}
                     meetingError={isLayoutOnlyDashboard ? clientConducted.error : leadMeetingPerformance.meetingError}
                     onOpenList={(listId, selection) => {
-                      if (!isLayoutOnlyDashboard || listId === 'meeting-done-list' || listId === 'meeting-number-list') onOpenDashboardList(listId, selection);
+                      if (!isLayoutOnlyDashboard || listId === 'meeting-done-list' || listId === 'meeting-number-list' || listId === 'client-contact-cycle-list') onOpenDashboardList(listId, selection);
                     }}
                   />
                   {meetingTrends ? <MeetingStatusTrendsSection data={isLayoutOnlyDashboard ? { ...meetingTrends, status: clientConducted.status, clients: createdClients.trend, meetings: clientConducted.meetingTrend } : meetingTrends} sipTrend={isLayoutOnlyDashboard ? <BusinessGeneratedTrend model={business} kind="sip" /> : undefined} businessTrend={isLayoutOnlyDashboard ? <BusinessGeneratedTrend model={business} /> : undefined} statusError={isLayoutOnlyDashboard ? clientConducted.statusError : null} clientStatusLayout={isLayoutOnlyDashboard} hideStatus={isLayoutOnlyDashboard} onSelectStatus={isLayoutOnlyDashboard ? undefined : onOpenMeetingStatus} /> : null}

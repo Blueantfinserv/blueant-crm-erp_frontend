@@ -4,6 +4,7 @@ import { countUniqueConductedClients, filterConductedMeetingsForEmployee, mergeC
 import type { DashboardListPeriod } from '../../modules/salesManager/dashboard/types/dashboard';
 import { getClientsByConductedMeetingCount } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import { getClientMeetingStatus } from './clientMeetingStatus';
+import { buildClientContactCycles } from './clientContactCycles';
 
 export function useClientConductedMetrics(enabled: boolean, employeeCode?: string, userId?: string | number) {
   const source = useClientDashboardData(enabled, employeeCode);
@@ -11,6 +12,7 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
   const clients = source.clients;
   const ready = source.meetingsReady;
   const error = source.meetingError;
+  const contactCycles = useMemo(() => buildClientContactCycles(clients, records, employeeCode, ready && source.clientsReady && !error && !source.clientError), [clients, records, employeeCode, ready, source.clientsReady, error, source.clientError]);
   const metrics = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -48,5 +50,5 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
   const totalMeetingCount = useMemo(() => ready
     ? filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode).length
     : null, [records, employeeCode, ready]);
-  return { metrics, error, statusError: source.clientError ?? error, meetingCounts, totalMeetingCount, status, meetingTrend };
+  return { metrics, error, contactCycles, cycleError: source.clientError ?? error, statusError: source.clientError ?? error, meetingCounts, totalMeetingCount, status, meetingTrend };
 }

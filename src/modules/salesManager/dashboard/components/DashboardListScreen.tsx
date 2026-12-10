@@ -17,6 +17,7 @@ import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clie
 import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByCompletedMeetingCount } from './conductedMeetingList';
 import { isRemovedLead } from '../../tasks/taskMeetingSelectors';
 import { getClientsByConductedMeetingCount } from './conductedMeetingList';
+import { createMeetingProspectHighlighter } from './meetingProspectHighlight';
 import { getClientConversionDate } from './clientConversionDate';
 import { buildMeetingStatusLeadGroups } from '../meetingTrends';
 import type { MeetingStatusCategory } from '../meetingTrends';
@@ -142,7 +143,10 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
     }
     const validHistoryScope = () => !disposed && historyScope !== null && clientHistoryService.isCurrentScope(historyScope);
     const refresh = () => {
-      const leads = leadSearchService.getState().leads;
+      const leadSnapshot = leadSearchService.getState();
+      const leads = leadSnapshot.leads;
+      const highlightProspect = createMeetingProspectHighlighter(leads, meetingService.getState().meetings ?? [],
+        !includeClientMeetings && Boolean(leadSnapshot.timestamp) && !leadSnapshot.isLoading && !leadSnapshot.error);
       if (isMeetingStatusList) {
         const category = meetingStatusCategory;
         const groups = category ? buildMeetingStatusLeadGroups({
@@ -177,9 +181,9 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           })));
           const matching = getClientsByConductedMeetingCount(filterConductedMeetingsForEmployee(records, employeeCode), meetingNumber ?? 0);
           setLiveLeadItems(matching.map(meeting => ({
-            ...toConductedMeetingListItem(meeting, 'lastMonth', `${meetingNumber} meetings conducted`),
+            ...toConductedMeetingListItem(meeting, 'lastMonth', `At least ${meetingNumber} meetings conducted`),
             id: meeting.clientCode ?? meeting.meetingCode ?? '',
-            secondaryText: `${meetingNumber} meetings conducted`,
+            secondaryText: `At least ${meetingNumber} meetings conducted`,
             mobileNumber: meeting.mobileNumber,
           })));
         } else {
@@ -201,7 +205,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             date ? dateFormatter.format(date) : 'Date unavailable',
             matchingLead?.clientName,
           );
-          return { ...item, secondaryText: `${completedMeetingCount} meetings conducted`, detailsTask: mapMeetingToSalesTask(meeting as MeetingResponse, 0, matchingLead) };
+          return { ...item, historyBadge: highlightProspect(meeting), secondaryText: `At least ${completedMeetingCount} meetings conducted`, detailsTask: mapMeetingToSalesTask(meeting as MeetingResponse, 0, matchingLead) };
         }));
         }
       } else {
@@ -223,12 +227,12 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           const period = getConductedMeetingPeriod(meeting.meetingDate);
           const meetingDate = toCalendarDate(meeting.meetingDate);
           if (!meetingDate) return [];
-          return [toConductedMeetingListItem(
+          return [{ ...toConductedMeetingListItem(
             meeting,
             period ?? 'lastMonth',
             dateFormatter.format(meetingDate),
             meeting.clientCode ? clientNames.get(meeting.clientCode) : undefined,
-          )];
+          ), historyBadge: highlightProspect(meeting) }];
         });
         setLiveLeadItems(items);
       }
@@ -260,7 +264,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
         if (history !== undefined) publishHistory(client, history);
       });
     }
-    const unsubscribeLeads = list.id === 'lead-collected-list' || list.id === 'meeting-number-list' || isMeetingStatusList
+    const unsubscribeLeads = list.id === 'lead-collected-list' || list.id === 'meeting-number-list' || (!includeClientMeetings && list.id === 'meeting-done-list') || isMeetingStatusList
       ? leadSearchService.subscribe(refresh) : () => {};
     const unsubscribeMeetings = meetingService.subscribe(
       list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList ? scheduleRefresh : refresh,
@@ -272,6 +276,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
         if (entry && validHistoryScope()) { publishHistory(entry.client, history); scheduleRefresh(); }
       }) : () => {};
     refresh();
+    if (!includeClientMeetings && list.id === 'meeting-done-list' && !leadSearchService.getState().timestamp) void leadSearchService.loadLeads(refreshCycle);
     if (list.id === 'meeting-done-list' || needsClientHistory) {
       if (!meetingService.getState().timestamp && !meetingService.getState().isLoading) void meetingService.loadMeetings(refreshCycle);
       meetingHistoryLoadingRef.current = includeClientMeetings;
@@ -356,6 +361,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
     });
   }, [liveLeadItems, period, showPeriodSelector, customRange]);
   const matchingStatusItems = periodFilteredItems;
+  const historicalCount = periodFilteredItems.filter(item => item.historyBadge).length;
   const statusPageResult = paginateMeetingStatusListItems(matchingStatusItems, statusPage);
   const safeStatusPage = statusPageResult.currentPage;
   const statusPageCount = statusPageResult.totalPages;
@@ -458,6 +464,10 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           </View>
         </View>
 
+        {historicalCount > 0 ? <View style={styles.historyNotice}>
+          <Icon source="information-outline" size={15} color="#A16207" />
+          <Text style={styles.historyNoticeText}>{`${historicalCount} ${historicalCount === 1 ? 'record is' : 'records are'} outside active prospects. Highlighted below.`}</Text>
+        </View> : null}
         <View style={styles.rows}>
           {loading && !(list.id === 'meeting-done-list' && visibleItems.length) ? (
             <View style={styles.emptyState}>
@@ -481,6 +491,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                   styles.row,
                   isMobile && styles.mobileRow,
                   { backgroundColor: rowColor.background, borderColor: rowColor.border },
+                  item.historyBadge && styles.historicalRow,
                 ]}
               >
                 <View style={[styles.recordNumber, { backgroundColor: rowColor.soft }]}>
@@ -488,11 +499,15 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                 </View>
                 <View style={[styles.recordCopy, isMobile && styles.mobileRecordCopy]}>
                   <Text style={styles.primaryText}>{item.primaryText}</Text>
+                  {item.historyBadge ? <View accessibilityLabel={`${item.historyBadge.label}. ${item.historyBadge.reason}`} style={styles.historyBadge}>
+                    <Icon source="history" size={12} color="#A16207" />
+                    <Text style={styles.historyBadgeText}>{item.historyBadge.label}</Text>
+                  </View> : null}
                   <Text style={styles.secondaryText}>{item.secondaryText}</Text>
                   {isMeetingStatusList && item.mobileNumber ? <Text style={styles.remarksText}>{item.mobileNumber}</Text> : null}
                   {list.id === 'meeting-done-list' ? <Text numberOfLines={2} style={styles.remarksText}>Remarks: {item.remarks}</Text> : null}
                 </View>
-                {list.id === 'meeting-number-list' && item.detailsTask && onOpenDetails ? <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${item.primaryText}`} onPress={() => onOpenDetails(item.detailsTask!)} hitSlop={6} style={{ paddingVertical: 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 999, backgroundColor: rowColor.soft }}><Text style={{ color: rowColor.accent, fontWeight: '700', fontSize: 10 }}>Details</Text><Icon source="chevron-right" size={13} color={rowColor.accent} /></Pressable> : null}
+                {(list.id === 'meeting-number-list' || list.id === 'client-contact-cycle-list') && item.detailsTask && onOpenDetails ? <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${item.primaryText}`} onPress={() => onOpenDetails(item.detailsTask!)} hitSlop={6} style={{ paddingVertical: 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 999, backgroundColor: rowColor.soft }}><Text style={{ color: rowColor.accent, fontWeight: '700', fontSize: 10 }}>Details</Text><Icon source="chevron-right" size={13} color={rowColor.accent} /></Pressable> : null}
                 <View style={[styles.dateBadge, isMobile && styles.mobileDateBadge, { backgroundColor: rowColor.soft }]}>
                   <Icon source="clock-outline" size={14} color={rowColor.accent} />
                   <Text style={[styles.dateText, { color: rowColor.accent }]}>{item.dateLabel}</Text>
@@ -589,6 +604,11 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
 }
 
 const styles = StyleSheet.create({
+  historicalRow: { borderLeftWidth: 4, borderLeftColor: '#D99A20', borderColor: '#F0D497', backgroundColor: '#FFFBF0' },
+  historyBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, paddingHorizontal: 7, paddingVertical: 3, marginVertical: 3, borderRadius: 7, backgroundColor: '#FEF3C7' },
+  historyBadgeText: { fontSize: 10, lineHeight: 14, fontWeight: '700', color: '#92400E', flexShrink: 1 },
+  historyNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#FFFBEB' },
+  historyNoticeText: { flex: 1, fontSize: 11, lineHeight: 16, color: '#92400E' },
   rangeBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: 'rgba(15,23,42,0.4)' },
   rangeCard: { width: '100%', maxWidth: 390, maxHeight: '90%', padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF' },
   rangeTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A', marginBottom: 16 },

@@ -47,7 +47,7 @@ test('client meeting buckets count distinct conducted meetings per client', () =
     { clientCode: 'C', meetingCode: 'C1', meetingConducted: 'CONDUCTED', assignedEmployeeCode: 'RM2' },
   ];
   const scoped = filterConductedMeetingsForEmployee(records, 'RM1');
-  assert.deepEqual(getClientsByConductedMeetingCount(scoped, 1).map(row => row.clientCode), ['B']);
+  assert.deepEqual(getClientsByConductedMeetingCount(scoped, 1).map(row => row.clientCode), ['A', 'B']);
   assert.deepEqual(getClientsByConductedMeetingCount(scoped, 2).map(row => row.clientCode), ['A']);
   assert.equal(getClientsByConductedMeetingCount(scoped, 3).length, 0);
 });
@@ -150,7 +150,7 @@ test('custom meeting range includes both boundaries and older dates using calend
   assert.equal(matches('2026-01-15', '2026-01-20', '2026-01-10'), false);
 });
 
-test('meeting-number counts include distinct leads with exactly N verified conducted meetings', () => {
+test('meeting-number counts include distinct leads with at least N verified conducted meetings', () => {
   const { getCompletedMeetingCounts, getLeadsByCompletedMeetingCount } = exportedFunctions;
   const records = [
     { meetingCode: 'A1', leadId: 1, meetingDate: '2026-11-01', verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED' },
@@ -161,7 +161,7 @@ test('meeting-number counts include distinct leads with exactly N verified condu
     { meetingCode: 'D1', leadId: 4, meetingDate: '2026-11-05', verificationStatus: 'VERIFIED', meetingConducted: 'NOT_CONDUCTED' },
   ];
 
-  assert.deepEqual(getCompletedMeetingCounts(records), [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(getCompletedMeetingCounts(records), [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(getLeadsByCompletedMeetingCount(records, 2).map(meeting => meeting.leadId), [1]);
 });
 
@@ -172,7 +172,7 @@ test('a scheduled 8th meeting and unsuccessful visits do not inflate three condu
     meetingStatus: index === 7 ? 'SCHEDULED' : 'COMPLETED',
     meetingConducted: index < 3 ? 'CONDUCTED' : index < 7 ? 'NOT_CONDUCTED' : undefined,
   }));
-  assert.deepEqual(exportedFunctions.getCompletedMeetingCounts(records), [0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(exportedFunctions.getCompletedMeetingCounts(records), [1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(exportedFunctions.getLeadsByCompletedMeetingCount(records, 3)[0].leadId, 42);
   assert.equal(exportedFunctions.getLeadsByCompletedMeetingCount(records, 7).length, 0);
 });
@@ -285,6 +285,7 @@ test('SM conducted list includes verified history absent from the queue without 
     },
     './conductedMeetingList': exportedFunctions,
     './clientConversionDate': {},
+    './meetingProspectHighlight': { createMeetingProspectHighlighter: () => () => undefined },
     '../../tasks/taskMeetingSelectors': {},
     '../../tasks/taskMappers': { mapMeetingToSalesTask: meeting => ({ taskKind: 'MEETING', leadId: meeting.leadId }) },
     '../meetingTrends': { buildMeetingStatusLeadGroups: () => null },
@@ -307,4 +308,21 @@ test('SM conducted list includes verified history absent from the queue without 
   const rows = published.find(value => Array.isArray(value) && value.some(item => item.id === 'M1'));
   assert.deepEqual(rows.map(item => item.id), ['M1', 'M2']);
   assert.ok(!published.includes('Client history account is unavailable.'));
+});
+
+ test('five meetings include the same client in bars one through five, once per bar', () => {
+  const records = Array.from({ length: 5 }, (_, index) => ({
+    meetingCode: `FIVE-${index}`, leadId: 5, clientCode: 'FIVE',
+    verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED',
+    meetingDate: `2026-12-0${index + 1}`,
+  }));
+  records.push(records[0]);
+  assert.deepEqual(exportedFunctions.getCompletedMeetingCounts(records), [1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+  for (let number = 1; number <= 6; number++) {
+    const expected = number <= 5 ? ['FIVE'] : [];
+    assert.deepEqual(exportedFunctions.getLeadsByCompletedMeetingCount(records, number).map(row => row.clientCode), expected);
+    assert.deepEqual(exportedFunctions.getClientsByConductedMeetingCount(records, number).map(row => row.clientCode), expected);
+  }
+  assert.deepEqual(exportedFunctions.getLeadsByCompletedMeetingCount(records, 0), []);
+  assert.deepEqual(exportedFunctions.getClientsByConductedMeetingCount(records, 0), []);
 });

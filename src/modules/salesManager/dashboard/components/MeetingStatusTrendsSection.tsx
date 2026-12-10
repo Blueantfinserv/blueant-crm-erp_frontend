@@ -102,7 +102,7 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
     return { key: tile.key, color: tile.color, path };
   });
   return <View style={[styles.row, stacked && styles.stacked]}>
-    {!hideStatus ? <View style={[styles.card, statusOnly || stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard, statusOnly && { height: statusHeight ?? 112, padding: 8 }]}>
+    {!hideStatus ? <View style={[styles.card, statusOnly || stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard, clientStatusLayout && styles.clientStatusAccent, statusOnly && { height: statusHeight ?? 112, padding: 8 }]}>
       <View style={[styles.parentHeading, statusOnly && { minHeight: 20, marginBottom: 4 }]}><Icon source="clock-outline" size={statusOnly ? 17 : 21} color="#1245B9" /><Text accessibilityRole="header" style={[styles.parentTitle, statusOnly && { fontSize: 12, lineHeight: 16 }]}>{periodLabel} {dash} Meeting Status</Text></View>
       {statusError ? <Text accessibilityRole="alert" style={{ color: '#DC2626', fontSize: 12 }}>{statusError}</Text> : null}
       {<View style={[styles.statusOverview, statusOnly && { minHeight: 0, paddingHorizontal: 0 }]}>
@@ -147,6 +147,7 @@ const styles = StyleSheet.create({
   row: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   stacked: { flexDirection: 'column' },
   card: { minWidth: 0, padding: 14, paddingVertical: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  clientStatusAccent: { backgroundColor: '#FFF7ED', borderColor: '#FED7AA', borderLeftWidth: 4, borderLeftColor: '#F97316' },
   compactCard: { padding: 10 }, statusCard: { flex: 37 }, trendsCard: { flex: 63 },
   smStatusCard: { flex: 30 }, smTrendsCard: { flex: 70 }, fullCard: { width: '100%' },
   parentHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 27, marginBottom: 6 },

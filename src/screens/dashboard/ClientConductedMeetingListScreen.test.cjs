@@ -60,7 +60,7 @@ test('frequency buckets use all bulk pages and show one client at its latest con
   assert.equal(props.list.items.length, 1);
   assert.equal(props.list.items[0].id, 'A');
   assert.equal(props.list.items[0].dateValue, '2026-12-04');
-  assert.equal(props.list.items[0].secondaryText, '2 meetings conducted');
+  assert.equal(props.list.items[0].secondaryText, 'At least 2 meetings conducted');
 });
 
 test('unavailable list data displays loading or an error rather than a successful empty list', () => {

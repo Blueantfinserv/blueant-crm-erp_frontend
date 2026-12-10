@@ -14,6 +14,7 @@ const element = (type, props) => typeof type === 'function' ? type(props) : ({ t
 const dependencies = {
   react: { memo: component => component, useState: initial => [initial, () => {}] },
   './MeetingStatusTrendsSection': { MeetingStatusTrendsSection: 'MeetingStatusTrendsSection' },
+  './ClientContactCycleChart': { ClientContactCycleChart: 'ClientContactCycleChart' },
   'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
   'react-native': {
     Pressable: 'Pressable',
@@ -76,6 +77,20 @@ const collectNodes = (tree) => {
   visit(tree);
   return nodes;
 };
+
+test('RM SC replaces only the graph content with contact cycles at the existing plot height', () => {
+  const cycles = [{ label: 'Jan–Feb', total: 3, unique: 2, notMet: 1 }];
+  for (viewportWidth of [320, 768, 1440]) {
+    const props = { clientMetrics: [], meetingMetrics: [], meetingCounts: [], contactCycles: cycles, onOpenList() {} };
+    const clientNodes = collectNodes(components.LeadMeetingPerformanceSection({ ...props, businessGeneratedLayout: true }));
+    const graph = clientNodes.find(node => node.type === 'ClientContactCycleChart');
+    assert.equal(graph.props.cycles, cycles);
+    assert.equal(graph.props.height, viewportWidth < 768 ? 100 : 120);
+    assert.equal(clientNodes.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('meeting,')).length, 0);
+    const smNodes = collectNodes(components.LeadMeetingPerformanceSection({ ...props, businessGeneratedLayout: false }));
+    assert.ok(!smNodes.some(node => node.type === 'ClientContactCycleChart'));
+  }
+});
 
 test('all summary metrics and all ten meeting bars navigate independently on mobile', () => {
   const calls = [];
@@ -255,4 +270,30 @@ test('zero-count bars are disabled and the pressed nonzero bar glows only while 
   assert.equal(getGlowingBars(releasedBarNodes).length, 0);
   barPressables[8].props.onPress();
   assert.deepEqual(calls, [{ listId: 'meeting-number-list', selection: { meetingNumber: 9 } }]);
+});
+test('outside leads have a separate adjacent bar with a proportional height', () => {
+  const outsideCounts = [5, 3, 2, 1, 0, 0, 0, 0, 0, 0];
+  const calls = [];
+  for (viewportWidth of [320, 1440]) {
+    const nodes = collectNodes(components.LeadMeetingPerformanceSection({
+      clientMetrics: [], meetingMetrics: [], meetingCounts: [83,73,57,36,17,6,1,1,0,0],
+      outsideMeetingCounts: outsideCounts,
+      onOpenList: (id, selection) => calls.push({ id, selection }),
+    }));
+    const badges = nodes.filter(node => node.props.testID?.startsWith('meeting-outside-count-'));
+    assert.equal(badges.length, 4);
+    assert.deepEqual(badges.map(node => node.props.children), [5,3,2,1]);
+    const outsideBars=nodes.filter(node => node.props.testID?.startsWith('meeting-outside-bar-'));
+    assert.equal(outsideBars.length,4);
+    const firstHeight=outsideBars[0].props.style.find(style=>typeof style?.height==='number').height;
+    assert.equal(firstHeight, ((viewportWidth<768?100:120)-24)*5/100);
+    assert.equal(nodes.find(node=>node.props.testID==='meeting-active-count-1').props.children,78);
+    const activeBar=nodes.find(node=>node.props.testID==='meeting-active-bar-1');
+    assert.equal(activeBar.props.style.find(style=>typeof style?.height==='number').height,((viewportWidth<768?100:120)-24)*78/100);
+    assert.ok(nodes.some(node => node.props.children === 'Outside active prospects'));
+    const bars=nodes.filter(node => node.type==='Pressable' && node.props.accessibilityLabel?.includes(' meeting,'));
+    assert.equal(bars.length,10);
+    bars[0].props.onPress();
+    assert.deepEqual(calls.at(-1), {id:'meeting-number-list', selection:{meetingNumber:1}});
+  }
 });

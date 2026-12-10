@@ -26,11 +26,11 @@ export function ClientConductedMeetingListScreen({ list, employeeCode, initialPe
       const date = meeting.meetingDate?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
       if (!frequency && !date) return [];
       const item = toConductedMeetingListItem(meeting, 'thisMonth', frequency
-        ? `${meetingNumber} meetings conducted`
+        ? `At least ${meetingNumber} meetings conducted`
         : formatter.format(new Date(`${date}T12:00:00`)));
       return [{ ...item, mobileNumber: meeting.mobileNumber,
         detailsTask: meeting.clientCode ? mapClientBaseToSalesTask(source.clients.find(client => client.clientCode === meeting.clientCode) ?? { clientCode: meeting.clientCode, clientName: meeting.clientName, mobileNumber: meeting.mobileNumber }, 0) : undefined,
-        ...(frequency ? { id: meeting.clientCode ?? item.id, secondaryText: `${meetingNumber} meetings conducted` } : {}),
+        ...(frequency ? { id: meeting.clientCode ?? item.id, secondaryText: `At least ${meetingNumber} meetings conducted` } : {}),
       }];
     });
   }, [source.meetings, source.clients, employeeCode, list.id, meetingNumber]);

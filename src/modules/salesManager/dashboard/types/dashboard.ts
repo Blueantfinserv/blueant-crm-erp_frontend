@@ -71,12 +71,14 @@ export type SalesActivityCard = SalesSummaryCard | QuickActionsCard;
 export type DashboardListPeriod = 'today' | 'thisWeek' | 'thisMonth' | 'lastMonth';
 
 export type DashboardListSelection = {
+  contactCycle?: { periodIndex: number; year: number; metric: import('../../../../screens/dashboard/clientContactCycles').ContactCycleMetric };
   period?: DashboardListPeriod;
   meetingNumber?: number;
   meetingStatusCategory?: 'twice' | 'once' | 'notMet' | 'visitedNotMet';
 };
 
 export interface DashboardListItem {
+  historyBadge?: { label: string; reason: string };
   detailsTask?: import('../../tasks/types/tasks').SalesTask;
   id: string;
   primaryText: string;
@@ -89,7 +91,7 @@ export interface DashboardListItem {
 }
 
 export interface DashboardListCard {
-  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list' | 'meeting-status-list' | 'other-meeting-list';
+  id: 'lead-collected-list' | 'meeting-done-list' | 'client-created-list' | 'pending-document-list' | 'meeting-number-list' | 'meeting-status-list' | 'other-meeting-list' | 'client-contact-cycle-list';
   title: string;
   icon: TodayOverviewIconName;
   accentColor: string;

@@ -148,7 +148,8 @@ export const getLeadsByCompletedMeetingCount = (
   });
 
   return [...meetingsByLead.values()]
-    .filter((meetings) => meetings.length === completedMeetingCount)
+    // A lead reaching meeting N also belongs to every earlier meeting bar.
+    .filter((meetings) => completedMeetingCount > 0 && meetings.length >= completedMeetingCount)
     .map((meetings) => meetings.reduce((latest, meeting) => (
       String(meeting.meetingDate ?? '') > String(latest.meetingDate ?? '') ? meeting : latest
     )));
@@ -170,7 +171,7 @@ export const getClientsByConductedMeetingCount = (records: readonly ConductedMee
     group.push(meeting);
     groups.set(key, group);
   });
-  return [...groups.values()].filter(group => group.length === count).map(group =>
+  return [...groups.values()].filter(group => count > 0 && group.length >= count).map(group =>
     group.reduce((latest, meeting) => String(meeting.meetingDate ?? '') > String(latest.meetingDate ?? '') ? meeting : latest));
 };
 

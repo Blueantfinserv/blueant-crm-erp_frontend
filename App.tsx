@@ -31,6 +31,7 @@ import { ComingSoon } from './src/components/ComingSoon';
 import { DashboardListScreen } from './src/modules/salesManager/dashboard/components/DashboardListScreen';
 import { dashboardListsData, meetingStatusListCard, otherMeetingListCard } from './src/modules/salesManager/dashboard/mock/dashboardListsData';
 import { OtherMeetingsListScreen } from './src/screens/dashboard/OtherMeetingsListScreen';
+import { ClientContactCycleListScreen } from './src/screens/dashboard/ClientContactCycleListScreen';
 import { ClientConductedMeetingListScreen } from './src/screens/dashboard/ClientConductedMeetingListScreen';
 import { ClientMeetingStatusListScreen } from './src/screens/dashboard/ClientMeetingStatusListScreen';
 import { meetingNumberListData } from './src/modules/salesManager/dashboard/mock/meetingNumberListData';
@@ -555,7 +556,9 @@ function AppShell() {
           { salesMenu: true, scrollable: experience !== 'SALES_COORDINATOR' && experience !== 'CRM_ONBOARDING' }
         );
       case 'dashboard-list': {
-        const selectedList = selectedDashboardListId === 'meeting-number-list'
+        const selectedList = selectedDashboardListId === 'client-contact-cycle-list'
+          ? { ...meetingNumberListData, id: 'client-contact-cycle-list' as const }
+          : selectedDashboardListId === 'meeting-number-list'
           ? meetingNumberListData
           : selectedDashboardListId === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory
             ? meetingStatusListCard(selectedDashboardListSelection.meetingStatusCategory)
@@ -565,7 +568,11 @@ function AppShell() {
         }
 
         return renderShell(
-          selectedList.id === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory && (auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR')
+          selectedList.id === 'client-contact-cycle-list' && selectedDashboardListSelection?.contactCycle
+            ? <ClientContactCycleListScreen key={JSON.stringify(selectedDashboardListSelection.contactCycle)}
+                selection={selectedDashboardListSelection.contactCycle} employeeCode={auth.user?.employeeId} onBack={goBack}
+                onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }} />
+            : selectedList.id === 'meeting-status-list' && selectedDashboardListSelection?.meetingStatusCategory && (auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR')
             ? <ClientMeetingStatusListScreen employeeCode={auth.user?.employeeId} category={selectedDashboardListSelection.meetingStatusCategory} onBack={backFromMeetingStatusList} />
             : (selectedList.id === 'meeting-done-list' || selectedList.id === 'meeting-number-list') && (auth.user?.role === 'RELATIONSHIP_MANAGER' || auth.user?.role === 'SALES_COORDINATOR')
               ? <ClientConductedMeetingListScreen
