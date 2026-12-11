@@ -57,12 +57,12 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
         style={[styles.progressChart, showSecondCoverageGraph && styles.pairedProgressChart, mobilePair && styles.mobileProgressChart]}>
         <Svg width="100%" height="100%" viewBox="0 -20 200 120" accessible={false}>
           <Defs>
-            {[{ key: 'track', color: '#E4D4BC' }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#0D9488' }].map(gradient => (
+            {[{ key: 'track', color: '#CBD5E1' }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#F97316' }].map(gradient => (
               <RadialGradient key={gradient.key} id={`${id}-${gradient.key}`} gradientUnits="userSpaceOnUse" cx={100} cy={84} r={80}>
                 <Stop offset="0%" stopColor={gradient.color} stopOpacity={0} />
                 <Stop offset="45%" stopColor={gradient.color} stopOpacity={0} />
-                <Stop offset="70%" stopColor={gradient.color} stopOpacity={0.18} />
-                <Stop offset="100%" stopColor={gradient.color} stopOpacity={0.9} />
+                <Stop offset="70%" stopColor={gradient.color} stopOpacity={gradient.key === 'track' ? 0.01 : gradient.key === 'expected' ? 0.14 : 0.16} />
+                <Stop offset="100%" stopColor={gradient.color} stopOpacity={gradient.key === 'track' ? 0.05 : gradient.key === 'expected' ? 0.78 : 0.9} />
               </RadialGradient>
             ))}
           </Defs>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   metricHeading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   metricLabel: { fontSize: 10, lineHeight: 12, fontWeight: '600', color: '#52627C', flexShrink: 1 },
   metricValue: { fontSize: 20, lineHeight: 24, fontWeight: '800', letterSpacing: -0.7 },
-  coverage: { flexGrow: 1, flexBasis: 74, minHeight: 74, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F9FC', borderWidth: 1, borderColor: '#DFE7F1', borderLeftWidth: 4, borderLeftColor: '#0D9488', borderRightWidth: 4, borderRightColor: '#8754F7', borderRadius: 11, overflow: 'hidden' },
+  coverage: { flexGrow: 1, flexBasis: 74, minHeight: 74, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F9FC', borderWidth: 1, borderColor: '#DFE7F1', borderLeftWidth: 4, borderLeftColor: '#F97316', borderRightWidth: 4, borderRightColor: '#8B5CF6', borderRadius: 11, overflow: 'hidden' },
   decoration: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   progressArea: { position: 'absolute', left: 0, right: '50%', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   firstPairedArea: { left: '2%', right: '58%' },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   mobileVerticalTabs: { paddingVertical: 24 },
   centerPicker: { position: 'absolute', left: '40%', top: 8, bottom: 8, width: '20%', alignItems: 'center', justifyContent: 'center' },
   periodRail: { maxWidth: 128, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
-  railSelection: { left: 2, right: 2, borderRadius: 7, backgroundColor: '#E8EDF6', borderLeftWidth: 3, borderLeftColor: '#0D9488' },
+  railSelection: { left: 2, right: 2, borderRadius: 7, backgroundColor: '#E8EDF6', borderLeftWidth: 3, borderLeftColor: '#F97316' },
   railText: { fontSize: 9, color: '#94A3B8' },
   selectedRailText: { color: '#172B4D', fontWeight: '800' },
   periodArrow: { width: '100%', maxWidth: 80, height: 16, alignItems: 'center', justifyContent: 'center' },
