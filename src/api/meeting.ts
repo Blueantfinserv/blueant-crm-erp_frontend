@@ -4,6 +4,7 @@ import type { ActiveMeetingResponse, ApiResponse, CancelMeetingRequest, MeetingD
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
 export type SalesHierarchyMember = { employeeId?: number; employeeCode?: string; employeeName?: string; roleCode?: string };
+export type SalesDashboardSummary = { teamMetrics?: { totalLeads?: number } };
 export class MeetingApiError extends Error { constructor(message: string, public code: string) { super(message); this.name = 'MeetingApiError'; } }
 const messageOf = (value: unknown) => typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string' ? value.message : null;
 
@@ -47,6 +48,7 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
 
 export const meetingApi = {
   getSalesTeamMembers: (signal?: AbortSignal) => call<SalesHierarchyMember[]>('/v1/meetings/dashboard/member-performance', { ...json({}), signal }),
+  getSalesDashboardSummary: (signal?: AbortSignal) => call<SalesDashboardSummary>('/v1/meetings/dashboard/summary', { ...json({ smOnly: true }), signal }),
   getMeetings: (query = '', signal?: AbortSignal) => call<MeetingResponse[]>(`/v1/meetings${query}`, { signal }),
   getMeeting: (code: string, signal?: AbortSignal) => call<MeetingDetail>(`/v1/meetings/${codePath(code)}`, { signal }),
   submitWorkflowUpdate: (code: string, body: MeetingWorkflowRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/workflow-update`, json(body)),
