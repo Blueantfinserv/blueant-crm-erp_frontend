@@ -108,7 +108,7 @@ export const loadAssignedLeadHistoryExport = async (
       return meetings.sort((a, b) => (a.meetingDate ?? '9999').localeCompare(b.meetingDate ?? '9999')
         || (a.meetingNumber ?? 0) - (b.meetingNumber ?? 0) || String(a.meetingCode ?? a.id).localeCompare(String(b.meetingCode ?? b.id)));
     };
-    await Promise.all(Array.from({ length: Math.min(4, selected.length) }, async () => {
+    await Promise.all(Array.from({ length: Math.min(50, selected.length) }, async () => {
       while (!failed && next < selected.length) {
         const index = next++;
         try {

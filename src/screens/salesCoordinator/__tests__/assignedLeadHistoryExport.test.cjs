@@ -59,7 +59,7 @@ test('exports all 705 selected leads and deduplicates repeated lead IDs without 
  const selected=Array.from({length:705},(_,i)=>({...lead,leadId:i,uniqueLeadId:'U'+i,clientName:'Client '+i}));
  selected.push({...selected[0],uniqueLeadId:'ALIAS',assignedAt:'2026-11-25',clientName:'Newest'});
  const output=await run(selected,reads({getHistory:async()=>{calls++;peak=Math.max(peak,++active);await new Promise(resolve=>setImmediate(resolve));active--;return{data:[]};}}),signal(),(done,total)=>progress.push([done,total]));
- assert.equal(output.rows.length,705);assert.equal(calls,705);assert.ok(peak<=4&&peak>1);assert.equal(output.rows[0][0],'Newest');assert.deepEqual(progress.at(-1),[705,705]);
+ assert.equal(output.rows.length,705);assert.equal(calls,705);assert.equal(peak,50);assert.equal(output.rows[0][0],'Newest');assert.deepEqual(progress.at(-1),[705,705]);
 });
 test('a failed history or detail request rejects the whole export and cancels remaining work',async()=>{
  let liveSignal;
