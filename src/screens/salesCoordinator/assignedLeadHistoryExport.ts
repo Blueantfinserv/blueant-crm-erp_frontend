@@ -119,13 +119,14 @@ export const loadAssignedLeadHistoryExport = async (
     }));
     check();
     const count = histories.reduce((max, history) => Math.max(max, history.length), 1);
-    const headers = ['Lead ID', 'Lead Name', 'Mobile Number', 'SM Name', ...Array.from({ length: count }, (_, index) => [`Meeting ${index + 1} Date`, `Meeting ${index + 1} Status`]).flat(), 'Lead Status', 'Speciality', 'Address', 'Location', 'Last Remark'];
+    const headers = ['Lead Name', 'Lead ID', 'Lead Number', 'Sales Person Name', 'Last Meeting Date', ...Array.from({ length: count }, (_, index) => [`Meeting ${index + 1} Conducted Date`, `Meeting ${index + 1} Status`]).flat(), 'Lead Status', 'Speciality', 'Address', 'Location', 'Last Remarks'];
     const rows = selected.map((lead, index) => {
       const lastRemark = [...histories[index]].reverse().map(meeting => meeting.remarks?.trim() || meeting.meetingRemarks?.trim() || meeting.discussion?.trim()).find(Boolean) || lead.remarks || '';
-      return [lead.leadId == null ? '' : String(lead.leadId), lead.clientName ?? '', lead.mobileNumber ?? '', lead.assignedEmployeeName ?? '',
+      const lastMeetingDate = [...histories[index]].reverse().find(meeting => status(meeting) === 'Conducted' && meeting.meetingDate)?.meetingDate ?? '';
+      return [lead.clientName ?? '', lead.leadId == null ? '' : String(lead.leadId), lead.mobileNumber ?? '', lead.assignedEmployeeName ?? '', lastMeetingDate,
       ...Array.from({ length: count }, (_, column) => {
         const meeting = histories[index][column];
-        return meeting ? [meeting.meetingDate ?? '', status(meeting)!] : ['', ''];
+        return meeting ? [status(meeting) === 'Conducted' ? meeting.meetingDate ?? '' : '', status(meeting)!] : ['', ''];
       }).flat(), lead.leadStatus?.replace(/_/g, ' ') ?? '',
       lead.speciality ?? '', lead.clinicAddress ?? '', lead.location ?? '', lastRemark];
     });

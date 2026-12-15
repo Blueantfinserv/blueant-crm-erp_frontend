@@ -2,7 +2,7 @@ import { BusinessGeneratedListScreen } from './src/screens/dashboard/BusinessGen
 import type { BusinessEntry, BusinessPeriod } from './src/screens/dashboard/businessGenerated';
 import type { Tab as CoordinatorTab } from './src/screens/salesCoordinator/coordinatorTypes';
 import { TABS as COORDINATOR_TABS } from './src/screens/salesCoordinator/coordinatorConstants';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, SafeAreaView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { en, registerTranslation } from 'react-native-paper-dates';
@@ -296,6 +296,23 @@ function AppShell() {
     setScreen(next);
   };
 
+  const returnToDashboard = useCallback(() => {
+    screenHistory.current = [];
+    setMessage(null);
+    setActiveModule('sales');
+    setActiveTab('dashboard');
+    setCoordinatorTab('today');
+    setCrmTab('assign');
+    setBusinessSelection(null);
+    setSelectedDashboardListId(null);
+    setSelectedDashboardListSelection(null);
+    setSelectedSalesTask(null);
+    setLeadForm(null);
+    setClientMeetingTask(null);
+    setLegalPage(null);
+    setScreen('dashboard');
+  }, []);
+
   const goBack = () => {
     setMessage(null);
     const previous = screenHistory.current.pop();
@@ -426,6 +443,7 @@ function AppShell() {
     } = {}) => (
       <ErpShell
         currentDate={currentDate}
+        onLogoPress={returnToDashboard}
         {...(!options.bare ? {
           tabs: options.headerOnly ? [] : topTabs,
           activeTab,

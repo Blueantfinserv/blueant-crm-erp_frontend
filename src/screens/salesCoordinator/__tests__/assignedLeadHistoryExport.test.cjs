@@ -8,42 +8,43 @@ const lead={leadId:1,leadCode:'LEAD-1',uniqueLeadId:'UNIQUE-1',clientName:'Dr Ex
 const meeting=(code,date='2026-11-01',more={})=>({meetingCode:code,meetingDate:date,meetingConducted:'CONDUCTED',...more});
 const reads=(overrides={})=>({scope:()=> 'A',getHistory:async()=>({data:[]}),getMeeting:async()=>{throw Error('Unexpected detail read');},...overrides});
 const signal=()=>new AbortController().signal;
-const extraHeaders=['Speciality','Address','Location','Last Remark'];
+const extraHeaders=['Speciality','Address','Location','Last Remarks'];
 test('five historical meetings produce date/status pairs in chronological order and retain the current Lead Status with additional lead details',async()=>{
  const source=[meeting('M5','2026-11-05'),meeting('M1'),meeting('M3','2026-11-03'),meeting('M2','2026-11-02'),meeting('M4','2026-11-04')];
  const before=structuredClone(source),output=await run([lead],reads({getHistory:async id=>{assert.equal(id,'UNIQUE-1');return{data:source};}}),signal());
- assert.deepEqual(output.headers,['Lead ID','Lead Name','Mobile Number','SM Name',...Array.from({length:5},(_,i)=>[`Meeting ${i+1} Date`,`Meeting ${i+1} Status`]).flat(),'Lead Status',...extraHeaders]);
- assert.deepEqual(output.rows[0],['1','Dr Example','','Tejprakash Sharma',...Array.from({length:5},(_,i)=>[`2026-11-0${i+1}`,'Conducted']).flat(),'WORK IN PROGRESS',...Array(4).fill('')]);
+ assert.deepEqual(output.headers,['Lead Name','Lead ID','Lead Number','Sales Person Name','Last Meeting Date',...Array.from({length:5},(_,i)=>[`Meeting ${i+1} Conducted Date`,`Meeting ${i+1} Status`]).flat(),'Lead Status',...extraHeaders]);
+ assert.deepEqual(output.rows[0],['Dr Example','1','','Tejprakash Sharma','2026-11-05',...Array.from({length:5},(_,i)=>[`2026-11-0${i+1}`,'Conducted']).flat(),'WORK IN PROGRESS',...Array(4).fill('')]);
  assert.deepEqual(source,before);
 });
 test('different meeting counts keep one row per lead, rectangular columns and blank cells for zero meetings',async()=>{
  const selected=[lead,{leadId:2,clientName:'No meetings'},{leadId:3,clientName:'One meeting'}];
  const output=await run(selected,reads({getHistory:async id=>({data:id==='UNIQUE-1'?[meeting('M1'),meeting('M2')]:id==='3'?[meeting('M3')]:[]})}),signal());
- assert.equal(output.rows.length,3);assert.equal(output.headers.length,13);
- assert.ok(output.rows.every(row=>row.length===13));assert.deepEqual(output.rows[1],['2','No meetings','','','','','','',...Array(5).fill('')]);
- assert.deepEqual(output.rows[2].slice(6,8),['','']);
+ assert.equal(output.rows.length,3);assert.equal(output.headers.length,14);
+ assert.ok(output.rows.every(row=>row.length===14));assert.deepEqual(output.rows[1],['No meetings','2',...Array(12).fill('')]);
+ assert.deepEqual(output.rows[2].slice(7,9),['','']);
 });
-test('all meetings include future dates and scheduled/cancelled statuses without treating them as conducted',async()=>{
+test('scheduled/cancelled meetings retain status without inventing conducted dates',async()=>{
  const values=[meeting('A','2026-11-01',{meetingConducted:'NOT_CONDUCTED',meetingStatus:'COMPLETED'}),
   ...['SCHEDULED','RESCHEDULED','CANCELLED','NO_SHOW','NOT_CONDUCTED','COMPLETED'].map((meetingStatus,i)=>({meetingCode:'S'+i,meetingDate:'2030-01-0'+(i+1),meetingStatus}))];
  const output=await run([lead],reads({getHistory:async()=>({data:values})}),signal());
- assert.equal(output.rows[0].length,23);assert.equal(output.rows[0][5],'Not Conducted');
- assert.ok(output.rows[0].includes('2030-01-06'));assert.equal(output.rows[0][output.headers.indexOf('Meeting 7 Status')],'Conducted');
+ assert.equal(output.rows[0].length,24);assert.equal(output.rows[0][6],'Not Conducted');
+ assert.equal(output.rows[0][output.headers.indexOf('Last Meeting Date')],'2030-01-06');
+ assert.equal(output.rows[0][output.headers.indexOf('Meeting 2 Conducted Date')],'');assert.equal(output.rows[0][output.headers.indexOf('Meeting 7 Status')],'Conducted');
 });
 test('deduplicates meeting code and ID including bridged aliases; latest duplicate revision wins',async()=>{
  const history=[meeting('A'),{id:7,meetingDate:'2026-11-01',meetingStatus:'COMPLETED'},meeting('A','2026-11-01',{id:7}),
   meeting('B','2026-11-03',{updatedAt:'2026-11-03',meetingConducted:'NOT_CONDUCTED'}),meeting('B','2026-11-02',{updatedAt:'2026-11-02'})];
  const output=await run([lead],reads({getHistory:async()=>({data:history})}),signal());
- assert.equal(output.headers.length,13);assert.deepEqual(output.rows[0].slice(4,8),['2026-11-01','Conducted','2026-11-03','Not Conducted']);
+ assert.equal(output.headers.length,14);assert.deepEqual(output.rows[0].slice(5,9),['2026-11-01','Conducted','','Not Conducted']);
 });
 test('requests details only for absent date/status and validates the returned meeting identity',async()=>{
  const calls=[];
  const output=await run([lead],reads({getHistory:async()=>({data:[meeting('complete'),{meetingCode:'missing'}]}),getMeeting:async code=>{calls.push(code);return{data:meeting(code,'2026-11-02',{leadId:1})};}}),signal());
- assert.deepEqual(calls,['missing']);assert.equal(output.rows[0][6],'2026-11-02');
+ assert.deepEqual(calls,['missing']);assert.equal(output.rows[0][7],'2026-11-02');
  await assert.rejects(run([lead],reads({getHistory:async()=>({data:[{meetingCode:'missing'}]}),getMeeting:async()=>({data:meeting('OTHER')})}),signal()),/identity mismatch/);
 });
 test('null meeting dates remain blank; absent or invalid dates require confirmation',async()=>{
- const output=await run([lead],reads({getHistory:async()=>({data:[meeting('null',null)]})}),signal());assert.deepEqual(output.rows[0].slice(4,6),['','Conducted']);
+ const output=await run([lead],reads({getHistory:async()=>({data:[meeting('null',null)]})}),signal());assert.deepEqual(output.rows[0].slice(5,7),['','Conducted']);
  await assert.rejects(run([lead],reads({getHistory:async()=>({data:[meeting('invalid','2026-02-30')]}),getMeeting:async()=>({data:meeting('invalid','2026-02-30')})}),signal()),/cannot be confirmed/);
 });
 test('never joins leads using a shared mobile number, rejects conflicting history identities',async()=>{
@@ -58,7 +59,7 @@ test('exports all 705 selected leads and deduplicates repeated lead IDs without 
  const selected=Array.from({length:705},(_,i)=>({...lead,leadId:i,uniqueLeadId:'U'+i,clientName:'Client '+i}));
  selected.push({...selected[0],uniqueLeadId:'ALIAS',assignedAt:'2026-11-25',clientName:'Newest'});
  const output=await run(selected,reads({getHistory:async()=>{calls++;peak=Math.max(peak,++active);await new Promise(resolve=>setImmediate(resolve));active--;return{data:[]};}}),signal(),(done,total)=>progress.push([done,total]));
- assert.equal(output.rows.length,705);assert.equal(calls,705);assert.ok(peak<=4&&peak>1);assert.equal(output.rows[0][1],'Newest');assert.deepEqual(progress.at(-1),[705,705]);
+ assert.equal(output.rows.length,705);assert.equal(calls,705);assert.ok(peak<=4&&peak>1);assert.equal(output.rows[0][0],'Newest');assert.deepEqual(progress.at(-1),[705,705]);
 });
 test('a failed history or detail request rejects the whole export and cancels remaining work',async()=>{
  let liveSignal;
@@ -96,10 +97,21 @@ test('exports requested lead fields once and uses the latest available meeting r
  const row=Object.fromEntries(result.headers.map((key,index)=>[key,result.rows[0][index]]));
  assert.equal(row['Lead Name'],'Dr Example');
  assert.equal(row['Lead ID'],'1');
- assert.equal(row['Mobile Number'],'9876543210');
+ assert.equal(row['Lead Number'],'9876543210');
  assert.equal(row.Speciality,'Cardiology');assert.equal(row.Address,'Clinic address');assert.equal(row.Location,'Noida');
- assert.equal(row['Last Remark'],'Latest note');
- assert.equal(result.rows[1][result.headers.indexOf('Last Remark')],'Assignment note');
- for(const key of ['Lead ID','Lead Name','Mobile Number',...extraHeaders])assert.equal(result.headers.filter(header=>header===key).length,1);
+ assert.equal(row['Last Remarks'],'Latest note');
+ assert.equal(result.rows[1][result.headers.indexOf('Last Remarks')],'Assignment note');
+ for(const key of ['Lead ID','Lead Name','Lead Number',...extraHeaders])assert.equal(result.headers.filter(header=>header===key).length,1);
  assert.ok(result.rows.every(row=>row.length===result.headers.length));
+});
+test('exports all meeting columns beyond ten and last meeting excludes later un-conducted visits',async()=>{
+ const history=Array.from({length:12},(_,index)=>meeting('M'+index,`2026-12-${String(index+1).padStart(2,'0')}`));
+ history.push(meeting('SCHEDULED','2026-12-20',{meetingConducted:undefined,meetingStatus:'SCHEDULED'}));
+ const output=await run([lead],reads({getHistory:async()=>({data:history})}),signal());
+ const row=Object.fromEntries(output.headers.map((header,index)=>[header,output.rows[0][index]]));
+ assert.equal(row['Last Meeting Date'],'2026-12-12');
+ assert.equal(row['Meeting 12 Conducted Date'],'2026-12-12');
+ assert.equal(row['Meeting 13 Conducted Date'],'');
+ assert.equal(row['Meeting 13 Status'],'Not Conducted');
+ assert.equal(output.rows[0].length,output.headers.length);
 });

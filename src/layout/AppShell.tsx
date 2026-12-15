@@ -16,6 +16,7 @@ type Props = PropsWithChildren<{
   onNotificationsPress?: () => void;
   onProfilePress?: () => void;
   onLogout?: () => void;
+  onLogoPress?: () => void;
   modules: ModuleItem[];
   activeModule: ModuleKey;
   onModulePress: (module: ModuleItem) => void;
@@ -34,6 +35,7 @@ export function AppShell({
   onNotificationsPress,
   onProfilePress,
   onLogout,
+  onLogoPress,
   modules,
   activeModule,
   onModulePress,
@@ -59,6 +61,7 @@ export function AppShell({
           onNotificationsPress={onNotificationsPress}
           onProfilePress={onProfilePress}
           onLogout={onLogout}
+          onLogoPress={onLogoPress}
           user={user}
           hideNavigation={hideNavigation}
           salesPersonMenu={salesPersonMenu}

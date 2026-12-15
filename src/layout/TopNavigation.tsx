@@ -18,6 +18,7 @@ type Props = {
   onNotificationsPress?: () => void;
   onProfilePress?: () => void;
   onLogout?: () => void;
+  onLogoPress?: () => void;
   user?: AuthUser | null;
   hideNavigation?: boolean;
   salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean }[];
@@ -32,6 +33,7 @@ export function TopNavigation({
   onNotificationsPress,
   onProfilePress,
   onLogout,
+  onLogoPress,
   user,
   hideNavigation = false,
   salesPersonMenu,
@@ -54,6 +56,12 @@ export function TopNavigation({
     onProfilePress?.();
     closeMenu();
     setProfileVisible(true);
+  };
+
+  const handleLogoPress = () => {
+    closeMenu();
+    setProfileVisible(false);
+    onLogoPress?.();
   };
 
   const handleLogout = () => {
@@ -95,10 +103,10 @@ export function TopNavigation({
         </>
       ) : null}
 
-      <View style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Go to dashboard" onPress={handleLogoPress} disabled={!onLogoPress} style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
         <Image nativeID="blueant-app-logo" source={brandAsset} style={[styles.brandLogo, isCompact && styles.brandLogoCompact]} resizeMode="contain" />
         {!isCompact ? <Text style={styles.date}>{currentDate}</Text> : null}
-      </View>
+      </Pressable>
 
       {isCompact || usesSalesPersonMenu ? (
         <View style={styles.actions}>
