@@ -9,8 +9,8 @@ const snippets=parsed.statements.filter(node=>ts.isVariableStatement(node)&&node
 const compiled=ts.transpileModule(snippets.join('\n')+'\nexports.api={emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const element=(type,props)=>({type,props});
 const exportsObject={};
-new Function('exports','require','ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator','Picker','Field','Select','DateField','DocumentUploadField','styles',compiled)(
- exportsObject,()=>({jsx:element,jsxs:element,Fragment:'Fragment'}),'ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator',{Item:'PickerItem'},'Field','Select','DateField','DocumentUploadField',{}
+new Function('exports','require','ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator','Picker','Field','Select','DateField','DocumentUploadField','styles','useCrmStyles',compiled)(
+ exportsObject,()=>({jsx:element,jsxs:element,Fragment:'Fragment'}),'ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator',{Item:'PickerItem'},'Field','Select','DateField','DocumentUploadField',{},()=>({})
 );
 const {emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS}=exportsObject.api;
 const dirty=()=>({...emptyForm(),clientName:'Example Client',mobileNumber:'9876543210',clinicAddress:'Meeting address',panNumber:'ABCDE1234F',dateOfBirth:'1985-03-02',salesPersonEmployeeCode:'RM1',

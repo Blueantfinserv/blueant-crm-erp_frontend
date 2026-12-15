@@ -20,6 +20,7 @@ type Props = PropsWithChildren<{
   activeModule: ModuleKey;
   onModulePress: (module: ModuleItem) => void;
   showTabs?: boolean;
+  hideNavigation?: boolean;
   contentScrollable?: boolean;
   salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean }[];
   onSalesPersonMenuSelect?: (key: string) => void;
@@ -37,6 +38,7 @@ export function AppShell({
   activeModule,
   onModulePress,
   showTabs = true,
+  hideNavigation = false,
   contentScrollable = true,
   salesPersonMenu,
   onSalesPersonMenuSelect,
@@ -58,6 +60,7 @@ export function AppShell({
           onProfilePress={onProfilePress}
           onLogout={onLogout}
           user={user}
+          hideNavigation={hideNavigation}
           salesPersonMenu={salesPersonMenu}
           onSalesPersonMenuSelect={onSalesPersonMenuSelect}
         />

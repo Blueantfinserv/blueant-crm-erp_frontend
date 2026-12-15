@@ -9,7 +9,7 @@ export const BUSINESS_CATEGORIES = [
   { key: 'redeem', label: 'Redeem', color: '#DC2626' },
 ] as const;
 export type BusinessCategory = typeof BUSINESS_CATEGORIES[number]['key'];
-export type BusinessPeriod = 'Today' | 'This Week' | 'This Month';
+export type BusinessPeriod = 'WTD' | 'YTD';
 export type BusinessEntry = { id: string; date: string; category: BusinessCategory; amount: number | null; client: string; clientCode?: string; meetingCode: string };
 const normalize = (value?: string) => value?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
 const isDeduction = (category: BusinessCategory) => category === 'sipStop' || category === 'redeem';
@@ -54,9 +54,9 @@ export function businessEntries(records: readonly ClientMeetingVerificationRespo
   return result;
 }
 export function businessPeriodDates(period: BusinessPeriod, now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (period === 'This Week') start.setDate(start.getDate() - (start.getDay() + 6) % 7);
-  if (period === 'This Month') start.setDate(1);
+  const start = period === 'WTD'
+    ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7)
+    : new Date(now.getFullYear(), 0, 1);
   const dates: string[] = [];
   const end = businessDateKey(now);
   while (businessDateKey(start) <= end) {

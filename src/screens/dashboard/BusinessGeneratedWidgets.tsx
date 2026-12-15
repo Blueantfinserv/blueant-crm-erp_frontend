@@ -1,22 +1,22 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Trend } from '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
 import { Icon } from 'react-native-paper';
-import { BUSINESS_CATEGORIES, netTrendAmount, type BusinessPeriod } from './businessGenerated';
+import { BUSINESS_CATEGORIES, netTrendAmount, type BusinessEntry, type BusinessPeriod } from './businessGenerated';
 import type { BusinessGeneratedModel } from './useBusinessGenerated';
-import { businessTargets, type TargetRole } from './dashboardTargets';
+import { businessTargets, cumulativeBusinessTargets, type TargetRole } from './dashboardTargets';
 
 const money = (value: number) => `${value < 0 ? '-₹' : '₹'}${Math.abs(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const targetMoney = (value: number) => `\u20B9${value >= 100000 ? `${value / 100000}L` : `${value / 1000}K`}`;
+const targetMoney = (value: number | null) => value === null ? 'Unavailable' : `\u20B9${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const labelDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 function Status({ model }: { model: BusinessGeneratedModel }) {
   return model.error ? <Text accessibilityRole="alert" style={styles.error}>{model.error}</Text> : null;
 }
-export function BusinessGeneratedSummary({ model, role }: { model: BusinessGeneratedModel; role: TargetRole }) {
+export function BusinessGeneratedSummary({ model, role, onOpen }: { model: BusinessGeneratedModel; role: TargetRole; onOpen?: (period: BusinessPeriod, entries: BusinessEntry[]) => void }) {
   const { width } = useWindowDimensions();
-  const [selected, setSelected] = useState<BusinessPeriod | null>(null);
   const [amountCellWidth, setAmountCellWidth] = useState(0);
-  const detail = model.periods.find(item => item.period === selected);
+  const weekly = cumulativeBusinessTargets(role, model.entries);
+  const targetFor = (period: BusinessPeriod) => period === 'WTD' ? (model.ready ? weekly : { sip: null, lumpsum: null }) : businessTargets(role, period);
   return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
     <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color="#2563EB" size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
@@ -24,9 +24,9 @@ export function BusinessGeneratedSummary({ model, role }: { model: BusinessGener
       {model.periods.map(item => <Pressable key={item.period}
         style={({ pressed }) => [styles.amountCell, pressed && styles.amountCellPressed]}
         onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
-        disabled={!model.ready} onPress={() => setSelected(item.period)} accessibilityRole="button"
-        accessibilityLabel={`${item.period} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. SIP ${targetMoney(businessTargets(role, item.period).sip)}. Lumpsum ${targetMoney(businessTargets(role, item.period).lumpsum)}. Open transactions.`}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.periodLabel}>{item.period}</Text>
+        disabled={!model.ready} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
+        accessibilityLabel={`${item.label} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. SIP ${targetMoney(targetFor(item.period).sip)}. Lumpsum ${targetMoney(targetFor(item.period).lumpsum)}. Open transactions.`}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.periodLabel}>{item.label}</Text>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
           // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
           // width per bold glyph, including Indian grouping commas and decimals.
@@ -36,27 +36,16 @@ export function BusinessGeneratedSummary({ model, role }: { model: BusinessGener
         <View style={styles.targetBreakdown}>
           <View style={styles.targetRow}>
             <Text numberOfLines={1} style={styles.targetLabel}>SIP</Text>
-            <Text numberOfLines={1} style={styles.targetValue}>{targetMoney(businessTargets(role, item.period).sip)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).sip)}</Text>
           </View>
           <View style={styles.targetRow}>
             <Text numberOfLines={1} style={styles.targetLabel}>Lumpsum</Text>
-            <Text numberOfLines={1} style={styles.targetValue}>{targetMoney(businessTargets(role, item.period).lumpsum)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).lumpsum)}</Text>
           </View>
         </View>
       </Pressable>)}
     </View>
-    <Modal visible={selected !== null} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
-      <View style={styles.backdrop}><View style={styles.dialog}>
-        <View style={styles.heading}><View><Text style={styles.title}>{detail?.period} · Net Business</Text><Text style={styles.netAmount}>{detail?.complete ? money(detail.amount) : '—'}</Text></View><Pressable accessibilityRole="button" onPress={() => setSelected(null)}><Text style={styles.refresh}>Close</Text></Pressable></View>
-        <ScrollView style={{ maxHeight: 430 }}>{detail?.entries.length ? detail.entries.map(row => {
-          const category = BUSINESS_CATEGORIES.find(item => item.key === row.category);
-          return <View key={row.id} style={styles.transaction}>
-            <View style={{ flex: 1 }}><Text style={styles.category}>{row.client}</Text><Text style={styles.note}>{category?.label ?? row.category} · {labelDate(row.date)} · {row.meetingCode}</Text></View>
-            <Text style={[styles.category, { color: row.amount !== null && row.amount < 0 ? '#DC2626' : '#17233C' }]}>{row.amount === null ? 'Amount not provided' : money(row.amount)}</Text>
-          </View>;
-        }) : <Text style={styles.note}>No transactions in this period.</Text>}</ScrollView>
-      </View></View>
-    </Modal>
+
   </View>;
 }
 export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: BusinessGeneratedModel; kind?: 'business' | 'sip' }) {

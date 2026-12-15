@@ -24,7 +24,14 @@ import type { ClientProfileResponse, ClientRegistrationRequest, CrmAssignmentTar
 import { theme } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeProvider';
 
-type CrmTab = 'today' | 'assignClients' | 'assignedClients' | 'assign' | 'assigned';
+export type CrmTab = 'assignClients' | 'assignedClients' | 'assign' | 'assigned';
+export const CRM_TABS: readonly { key: CrmTab; label: string; icon: string }[] = [
+  { key: 'assignClients', label: 'Assign Clients', icon: 'account-plus-outline' },
+  { key: 'assignedClients', label: 'Assigned Clients', icon: 'account-arrow-right-outline' },
+  { key: 'assign', label: 'Assign Leads', icon: 'account-plus-outline' },
+  { key: 'assigned', label: 'Assigned Leads', icon: 'account-arrow-right-outline' },
+];
+
 type ClientFormSection = 'basic' | 'personal' | 'source' | 'investment' | 'family' | 'nominee' | 'documents' | 'assignment';
 type CrmAssignForm = {
   clientName: string; mobileNumber: string; location: string; clinicAddress: string;
@@ -214,9 +221,13 @@ const loadCrmAssignedLeads = async (targets: readonly CrmAssignmentTarget[]): Pr
     });
 };
 
-export function CrmOnboardingScreen() {
+export function CrmOnboardingScreen({ activeTab, onTabChange }: { activeTab?: CrmTab; onTabChange?: (tab: CrmTab) => void } = {}) {
+  const styles = useCrmStyles();
   const { isDark } = useAppTheme();
-  const [tab, setTab] = useState<CrmTab>('assign');
+  const mobile = useWindowDimensions().width < 768;
+  const [localTab, setLocalTab] = useState<CrmTab>('assign');
+  const tab = activeTab ?? localTab;
+  const setTab = (next: CrmTab) => { setLocalTab(next); onTabChange?.(next); };
   const [clientSection, setClientSection] = useState<ClientFormSection>('basic');
   const [form, setForm] = useState<CrmAssignForm>(emptyForm);
   const [clientForm, setClientForm] = useState<CrmAssignForm>(emptyForm);
@@ -551,17 +562,13 @@ export function CrmOnboardingScreen() {
 
   return <View style={styles.page}>
     <View style={styles.topBar}>
-      <View style={styles.tabs}>
-        <TabButton active={tab === 'today'} label="Today Meetings" icon="calendar-check-outline" dark={isDark} onPress={() => setTab('today')} />
-        <TabButton active={tab === 'assignClients'} label="Assign Clients" icon="account-plus-outline" dark={isDark} onPress={() => setTab('assignClients')} />
-        <TabButton active={tab === 'assignedClients'} label="Assigned Clients" icon="account-arrow-right-outline" dark={isDark} onPress={() => setTab('assignedClients')} />
-        <TabButton active={tab === 'assign'} label="Assign Leads" icon="account-plus-outline" dark={isDark} onPress={() => setTab('assign')} />
-        <TabButton active={tab === 'assigned'} label="Assigned Leads" icon="account-arrow-right-outline" dark={isDark} onPress={() => setTab('assigned')} />
-      </View>
+      {mobile ? <Text style={{ flex: 1, color: '#28447F', fontSize: 13, fontWeight: '800', paddingHorizontal: 8 }}>{CRM_TABS.find(item => item.key === tab)?.label}</Text> : <View style={styles.tabs}>
+        {CRM_TABS.map(item => <TabButton key={item.key} active={tab === item.key} label={item.label} icon={item.icon} dark={isDark} onPress={() => setTab(item.key)} />)}
+      </View>}
       <Pressable disabled={refreshing || assigning} onPress={() => void sync()} style={({ pressed }) => [styles.syncButton, (refreshing || assigning) && styles.disabled, pressed && styles.pressed]}>{refreshing ? <ActivityIndicator size="small" color="#3156C8" /> : <Icon source="refresh" size={18} color="#3156C8" />}<Text style={styles.syncText}>{refreshing ? 'Syncing...' : 'Sync data'}</Text></Pressable>
     </View>
     <View style={styles.panel}>
-      <View style={[styles.panelHeading, (tab === 'assigned' || tab === 'assignedClients') && styles.panelHeadingWithFilters]}><View><Text style={styles.panelTitle}>{tab === 'assign' ? 'Assign Leads' : tab === 'assigned' ? 'Assigned Leads' : tab === 'assignClients' ? 'Assign Clients' : tab === 'assignedClients' ? 'Assigned Clients' : 'Today Meetings'}</Text><Text style={styles.panelSubtitle}>{tab === 'assign' ? 'Create a physical lead and assign it only to an RM or SC.' : tab === 'assigned' ? `Showing ${assignedLeads.filter((lead) => matchesAssignmentFilters({ name: lead.clientName, mobile: lead.mobileNumber, assignedTo: lead.assignedEmployeeName, role: lead.assignedEmployeeRole, assignedAt: lead.assignedAt }, leadFilters)).length} of ${assignedLeads.length} assigned leads` : tab === 'assignClients' ? 'Assign an existing client to a Relationship Manager or Sales Coordinator.' : tab === 'assignedClients' ? clientCountLabel : ' '}</Text></View>{tab === 'assigned' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}><AssignmentHeaderFilters items={assignedLeads.map((lead) => ({ name: lead.clientName, mobile: lead.mobileNumber, assignedTo: lead.assignedEmployeeName, role: lead.assignedEmployeeRole, assignedAt: lead.assignedAt }))} targets={assignmentTargets} filters={leadFilters} onChange={setLeadFilters} label="leads" /><Pressable accessibilityRole="button" accessibilityLabel="Export assigned leads to Excel" disabled={exportingLeads} onPress={() => void exportCrmAssignedLeads()} style={[pcHistoryStyles.assignedExportButton, exportingLeads && styles.disabled]}>{exportingLeads ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="file-excel-outline" size={18} color="#FFFFFF" />}</Pressable></View> : tab === 'assignedClients' ? <AssignmentHeaderFilters items={resolvedAssignedClients.map((client) => ({ name: client.clientName, mobile: client.panNumber, assignedTo: client.assignedEmployeeName, role: client.assignedEmployeeRole, assignedAt: client.assignedAt }))} targets={assignedClientTargets} filters={clientFilters} onChange={setClientFilters} label="clients" /> : null}</View>
+      <View style={[styles.panelHeading, (tab === 'assigned' || tab === 'assignedClients') && styles.panelHeadingWithFilters]}><View><Text style={styles.panelTitle}>{tab === 'assign' ? 'Assign Leads' : tab === 'assigned' ? 'Assigned Leads' : tab === 'assignClients' ? 'Assign Clients' : 'Assigned Clients'}</Text><Text style={styles.panelSubtitle}>{tab === 'assign' ? 'Create a physical lead and assign it only to an RM or SC.' : tab === 'assigned' ? `Showing ${assignedLeads.filter((lead) => matchesAssignmentFilters({ name: lead.clientName, mobile: lead.mobileNumber, assignedTo: lead.assignedEmployeeName, role: lead.assignedEmployeeRole, assignedAt: lead.assignedAt }, leadFilters)).length} of ${assignedLeads.length} assigned leads` : tab === 'assignClients' ? 'Assign an existing client to a Relationship Manager or Sales Coordinator.' : tab === 'assignedClients' ? clientCountLabel : ' '}</Text></View>{tab === 'assigned' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}><AssignmentHeaderFilters items={assignedLeads.map((lead) => ({ name: lead.clientName, mobile: lead.mobileNumber, assignedTo: lead.assignedEmployeeName, role: lead.assignedEmployeeRole, assignedAt: lead.assignedAt }))} targets={assignmentTargets} filters={leadFilters} onChange={setLeadFilters} label="leads" /><Pressable accessibilityRole="button" accessibilityLabel="Export assigned leads to Excel" disabled={exportingLeads} onPress={() => void exportCrmAssignedLeads()} style={[pcHistoryStyles.assignedExportButton, exportingLeads && styles.disabled]}>{exportingLeads ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="file-excel-outline" size={18} color="#FFFFFF" />}</Pressable></View> : tab === 'assignedClients' ? <AssignmentHeaderFilters items={resolvedAssignedClients.map((client) => ({ name: client.clientName, mobile: client.panNumber, assignedTo: client.assignedEmployeeName, role: client.assignedEmployeeRole, assignedAt: client.assignedAt }))} targets={assignedClientTargets} filters={clientFilters} onChange={setClientFilters} label="clients" /> : null}</View>
       {tab === 'assigned' && exportingLeads ? <Text accessibilityLiveRegion="polite" style={{ paddingHorizontal: 16, paddingVertical: 8, color: '#3156C8', fontSize: 12 }}>Preparing Excel export from available CRM data?</Text> : null}
       {tab === 'assigned' && leadExportError ? <Text accessibilityRole="alert" style={{ paddingHorizontal: 16, paddingVertical: 8, color: '#B91C1C', fontSize: 12 }}>{leadExportError}</Text> : null}
       {tab === 'assignClients' ? <ClientFormSubheader active={clientSection} dark={isDark} onChange={setClientSection} /> : null}
@@ -584,16 +591,22 @@ export function CrmOnboardingScreen() {
 }
 
 function TabButton({ active, label, icon, dark, onPress }: { active: boolean; label: string; icon: string; dark: boolean; onPress: () => void }) {
+  const styles = useCrmStyles();
   return <Pressable onPress={onPress} style={({ pressed }) => [styles.tab, active && styles.tabActive, pressed && styles.pressed]}><View style={[styles.tabIcon, active && styles.tabIconActive]}><Icon source={icon} size={14} color={active ? '#FFFFFF' : '#B45309'} /></View><Text style={[styles.tabText, active && styles.tabTextActive, dark && styles.darkModeBlackText]}>{label}</Text></Pressable>;
 }
 
 function ClientFormSubheader({ active, dark, onChange }: { active: ClientFormSection; dark: boolean; onChange: (section: ClientFormSection) => void }) {
+  const styles = useCrmStyles();
+  const mobile = useWindowDimensions().width < 768;
   const progress = useRef(new Animated.Value(CLIENT_FORM_SECTIONS.findIndex((section) => section.key === active))).current;
   const [width, setWidth] = useState(0);
   const activeIndex = CLIENT_FORM_SECTIONS.findIndex((section) => section.key === active);
   useEffect(() => { Animated.timing(progress, { toValue: activeIndex, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [activeIndex, progress]);
   const itemWidth = Math.max(0, width - 8) / CLIENT_FORM_SECTIONS.length;
   const translateX = progress.interpolate({ inputRange: CLIENT_FORM_SECTIONS.map((_, index) => index), outputRange: CLIENT_FORM_SECTIONS.map((_, index) => itemWidth * index) });
+  if (mobile) return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ padding: 8, gap: 6 }}>
+    {CLIENT_FORM_SECTIONS.map(section => <Pressable key={section.key} accessibilityRole="tab" accessibilityState={{ selected: active === section.key }} onPress={() => onChange(section.key)} style={{ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 9, backgroundColor: active === section.key ? '#4F46E5' : '#F1F5F9' }}><Text style={{ color: active === section.key ? '#FFFFFF' : '#475569', fontSize: 12, fontWeight: '700' }}>{section.label}</Text></Pressable>)}
+  </ScrollView>;
   return <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.clientSectionBar}>
     {width > 0 ? <Animated.View pointerEvents="none" style={[styles.clientSectionIndicator, { width: itemWidth, transform: [{ translateX }] }]} /> : null}
     {CLIENT_FORM_SECTIONS.map((section) => <Pressable key={section.key} onPress={() => onChange(section.key)} style={styles.clientSectionTab}><Text numberOfLines={1} style={[styles.clientSectionText, active === section.key && styles.clientSectionTextActive, dark && styles.clientSectionTextDark]}>{section.label}</Text></Pressable>)}
@@ -602,6 +615,7 @@ function ClientFormSubheader({ active, dark, onChange }: { active: ClientFormSec
 
 
 function AssignForm({ form, targets, selectedTarget, assigning, canSubmit, message, dark, kind = 'Lead', section = 'basic', onChange, onValidateSection, onSubmit }: { form: CrmAssignForm; targets: readonly CrmAssignmentTarget[]; selectedTarget?: CrmAssignmentTarget; assigning: boolean; canSubmit: boolean; message: { type: 'success' | 'error'; text: string } | null; dark: boolean; kind?: 'Lead' | 'Client'; section?: ClientFormSection; onChange: (next: Partial<CrmAssignForm>) => void; onValidateSection?: () => boolean; onSubmit: () => void }) {
+  const styles = useCrmStyles();
   if (kind === 'Client') form = sanitizeClientAssignmentForm(form);
   const sectionIntro = kind === 'Client' ? CLIENT_SECTION_INTRO[section] : { title: 'Lead Information', subtitle: 'Enter lead details, meeting preference, assignment date and RM/SC employee code.' };
   const fields: readonly { key: keyof CrmAssignForm; label: string; placeholder: string }[] = [
@@ -655,9 +669,11 @@ function AssignForm({ form, targets, selectedTarget, assigning, canSubmit, messa
   </ScrollView>;
 }
 
-function Field({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) { return <View style={[styles.field, wide && styles.fullWidthField]}><Text style={styles.label}>{label}</Text>{children}</View>; }
+function Field({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  const styles = useCrmStyles(); return <View style={[styles.field, wide && styles.fullWidthField]}><Text style={styles.label}>{label}</Text>{children}</View>; }
 function Select({ value, onChange, disabled, children }: { value: string; onChange: (value: string) => void; disabled?: boolean; children: React.ReactNode }) { return <View style={styles.selectShell}><Picker selectedValue={value} onValueChange={(value) => onChange(String(value))} enabled={!disabled} style={styles.select}>{children}</Picker></View>; }
 function DocumentUploadField({ disabled = false, label, documentReference, documentName, documentType, onUploaded, onCancel }: { disabled?: boolean; label: string; documentReference: string; documentName: string; documentType: ClientDocumentType; onUploaded: (documentReference: string, documentName: string) => void; onCancel: () => void }) {
+  const styles = useCrmStyles();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chooseAndUpload = async () => {
@@ -720,6 +736,7 @@ function WheelColumn({ label, values, selected, display, onSelect }: { label: st
 }
 
 function AssignedLeadList({ leads, filters, loading, error, onSelectLead }: { leads: LeadResponse[]; filters: AssignmentFilters; loading: boolean; error: string | null; onSelectLead: (lead: LeadResponse) => void }) {
+  const styles = useCrmStyles();
   const visibleLeads = leads.filter((lead) => matchesAssignmentFilters({ name: lead.clientName, mobile: lead.mobileNumber, assignedTo: lead.assignedEmployeeName, role: lead.assignedEmployeeRole, assignedAt: lead.assignedAt }, filters));
   if (loading) return <View style={styles.state}><ActivityIndicator color="#3156C8" /><Text style={styles.stateText}>Loading assigned leads...</Text></View>;
   if (error) return <View style={styles.state}><Icon source="alert-circle-outline" size={34} color="#B91C1C" /><Text style={styles.stateText}>{error}</Text></View>;
@@ -728,6 +745,7 @@ function AssignedLeadList({ leads, filters, loading, error, onSelectLead }: { le
 }
 
 function AssignedClientList({ clients, filters, loading, error, onOpenClient, page, onPage, complete, total }: { clients: AssignedClient[]; filters: AssignmentFilters; loading: boolean; error: string | null; onOpenClient: (client: AssignedClient) => void; page: number; onPage: (page: number) => void; complete: boolean; total?: number }) {
+  const mobile = useWindowDimensions().width < 768;
   const visibleClients = clients.filter((client) => matchesAssignmentFilters({ name: client.clientName, mobile: client.mobileNumber, panNumber: client.panNumber, assignedTo: client.assignedEmployeeName, role: client.assignedEmployeeRole, assignedAt: client.assignedAt }, filters));
   const pageClients = assignedClientPageRows(visibleClients, page);
   const globalFilter = Boolean(filters.search.trim() || filters.assignedTo);
@@ -740,6 +758,12 @@ function AssignedClientList({ clients, filters, loading, error, onOpenClient, pa
   if (!visibleClients.length) return <NoFilteredResults />;
   return <View style={{ flex: 1, minHeight: 0 }}>
     {error ? <Text accessibilityRole="alert" style={{ color: '#B91C1C', padding: 8 }}>{error}</Text> : null}
+    {mobile ? <FlatList style={{ flex: 1 }} data={pageClients} keyExtractor={client => client.id}
+      contentContainerStyle={{ padding: 12, gap: 10 }} initialNumToRender={15} maxToRenderPerBatch={15} windowSize={7}
+      renderItem={({ item: client }) => <Pressable accessibilityRole="button" accessibilityLabel={`Open ${show(client.clientName)} details`} onPress={() => onOpenClient(client)} style={[styles.card, { width: '100%', minWidth: 0, flexBasis: 'auto', padding: 14 }]}>
+        <Text style={[styles.cardName, { fontSize: 15 }]}>{show(client.clientName)}</Text><View style={styles.cardDivider} />
+        <View style={[styles.cardDetails, { gap: 14 }]}><Info label="ASSIGNED TO" value={client.assignedEmployeeName} /></View>
+      </Pressable>} /> : (
     <ScrollView horizontal style={clientTableStyles.scroll} contentContainerStyle={{ minWidth: '100%', flexGrow: 1 }}>
     <View style={clientTableStyles.table}>
       <View style={[clientTableStyles.row, clientTableStyles.heading]}>
@@ -757,7 +781,7 @@ function AssignedClientList({ clients, filters, loading, error, onOpenClient, pa
         </View>}
       />
     </View>
-    </ScrollView>
+    </ScrollView>)}
     <View style={clientPagingStyles.bar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous 100 clients" disabled={page === 0}
         onPress={() => onPage(page - 1)} style={[clientPagingStyles.button, page === 0 && styles.disabled]}>
@@ -773,6 +797,7 @@ function AssignedClientList({ clients, filters, loading, error, onOpenClient, pa
 }
 
 function AssignmentHeaderFilters({ items, targets, filters, onChange, label }: { items: AssignmentFilterItem[]; targets: readonly CrmAssignmentTarget[]; filters: AssignmentFilters; onChange: (filters: AssignmentFilters) => void; label: string }) {
+  const styles = useCrmStyles();
   // Older local assignments can retain a differently cased/spelled display
   // name for the same employee. Keep one option per normalized employee name.
   const assignedTo = [...new Map([...targets.map((target) => target.fullName), ...items.map((item) => item.assignedTo)]
@@ -944,3 +969,41 @@ const clientPagingStyles = StyleSheet.create({
   buttonText: { fontSize: 11, color: '#3156C8', fontWeight: '700' },
   label: { fontSize: 11, color: '#64748B', fontWeight: '600' },
 });
+
+function useCrmStyles(): { [K in keyof typeof styles]: import('react-native').ViewStyle & import('react-native').TextStyle } {
+  const mobile = useWindowDimensions().width < 768;
+  if (!mobile) return styles;
+  return {
+    ...styles,
+    page: { ...styles.page, paddingHorizontal: 8, paddingVertical: 8 },
+    topBar: { ...styles.topBar, alignItems: 'center', gap: 4 },
+    tabs: { ...styles.tabs, flex: 0, minWidth: 0 },
+    tab: { ...styles.tab, flex: 0, minHeight: 44, paddingHorizontal: 12 },
+    tabText: { ...styles.tabText, fontSize: 12 },
+    syncButton: { ...styles.syncButton, minHeight: 44, paddingHorizontal: 8 },
+    panelHeading: { ...styles.panelHeading, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 12 },
+    panelHeadingWithFilters: { ...styles.panelHeadingWithFilters, flexDirection: 'column', alignItems: 'stretch' },
+    panelTitle: { ...styles.panelTitle, fontSize: 17 },
+    panelSubtitle: { ...styles.panelSubtitle, fontSize: 11 },
+    headerFilters: { ...styles.headerFilters, width: '100%', flex: 0, flexGrow: 1, justifyContent: 'flex-start' },
+    headerSearch: { ...styles.headerSearch, width: '100%', minWidth: 0, minHeight: 44, fontSize: 12 },
+    headerDatePicker: { ...styles.headerDatePicker, width: '100%', minHeight: 44 },
+    headerPickerShell: { ...styles.headerPickerShell, width: '100%', height: 44 },
+    headerPicker: { ...styles.headerPicker, height: 44, fontSize: 12 },
+    formWrap: { ...styles.formWrap, padding: 14, paddingBottom: 24 },
+    formIntro: { ...styles.formIntro, alignItems: 'flex-start' },
+    grid: { ...styles.grid, gap: 14 },
+    field: { ...styles.field, flexBasis: '100%', width: '100%', minWidth: 0 },
+    actionField: { ...styles.actionField, flexBasis: '100%', width: '100%' },
+    input: { ...styles.input, fontSize: 14, minHeight: 46 },
+    select: { ...styles.select, fontSize: 14, minHeight: 46 },
+    label: { ...styles.label, fontSize: 12 },
+    clientFooterControl: { ...styles.clientFooterControl, width: '100%' },
+    clientFormFooter: { ...styles.clientFormFooter, paddingTop: 18 },
+    card: { ...styles.card, minWidth: 0, flexBasis: '100%', width: '100%', padding: 14 },
+    cardName: { ...styles.cardName, fontSize: 15 },
+    cardMobile: { ...styles.cardMobile, fontSize: 11 },
+    documentUploadCard: { ...styles.documentUploadCard, minWidth: 0, flexBasis: '100%', width: '100%' },
+    documentUploadTop: { ...styles.documentUploadTop, flexWrap: 'wrap' },
+  };
+}

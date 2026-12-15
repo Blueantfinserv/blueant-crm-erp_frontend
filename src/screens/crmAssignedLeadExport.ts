@@ -2,7 +2,7 @@ import type { LeadResponse } from '../types/lead';
 import type { MeetingResponse } from '../types/meeting';
 import { digitsOnly, timeText } from './salesCoordinator/coordinatorUtils';
 
-// Preserve the existing PC export schema and selection rules verbatim.
+// Preserve the existing export columns and lead selection rules.
 export function buildCrmAssignedLeadExport(leads: LeadResponse[], allMeetings: MeetingResponse[], pending: MeetingResponse[], verified: MeetingResponse[]) {
       const assignedStamp = (lead: LeadResponse) => String(lead.assignedAt ?? lead.assignmentDate ?? lead.assignedDate ?? '');
       const uniqueLeads = [...leads.reduce((byLead, lead) => {
@@ -27,7 +27,7 @@ export function buildCrmAssignedLeadExport(leads: LeadResponse[], allMeetings: M
           lead.clientName, lead.mobileNumber, lead.speciality, lead.location, lead.clinicAddress,
           lead.assignedEmployeeName, lead.assignedByEmployeeName, lead.assignedAt, lead.leadStatus?.replace(/_/g, ' '),
           latestMeeting?.ageGroup, latestMeeting?.existingSip, latestMeeting?.profession, latestMeeting?.professionDetail, latestMeeting?.bestTimeForMeeting,
-          latestMeeting?.meetingTitle ?? latestMeeting?.meetingType, latestMeeting?.meetingStatus, latestMeeting?.meetingDate, timeText(latestMeeting?.meetingTime), latestMeeting?.meetingMode, latestMeeting?.leadStatus?.replace(/_/g, ' '), latestMeeting?.aloneWith, latestMeeting?.personName, latestMeeting?.position, latestMeeting?.remarks ?? latestMeeting?.meetingRemarks ?? latestMeeting?.discussion, latestMeeting?.nextMeetingDate,
+          latestMeeting?.meetingTitle ?? latestMeeting?.meetingType, latestMeeting?.meetingStatus, latestMeeting?.meetingDate, timeText(latestMeeting?.meetingTime), latestMeeting?.meetingMode, latestMeeting?.leadStatus?.replace(/_/g, ' '), latestMeeting?.aloneWith, latestMeeting?.personName, latestMeeting?.position, latestMeeting?.remarks ?? latestMeeting?.meetingRemarks ?? latestMeeting?.discussion ?? lead.remarks, latestMeeting?.nextMeetingDate,
           latestMeeting?.id, lead.leadId,
         ];
       });

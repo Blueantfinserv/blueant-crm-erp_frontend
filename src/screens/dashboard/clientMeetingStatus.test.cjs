@@ -38,12 +38,12 @@ test('status lists partition the directory and match badge counts for both roles
  }
 });
 const { businessTargets, meetingTargets } = require('./dashboardTargets.ts');
-test('business and meeting targets use the requested role and period amounts', () => {
- assert.deepEqual(['Today','This Week','This Month'].map(period=>businessTargets('RELATIONSHIP_MANAGER',period)),[
-  {sip:10000,lumpsum:200000},{sip:50000,lumpsum:1000000},{sip:200000,lumpsum:4000000},
+test('WTD and YTD business targets use the requested role and amounts', () => {
+ assert.deepEqual(['WTD','YTD'].map(period=>businessTargets('RELATIONSHIP_MANAGER',period)),[
+  {sip:25000,lumpsum:500000},{sip:1200000,lumpsum:2500000},
  ]);
- assert.deepEqual(['Today','This Week','This Month'].map(period=>businessTargets('SALES_COORDINATOR',period)),[
-  {sip:5000,lumpsum:40000},{sip:25000,lumpsum:200000},{sip:100000,lumpsum:800000},
+ assert.deepEqual(['WTD','YTD'].map(period=>businessTargets('SALES_COORDINATOR',period)),[
+  {sip:15000,lumpsum:200000},{sip:500000,lumpsum:10000000},
  ]);
  assert.deepEqual(meetingTargets('RELATIONSHIP_MANAGER'),[5,25,100]);
  assert.deepEqual(meetingTargets('SALES_COORDINATOR'),[25,125,500]);

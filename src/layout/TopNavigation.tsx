@@ -19,6 +19,7 @@ type Props = {
   onProfilePress?: () => void;
   onLogout?: () => void;
   user?: AuthUser | null;
+  hideNavigation?: boolean;
   salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean }[];
   onSalesPersonMenuSelect?: (key: string) => void;
 };
@@ -32,6 +33,7 @@ export function TopNavigation({
   onProfilePress,
   onLogout,
   user,
+  hideNavigation = false,
   salesPersonMenu,
   onSalesPersonMenuSelect,
 }: Props) {
@@ -104,7 +106,7 @@ export function TopNavigation({
           <Pressable onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact]}>
             <Text style={styles.icon}>🔔</Text>
           </Pressable>
-          <Pressable
+          {!hideNavigation && <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open menu"
             onPress={() => setOpenMenu((current) => current === 'navigation' ? null : 'navigation')}
@@ -115,9 +117,9 @@ export function TopNavigation({
               <View style={styles.hamburgerLine} />
               <View style={styles.hamburgerLine} />
             </View>
-          </Pressable>
+          </Pressable>}
         </View>
-      ) : (
+      ) : !hideNavigation ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabsRow}>
           {tabs.map((tab) => {
             const active = tab.key === activeTab;
@@ -128,6 +130,8 @@ export function TopNavigation({
             );
           })}
         </ScrollView>
+      ) : (
+        <View style={styles.tabsScroll} />
       )}
 
       {!isCompact && !usesSalesPersonMenu ? (

@@ -36,7 +36,7 @@ test('existing Excel-compatible CSV download preserves quoted and multiline valu
 test('active PC export loads all matching lists and enriches only requested client export fields, preserving password control',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../../SalesCoordinatorScreen.tsx'),'utf8');
  const handler=source.slice(source.indexOf('  const exportVerifiedMeetings ='),source.indexOf('  const salesPersonNamesByCode ='));
- assert.ok(handler.includes('loadVerifiedSummaryExport'));
+ assert.ok(handler.includes('verifiedPager.exportMatches({ search: view.search, clientFilters: { ...view.filters } }'));
  assert.ok(handler.includes('verifiedSummaryExportRows(exportRecords)'));
  assert.ok(handler.includes('resolveVerifiedSummaryExportFields(records'));
  assert.ok(handler.includes('clientMeetingApi.getProfile(code, signal)'));

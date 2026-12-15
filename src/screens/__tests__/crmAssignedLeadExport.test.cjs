@@ -34,6 +34,14 @@ test('unfiltered empty data and leads with no meetings preserve PC output',()=>{
  }
 });
 
+test('active CRM export includes the numeric Lead ID even without meeting data',()=>{
+ const result=buildCrmAssignedLeadExport([{leadId:1908,leadCode:'LD001',uniqueLeadId:'U001',clientName:'Example'}],[],[],[]);
+ const index=result.headers.indexOf('Lead ID');
+ assert.ok(index>=0);
+ assert.equal(result.rows[0][index],1908);
+ assert.equal(result.headers.filter(header=>header==='Lead ID').length,1);
+});
+
 const crmSource=fs.readFileSync(path.join(root,'CrmOnboardingScreen.tsx'),'utf8');
 const handlerSource=crmSource.slice(crmSource.indexOf('  const exportCrmAssignedLeads ='),crmSource.indexOf('  const sync ='));
 function exportHandler(ready, fail=false) {
@@ -53,4 +61,13 @@ test('CRM export downloads on success and reports unavailable lead data without 
  const unavailable=exportHandler(false);await unavailable.handler();assert.match(unavailable.state.error,/not ready/);assert.equal(unavailable.state.calls,0);
  const button=crmSource.match(/accessibilityLabel="Export assigned leads to Excel" disabled=\{([^}]+)\}/);
  assert.equal(button[1],'exportingLeads');
+});
+
+test('CRM keeps existing requested columns without duplicates and includes lead remarks without meeting reads',()=>{
+ const result=buildCrmAssignedLeadExport([{leadId:1,clientName:'Example',mobileNumber:'9876543210',speciality:'Cardiology',clinicAddress:'Clinic address',location:'Noida',remarks:'Last lead note'}],[],[],[]);
+ for(const [header,value] of Object.entries({'Client Name':'Example','Mobile Number':'9876543210',Speciality:'Cardiology','Clinic Address':'Clinic address',Location:'Noida','Latest Meeting Remarks':'Last lead note'})){
+  assert.equal(result.headers.filter(key=>key===header).length,1);
+  assert.equal(result.rows[0][result.headers.indexOf(header)],value);
+ }
+ assert.equal(result.headers.length,27);
 });

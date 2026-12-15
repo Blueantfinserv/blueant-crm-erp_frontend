@@ -17,10 +17,17 @@ const dependencies = {
   '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection': { Trend: 'Trend' },
   './businessGenerated': { BUSINESS_CATEGORIES: [], netTrendAmount: () => 0 },
   './dashboardTargets': {
-    businessTargets: (_role, period) => ({
-      Today: { sip: 10000, lumpsum: 200000 },
-      'This Week': { sip: 50000, lumpsum: 1000000 },
-      'This Month': { sip: 200000, lumpsum: 4000000 },
+    cumulativeBusinessTargets: role => role === 'SALES_COORDINATOR' ? { sip: 15000, lumpsum: 200000 } : { sip: 25000, lumpsum: 500000 },
+    businessTargets: (role, period) => ({
+      ...(role === 'SALES_COORDINATOR'
+        ? {
+          WTD: { sip: 15000, lumpsum: 200000 },
+          YTD: { sip: 500000, lumpsum: 10000000 },
+        }
+        : {
+        WTD: { sip: 25000, lumpsum: 500000 },
+        YTD: { sip: 1200000, lumpsum: 2500000 },
+        }),
     })[period],
   },
 };
@@ -45,9 +52,8 @@ const model = {
   ready: true,
   error: null,
   periods: [
-    { period: 'Today', amount: 0, complete: true, entries: [] },
-    { period: 'This Week', amount: 88000, complete: true, entries: [] },
-    { period: 'This Month', amount: 88000, complete: true, entries: [] },
+    { period: 'WTD', label: 'Week till date', amount: 0, complete: true, entries: [] },
+    { period: 'YTD', label: 'Year till date', amount: 88000, complete: true, entries: [] },
   ],
 };
 
@@ -60,17 +66,21 @@ test('business summary keeps its outer card geometry and presents net totals wit
   assert.equal(style(card).paddingHorizontal, 8);
 
   const periods = all.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('Open transactions.'));
-  assert.deepEqual(periods.map(node => node.props.accessibilityLabel.split(' net business')[0]), ['Today', 'This Week', 'This Month']);
-  assert.ok(periods[0].props.accessibilityLabel.includes('SIP ₹10K. Lumpsum ₹2L.'));
-  assert.ok(periods[1].props.accessibilityLabel.includes('SIP ₹50K. Lumpsum ₹10L.'));
-  assert.ok(periods[2].props.accessibilityLabel.includes('SIP ₹2L. Lumpsum ₹40L.'));
+  assert.deepEqual(periods.map(node => node.props.accessibilityLabel.split(' net business')[0]), ['Week till date', 'Year till date']);
+  assert.ok(periods[0].props.accessibilityLabel.includes('SIP ₹25,000. Lumpsum ₹5,00,000.'));
+  assert.ok(periods[1].props.accessibilityLabel.includes('SIP ₹12,00,000. Lumpsum ₹25,00,000.'));
   assert.ok(all.some(node => node.type === 'Text' && node.props.children === '₹0'));
-  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === '₹88,000').length, 2);
-  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === 'SIP').length, 3);
-  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === 'Lumpsum').length, 3);
+  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === '₹88,000').length, 1);
+  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === 'SIP').length, 2);
+  assert.equal(all.filter(node => node.type === 'Text' && node.props.children === 'Lumpsum').length, 2);
   const breakdowns = all.filter(node => node.type === 'View' && style(node).marginHorizontal === 4);
-  assert.equal(breakdowns.length, 3);
-  assert.deepEqual(all.filter(node => node.type === 'Text' && /^\u20B9(?:10K|2L|50K|10L|40L)$/.test(node.props.children)).map(node => node.props.children), [
-    '₹10K', '₹2L', '₹50K', '₹10L', '₹2L', '₹40L',
+  assert.equal(breakdowns.length, 2);
+  assert.deepEqual(all.filter(node => node.type === 'Text' && /^\u20B9(?:25,000|5,00,000|12,00,000|25,00,000)$/.test(node.props.children)).map(node => node.props.children), [
+    '₹25,000', '₹5,00,000', '₹12,00,000', '₹25,00,000',
+  ]);
+
+  const coordinator = nodes(exported.BusinessGeneratedSummary({ model, role: 'SALES_COORDINATOR' }));
+  assert.deepEqual(coordinator.filter(node => node.type === 'Text' && /^\u20B9(?:15,000|2,00,000|5,00,000|1,00,00,000)$/.test(node.props.children)).map(node => node.props.children), [
+    '₹15,000', '₹2,00,000', '₹5,00,000', '₹1,00,00,000',
   ]);
 });

@@ -1,3 +1,4 @@
+import type { BusinessEntry, BusinessPeriod } from './dashboard/businessGenerated';
 import { useClientCreatedMetrics } from './dashboard/useClientCreatedMetrics';
 import { meetingTargets } from './dashboard/dashboardTargets';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -50,6 +51,7 @@ const convertedClientIcon = require('../../assets/convertedclientcardlogo.png');
 const teamIcon = require('../../assets/teamcardlogo.png');
 
 type Props = {
+  onOpenBusiness?: (period: BusinessPeriod, entries: BusinessEntry[]) => void;
   onLogout: () => void;
   role: AuthRole | null;
   title: string;
@@ -72,7 +74,7 @@ const insightCards = [
   'Reserved for future portfolio health widgets and exception monitoring panels.',
 ];
 
-export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuItems, experience, dashboardState = 'success', onRetryDashboard = () => {}, onOpenDashboardList = () => {}, onOpenMeetingStatus = () => {}, onOpenTaskFilter = () => {} }: Props) {
+export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuItemPress, menuItems, experience, dashboardState = 'success', onRetryDashboard = () => {}, onOpenDashboardList = () => {}, onOpenMeetingStatus = () => {}, onOpenTaskFilter = () => {} }: Props) {
   const { width } = useWindowDimensions();
   const isCompactAnalyticsLayout = width < 768;
   const period = 'Current Week';
@@ -427,7 +429,7 @@ export function DashboardScreen({ onLogout, role, user, onMenuItemPress, menuIte
                     clientMeetingTrends={isLayoutOnlyDashboard && meetingTrends ? { ...meetingTrends, status: clientConducted.status } : undefined}
                     onSelectStatus={onOpenMeetingStatus}
                     clientStatusError={isLayoutOnlyDashboard ? clientConducted.statusError : null}
-                    businessSummary={isLayoutOnlyDashboard ? <BusinessGeneratedSummary model={business} role={role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR'} /> : undefined}
+                    businessSummary={isLayoutOnlyDashboard ? <BusinessGeneratedSummary onOpen={onOpenBusiness} model={business} role={role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR'} /> : undefined}
                     clientError={isLayoutOnlyDashboard ? createdClients.error : leadMeetingPerformance.clientError}
                     meetingError={isLayoutOnlyDashboard ? clientConducted.error : leadMeetingPerformance.meetingError}
                     onOpenList={(listId, selection) => {

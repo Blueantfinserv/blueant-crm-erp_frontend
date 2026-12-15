@@ -14,6 +14,8 @@ const roleExperienceMap: Record<AuthRole, FrontendExperience> = {
   ADMIN: 'ADMIN',
   BUSINESS_HEAD: 'UNAVAILABLE',
   SALES_MANAGER: 'SALES_MANAGER',
+  SM_TL: 'UNAVAILABLE',
+  SM_HEAD: 'UNAVAILABLE',
   // Sales Coordinators use the shared individual sales workspace.
   SALES_COORDINATOR: 'SALES_MANAGER',
   // Process Coordinators retain the existing PC verification workspace.

@@ -1,3 +1,5 @@
+import { BusinessGeneratedListScreen } from './src/screens/dashboard/BusinessGeneratedListScreen';
+import type { BusinessEntry, BusinessPeriod } from './src/screens/dashboard/businessGenerated';
 import type { Tab as CoordinatorTab } from './src/screens/salesCoordinator/coordinatorTypes';
 import { TABS as COORDINATOR_TABS } from './src/screens/salesCoordinator/coordinatorConstants';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -10,8 +12,9 @@ import { SplashScreen } from './src/screens/auth/SplashScreen';
 import { LoginScreen } from './src/screens/auth/LoginScreen';
 import { theme } from './src/theme/theme';
 import { DashboardScreen } from './src/screens/DashboardScreen';
+import { SalesTeamLeaderDashboard } from './src/screens/SalesTeamLeaderDashboard';
 import { SalesCoordinatorScreen } from './src/screens/SalesCoordinatorScreen';
-import { CrmOnboardingScreen } from './src/screens/CrmOnboardingScreen';
+import { CrmOnboardingScreen, CRM_TABS, type CrmTab } from './src/screens/CrmOnboardingScreen';
 import { AssignedLeadsScreen } from './src/screens/AssignedLeadsScreen';
 import { LegalDocsScreen, type LegalPageKind } from './src/components/LegalPage';
 import { LoginFormValues } from './src/utils/authValidation';
@@ -63,6 +66,7 @@ type ScreenState =
   | 'login'
   | 'dashboard'
   | 'reports'
+  | 'business-list'
   | 'dashboard-list'
   | 'sales-task-details'
   | 'coming-soon'
@@ -127,6 +131,8 @@ function ThemeAwarePaperProvider() {
 
 function AppShell() {
   const { width: viewportWidth } = useWindowDimensions();
+  const [businessSelection, setBusinessSelection] = useState<{ period: BusinessPeriod; entries: BusinessEntry[] } | null>(null);
+  const [crmTab, setCrmTab] = useState<CrmTab>('assign');
   const [coordinatorTab, setCoordinatorTab] = useState<CoordinatorTab>('today');
   const { isDark } = useAppTheme();
   const auth = useAuth();
@@ -226,6 +232,7 @@ function AppShell() {
     meetingService.reset();
     clientCreatedService.reset();
     setFollowups(defaultFollowupItems);
+    setBusinessSelection(null);
     setSelectedDashboardListId(null);
     setSelectedDashboardListSelection(null);
     setSelectedSalesTask(null);
@@ -414,23 +421,27 @@ function AppShell() {
       salesMenu?: boolean;
       scrollable?: boolean;
       bare?: boolean;
+      headerOnly?: boolean;
       onModulePress?: (module: ModuleItem) => void;
     } = {}) => (
       <ErpShell
         currentDate={currentDate}
         {...(!options.bare ? {
-          tabs: topTabs,
+          tabs: options.headerOnly ? [] : topTabs,
           activeTab,
           onTabPress: (tab: TopTabItem) => { setActiveTab(tab.key); navigate(tab.route); },
         } : {})}
-        {...(experience === 'SALES_COORDINATOR' && viewportWidth < 760
+        hideNavigation={options.headerOnly}
+        {...(experience === 'CRM_ONBOARDING' && viewportWidth < 768
+          ? { salesPersonMenu: [...CRM_TABS.map(item => ({ key: item.key, label: item.label })), { key: 'profile', label: 'My Profile' }], onSalesPersonMenuSelect: (key: string) => { if (CRM_TABS.some(item => item.key === key)) { setCrmTab(key as CrmTab); navigate('dashboard'); } } }
+          : experience === 'SALES_COORDINATOR' && viewportWidth < 760
           ? { salesPersonMenu: [...COORDINATOR_TABS.map(item => ({ key: item.key, label: item.label })), { key: 'profile', label: 'My Profile' }], onSalesPersonMenuSelect: (key: string) => { if (COORDINATOR_TABS.some(item => item.key === key)) { setCoordinatorTab(key as CoordinatorTab); navigate('dashboard'); } } }
           : options.salesMenu && isSalesWorkspaceExperience(experience)
             ? { salesPersonMenu, onSalesPersonMenuSelect }
             : {})}
         contentScrollable={options.scrollable}
         onLogout={handleLogout}
-        modules={moduleItems}
+        modules={options.headerOnly ? [] : moduleItems}
         activeModule={activeModule}
         onModulePress={options.onModulePress ?? ((module) => {
           setActiveModule(module.key);
@@ -514,12 +525,20 @@ function AppShell() {
             successMessage={auth.success}
           />
         );
+      case 'business-list':
+        return renderShell(businessSelection ? <BusinessGeneratedListScreen {...businessSelection} onBack={goBack} /> : null, { salesMenu: true, scrollable: false });
       case 'dashboard':
+        if (backendRole === 'SM_TL' && auth.user) {
+          return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} />, { headerOnly: true });
+        }
+        if (backendRole === 'SM_TL' || backendRole === 'SM_HEAD') {
+          return renderShell(null, { headerOnly: true, scrollable: false });
+        }
         return renderShell(
           experience === 'SALES_COORDINATOR' ? (
             <SalesCoordinatorScreen permissions={auth.user?.permissions} activeTab={coordinatorTab} onTabChange={setCoordinatorTab} />
           ) : experience === 'CRM_ONBOARDING' ? (
-            <CrmOnboardingScreen />
+            <CrmOnboardingScreen activeTab={crmTab} onTabChange={setCrmTab} />
           ) : activeModule === 'sales' ? (
             <DashboardScreen
               role={roleNavigation.role}
@@ -530,6 +549,7 @@ function AppShell() {
               user={auth.user}
               onMenuItemPress={(item) => navigate(item.route)}
               onLogout={() => runAction(() => auth.logout(), 'login')}
+              onOpenBusiness={(period, entries) => { setBusinessSelection({ period, entries }); navigate('business-list'); }}
               onOpenDashboardList={(listId, selection) => {
                 setSelectedDashboardListId(listId);
                 setSelectedDashboardListSelection(selection ?? null);
@@ -608,7 +628,7 @@ function AppShell() {
       case 'leads':
         return renderShell(
           experience === 'CRM_ONBOARDING' ? (
-            <CrmOnboardingScreen />
+            <CrmOnboardingScreen activeTab={crmTab} onTabChange={setCrmTab} />
           ) : isSalesWorkspaceExperience(experience) ? (
             <SalesManagerTasksScreen
               historyCycle={clientHistoryReloadCycle.current}
@@ -683,7 +703,7 @@ function AppShell() {
       default:
         return null;
     }
-  }, [coordinatorTab, viewportWidth, activeModule, activeTab, auth, backendRole, comingSoonModule, experience, followups, message, salesTaskFilter, salesTaskScreenKey, salesTaskView, screen, selectedDashboardListId, selectedDashboardListSelection, selectedSalesTask]);
+  }, [businessSelection, crmTab, coordinatorTab, viewportWidth, activeModule, activeTab, auth, backendRole, comingSoonModule, experience, followups, message, salesTaskFilter, salesTaskScreenKey, salesTaskView, screen, selectedDashboardListId, selectedDashboardListSelection, selectedSalesTask]);
 
   return (
     <SafeAreaView style={[styles.root, isDark && Platform.OS !== 'web' && styles.rootDark]}>

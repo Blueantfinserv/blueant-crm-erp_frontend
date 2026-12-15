@@ -10,6 +10,13 @@ const keys = (record: { leadId?: number; leadCode?: string }) => [
 const phoneKey = (phone?: string) => phone ? `phone:${phone.replace(/\D/g, '')}` : '';
 const excluded = (status?: string) => EXCLUDED_TASK_LEAD_STATUSES.has(String(status ?? '').toUpperCase());
 
+export function coordinatorTaskStatus(meeting: MeetingResponse, today: string): 'TODAY' | 'PENDING' | 'OTHER' {
+  const taskDate = String(meeting.nextMeetingDate ?? meeting.meetingDate ?? '').slice(0, 10);
+  if (taskDate === today) return 'TODAY';
+  if (meeting.meetingTitle === 'Lead') return !taskDate || taskDate < today ? 'PENDING' : 'OTHER';
+  return taskDate && taskDate < today ? 'PENDING' : 'OTHER';
+}
+
 // Build indexes once instead of scanning and sorting every meeting for each lead.
 export function buildCoordinatorTasks(assignedLeads: readonly Lead[], meetings: readonly MeetingResponse[],
   pending: readonly MeetingResponse[], verified: readonly MeetingResponse[]) {

@@ -10,7 +10,7 @@ const cache = new BusinessGeneratedCache();
 clientHistoryService.subscribeAccountChange(cache.clear);
 clientHistoryService.subscribeClientChange(cache.clear);
 export function useBusinessGenerated(enabled: boolean, employeeCode?: string, userId?: string | number) {
-  const scope = `${userId ?? ''}:${employeeCode ?? ''}`;
+  const scope = `since-2026-11-28:${userId ?? ''}:${employeeCode ?? ''}`;
   const [state, setState] = useState<{ scope: string; records: ClientMeetingVerificationResponse[]; loading: boolean; error: string | null; ready: boolean }>(() => ({ scope, records: cache.peek(scope) ?? [], loading: false, error: null, ready: cache.peek(scope) !== undefined }));
   const [revision, setRevision] = useState(0);
   const [today, setToday] = useState(() => businessDateKey(new Date()));
@@ -36,10 +36,11 @@ export function useBusinessGenerated(enabled: boolean, employeeCode?: string, us
       ready: previous !== undefined || (current.scope === scope && current.ready) }));
     void cache.load(scope, today, async signal => {
       const records: ClientMeetingVerificationResponse[] = [];
+      const fromDate = BUSINESS_START_DATE;
       let pages = 1;
       for (let page = 0; page < pages; page++) {
         const response = await clientMeetingApi.searchVerifications({ employeeCode,
-          verificationStatus: 'VERIFIED', businessGenerated: 'YES', fromDate: BUSINESS_START_DATE, toDate: today,
+          verificationStatus: 'VERIFIED', businessGenerated: 'YES', fromDate, toDate: today,
         }, page, 100, signal);
         if (!Array.isArray(response.content)) throw new Error('Business data is incomplete. Please retry.');
         records.push(...response.content);
@@ -52,11 +53,16 @@ export function useBusinessGenerated(enabled: boolean, employeeCode?: string, us
   }, [enabled, employeeCode, scope, revision, today]);
   const data = useMemo(() => {
     const all = state.scope === scope && employeeCode ? businessEntries(state.records, employeeCode, today) : [];
-    const periods: BusinessPeriod[] = ['Today', 'This Week', 'This Month'];
+    const periods: BusinessPeriod[] = ['WTD', 'YTD'];
     const summaries = periods.map(period => {
       const dates = new Set(businessPeriodDates(period));
       const entries = all.filter(entry => dates.has(entry.date));
-      return { period, ...summarizeNetBusiness(entries), entries };
+      return {
+        period,
+        label: period === 'WTD' ? 'Week till date' : 'Year till date',
+        ...summarizeNetBusiness(entries),
+        entries,
+      };
     });
     const now = new Date();
     const months = [1, 0].map(offset => {
@@ -65,7 +71,7 @@ export function useBusinessGenerated(enabled: boolean, employeeCode?: string, us
       return { month, label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}`,
         summary: summarizeBusiness(all.filter(entry => entry.date.startsWith(month))) };
     });
-    return { periods: summaries, months };
+    return { periods: summaries, months, entries: all };
   }, [state.records, state.scope, scope, employeeCode, today]);
   return { ...data, refresh, loading: state.scope !== scope || state.loading,
     ready: state.scope === scope && state.ready, error: state.scope === scope ? state.error : null };

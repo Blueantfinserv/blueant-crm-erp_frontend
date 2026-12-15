@@ -1,6 +1,6 @@
 import { loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
 import { createServerVerifiedMeetingPager } from './salesCoordinator/serverVerifiedMeetingPager';
-import { buildCoordinatorTasks } from './salesCoordinator/coordinatorTasks';
+import { buildCoordinatorTasks, coordinatorTaskStatus } from './salesCoordinator/coordinatorTasks';
 import { crmAssignmentApi } from '../api/crmAssignment';
 import { loadAssignedLeadHistoryExport } from './salesCoordinator/assignedLeadHistoryExport';
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
@@ -578,12 +578,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     if (tab === 'responses') void refreshVerifiedMeetings(true);
   }, [tab, mobileMeetingPage, debouncedResponseSearch, responseColumnFilters, refreshVerifiedMeetings]);
 
-  const taskStatus = (m: MeetingResponse): 'TODAY' | 'PENDING' | 'OTHER' => {
-    const taskDate = String(m.nextMeetingDate ?? m.meetingDate ?? '').slice(0, 10);
-    if (taskDate === localToday()) return 'TODAY';
-    if (m.meetingTitle === 'Lead') return !taskDate || taskDate < localToday() ? 'PENDING' : 'OTHER';
-    return taskDate && taskDate < localToday() ? 'PENDING' : 'OTHER';
-  };
+  const taskStatus = (m: MeetingResponse) => coordinatorTaskStatus(m, localToday());
   const taskRecords = useMemo(() => tab === 'tasks' ? buildCoordinatorTasks(assignedLeads, meetings, pending, verified) : [],
     [assignedLeads, meetings, pending, tab, verified]);
   const filteredTasks = useMemo(() => {

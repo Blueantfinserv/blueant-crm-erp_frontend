@@ -90,15 +90,15 @@ test('export list failure cancels remaining work and produces no download', asyn
   const code = ts.transpileModule(snippet, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   let calls = 0, downloads = 0, error; const signals = [];
   const ctx = { verifiedExportInFlight: { current: false }, Platform: { OS: 'web' }, backgroundControllers: { current: new Set() }, mounted: { current: true },
-    verifiedView: { current: { search: '', filters: {} } }, verifiedPager: { loadAll: async () => Array.from({ length: 20 }, (_, i) => ({ meetingCode: 'M'+i })) }, matchesVerifiedMeetingSearch: () => true, filterMeetingRecords: rows => rows, setExportingVerified() {}, setVerifiedExportProgress() {}, setVerifiedExportError: value => { error = value; }, clientMeetingApi: {}, visibleVerifiedMeetings: Array.from({ length: 20 }, (_, i) => ({ meetingCode: 'M'+i })),
+    verifiedView: { current: { search: '', filters: {} } }, verifiedPager: { exportMatches: async (view, signal) => { calls++; signals.push(signal); throw Error('HTTP 403'); } }, matchesVerifiedMeetingSearch: () => true, filterMeetingRecords: rows => rows, setExportingVerified() {}, setVerifiedExportProgress() {}, setVerifiedExportError: value => { error = value; }, clientMeetingApi: {}, visibleVerifiedMeetings: Array.from({ length: 20 }, (_, i) => ({ meetingCode: 'M'+i })),
     useRef: value => ({current:value}), useCallback: value => value,
     SecureStorageService: { getSessionScope: () => 'user:session' },
-    loadVerifiedSummaryExport: async(reads, view, signal) => { calls++; signals.push(signal); throw Error('HTTP 403'); },
+    resolveVerifiedSummaryExportFields: async () => assert.fail('Failed lists must not proceed to enrichment'),
     downloadCsv: () => { downloads++; },
   };
   const run = new Function('ctx', 'with(ctx) {' + code + '; return exportVerifiedMeetings; }')(ctx);
   await run(); await flush();
-  assert.equal(downloads, 0); assert.ok(calls <= 4); assert.ok(signals.every(signal => signal.aborted));
+  assert.equal(downloads, 0); assert.equal(calls, 1); assert.ok(signals.every(signal => signal.aborted));
   assert.match(error, /Export not downloaded: HTTP 403/); assert.equal(ctx.verifiedExportInFlight.current, false);
 });
 

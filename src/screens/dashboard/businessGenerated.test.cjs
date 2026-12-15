@@ -11,7 +11,7 @@ const row = (meetingCode, date, extra = {}) => ({ meetingCode, meetingDate: date
   assignedEmployeeCode: 'RM1', verificationStatus: 'VERIFIED', businessGenerated: 'YES',
   clientCode: meetingCode, businessItems: [{ businessType: 'SIP STP Start', amount: 100 }], ...extra });
 
-test('only verified YES records owned by the logged-in employee after 27 November qualify', () => {
+test('only verified YES records owned by the logged-in employee up to today qualify', () => {
   const records = [row('before', '2026-11-27'), row('start', '2026-11-28'), row('today', '2026-12-02'),
     row('future', '2026-12-03'), row('other', '2026-12-01', { assignedEmployeeCode: 'SC1' }),
     row('pending', '2026-12-01', { verificationStatus: 'PENDING', verifiedByPc: true }),
@@ -53,19 +53,22 @@ test('missing and legacy category-only amounts remain unknown and zero is valid'
   assert.equal(summary[2].missingAmounts, 1);
   assert.equal(summarizeNetBusiness(businessEntries(records, 'RM1', '2026-12-02')).complete, false);
 });
-test('periods use local calendar dates and exclude the cutoff day', () => {
-  assert.deepEqual(businessPeriodDates('This Month', new Date(2026, 10, 30)), ['2026-11-28', '2026-11-29', '2026-11-30']);
-  assert.deepEqual(businessPeriodDates('This Week', new Date(2026, 11, 2)), ['2026-11-30', '2026-12-01', '2026-12-02']);
-  assert.deepEqual(businessPeriodDates('Today', new Date(2026, 11, 2)), ['2026-12-02']);
-  assert.deepEqual(businessPeriodDates('This Month', new Date(2026, 10, 27)), []);
+test('WTD and YTD exclude all dates before 28 November 2026', () => {
+  assert.deepEqual(businessPeriodDates('WTD', new Date(2026, 11, 12)), [
+    '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12',
+  ]);
+  const ytd = businessPeriodDates('YTD', new Date(2026, 11, 12));
+  assert.deepEqual([ytd[0], ytd[ytd.length - 1]], ['2026-11-28', '2026-12-12']);
+  assert.deepEqual(businessPeriodDates('YTD', new Date(2026, 10, 27)), []);
 });
 test('daily chart sums match summary totals and amounts sum in paise', () => {
   const entries = businessEntries([row('A', '2026-12-01', { businessItems: [{ businessType: 'SIP STP Start', amount: 0.1 }] }),
     row('B', '2026-12-02', { businessItems: [{ businessType: 'SIP STP Start', amount: 0.2 }] })], 'RM1', '2026-12-02');
   const total = summarizeBusiness(entries)[0].amount;
   assert.equal(total, 0.3);
-  const daily = businessPeriodDates('This Month', new Date(2026, 11, 2)).map(date => summarizeBusiness(entries.filter(entry => entry.date === date))[0].amount);
-  assert.equal(Math.round(daily.reduce((sum, amount) => sum + amount, 0) * 100) / 100, total);
+  const ytd = new Set(businessPeriodDates('YTD', new Date(2026, 11, 2)));
+  const yearToDate = summarizeBusiness(entries.filter(entry => ytd.has(entry.date)))[0].amount;
+  assert.equal(Math.round(yearToDate * 100) / 100, total);
 });
 
 test('business and SIP trends calculate independent net amounts without subtracting deductions twice', () => {
