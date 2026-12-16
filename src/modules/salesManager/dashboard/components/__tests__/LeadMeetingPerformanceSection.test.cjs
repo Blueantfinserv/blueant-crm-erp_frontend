@@ -52,6 +52,7 @@ const createTree = (
   onOpenList = () => {},
   meetingCounts = Array.from({ length: 10 }, (_, index) => index + 1),
   totalMeetingCount = null,
+  outsideMeetingCounts,
 ) => components.LeadMeetingPerformanceSection({
   clientMetrics: [
     { label: 'This Week', value: 4, target: 2, period: 'thisWeek' },
@@ -64,6 +65,7 @@ const createTree = (
     { label: 'Last Month', value: 12, target: 160, period: 'lastMonth' },
   ],
   meetingCounts,
+  outsideMeetingCounts,
   totalMeetingCount,
   onOpenList,
 });
@@ -208,6 +210,17 @@ test('total meeting badge shows the supplied conducted total, zero and loading a
       const values = collectNodes(badge).filter(node => node.type === 'Text').map(node => node.props.children);
       assert.deepEqual(values, ['Prospect Meeting Count', total === null ? '—' : total.toLocaleString('en-IN')]);
     }
+  }
+});
+
+test('mobile bar labels shrink, including outside-prospect labels, without changing desktop labels', () => {
+  for (const [width, expectedBarSize, expectedOutsideSize] of [[360, 9, 7], [1440, 11, 8]]) {
+    viewportWidth = width;
+    const nodes = collectNodes(createTree(() => {}, Array(10).fill(10), 100, [2, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    const activeCount = nodes.find(node => node.props?.testID === 'meeting-active-count-1');
+    const outsideCount = nodes.find(node => node.props?.testID === 'meeting-outside-count-1');
+    assert.ok(activeCount.props.style.some(style => style?.fontSize === expectedBarSize));
+    assert.ok(outsideCount.props.style.some(style => style?.fontSize === expectedOutsideSize));
   }
 });
 

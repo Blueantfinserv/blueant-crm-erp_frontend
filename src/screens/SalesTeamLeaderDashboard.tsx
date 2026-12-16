@@ -53,12 +53,12 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
   }, []);
   return <View style={styles.container}><View style={[styles.page, desktop && styles.desktopPage, compact && styles.mobilePage]}>
     <View style={[styles.greeting, desktop && styles.desktopGreeting, compact && styles.greetingCompact]}>
-      <Text accessibilityRole="header" numberOfLines={compact ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.greetingText, compact && styles.greetingTextCompact]}>
+      <Text accessibilityRole="header" numberOfLines={compact ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.greetingText, compact && styles.greetingTextCompact, width < 360 && styles.greetingTextNarrow]}>
         {`${greeting}${compact ? ' ' : '\n'}${user.fullName.trim().split(/\s+/)[0] || 'Executive'} \u{1F44B}`}
       </Text>
     </View>
     {cards.map(card => <Pressable key={card.title} accessibilityRole="button" accessibilityLabel={card.failed ? `Retry ${card.title}` : `Open ${card.title}`} onPress={card.failed ? card.retry : card.open} style={[styles.card, desktop && styles.desktopCard, compact && styles.mobileCard, { backgroundColor: card.background, borderColor: card.border }]}>
-      <View style={styles.cardTitle}><Icon source={card.icon} size={21} color={card.color} /><Text style={[styles.cardLabel, compact && styles.mobileCardLabel]}>{card.title}</Text></View>
+      <View style={[styles.cardTitle, compact && styles.mobileCardTitle]}><View style={[styles.cardIcon, compact && styles.mobileCardIcon]}><Icon source={card.icon} size={compact ? 14 : 21} color={card.color} /></View><Text numberOfLines={compact ? 2 : undefined} style={[styles.cardLabel, compact && styles.mobileCardLabel]}>{card.title}</Text></View>
       {card.count !== undefined ? <Text style={[styles.count, compact && styles.mobileCount, { color: card.color }]}>{card.count.toLocaleString('en-IN')}</Text>
         : card.failed ? <Text style={[styles.count, compact && styles.mobileCount, { color: card.color }]}>Retry</Text>
           : <LoadingSkeleton accessibilityLabel={`Loading ${card.title}`} style={[styles.countSkeleton, compact && styles.mobileCountSkeleton]}><SkeletonBlock style={styles.countSkeletonBlock} /></LoadingSkeleton>}
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   metricStack: { width: '100%', gap: 8 },
   desktopMetricStack: { width: 370, flexShrink: 0 },
   chartFrame: { width: '100%', minWidth: 0, minHeight: 190 },
-  mobileChartFrame: { marginTop: 8 },
+  mobileChartFrame: { marginTop: 0 },
   desktopChartFrame: { flex: 1, minHeight: 0, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: '#E7EDF8' },
   page: { width: '100%', marginTop: 0, paddingHorizontal: 18, paddingBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
   card: { width: 156, minHeight: 90, borderRadius: 16, padding: 10, backgroundColor: '#F0FBFF', borderWidth: 1, borderColor: '#C4EAF4' },
@@ -99,22 +99,26 @@ const styles = StyleSheet.create({
   desktopCard: { flexBasis: 156, flexShrink: 1, minWidth: 0 },
   desktopGreeting: { width: 140, flexShrink: 0 },
   rankSlot: { width: 200, height: 90, flexShrink: 0 },
-  mobilePage: { gap: 6, paddingHorizontal: 3, alignItems: 'stretch' },
-  mobileRankSlot: { width: '31%', height: 64, minWidth: 0 },
+  mobilePage: { gap: 6, paddingHorizontal: 0, paddingBottom: 4, marginTop: -7, alignItems: 'stretch' },
+  mobileRankSlot: { flexBasis: '100%', width: '100%', height: 46, minWidth: 0 },
   desktopError: { position: 'absolute', top: 120, left: 18, right: 18 },
-  mobileCard: { width: '31%', minWidth: 0, minHeight: 64, paddingVertical: 4 },
-  mobileScorecardSection: { marginHorizontal: 3 },
+  mobileCard: { width: 'auto', flexBasis: '30%', flexGrow: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10, overflow: 'hidden', shadowColor: '#0F172A', shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  mobileScorecardSection: { marginHorizontal: 0, marginTop: 6, padding: theme.spacing.sm, gap: theme.spacing.xs, borderRadius: theme.radius.lg, ...theme.shadow.card },
   error: { color: '#B45309', fontSize: 12 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardLabel: { fontWeight: '800', color: '#142039', fontSize: 13, flexShrink: 1 },
-  mobileCardLabel: { fontSize: 9, lineHeight: 11 },
+  mobileCardTitle: { width: '100%', gap: 0, minHeight: 14 },
+  cardIcon: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  mobileCardIcon: { position: 'absolute', top: 5, left: -1, width: 17, height: 18 },
+  mobileCardLabel: { flex: 1, minWidth: 0, paddingLeft: 18, minHeight: 14, fontSize: 8, lineHeight: 9, fontWeight: '700' },
   count: { color: '#0096B9', fontWeight: '900', fontSize: 28, textAlign: 'center', marginTop: 8 },
-  mobileCount: { fontSize: 16, lineHeight: 19, marginTop: 3 },
+  mobileCount: { fontSize: 16, lineHeight: 19, marginTop: 1, fontWeight: '800' },
   countSkeleton: { width: 74, height: 28, alignSelf: 'center', marginTop: 8 },
-  mobileCountSkeleton: { width: 48, height: 19, marginTop: 3 },
+  mobileCountSkeleton: { width: 48, height: 19, marginTop: 1 },
   countSkeletonBlock: { width: '100%', height: '100%' },
   greeting: { width: 160, minHeight: 112, justifyContent: 'center' },
-  greetingCompact: { width: '100%', minHeight: 38, paddingVertical: 0 },
+  greetingCompact: { width: '100%', minHeight: 44, paddingVertical: 6, marginBottom: 2 },
   greetingText: { color: theme.colors.text, fontSize: 19, lineHeight: 26, fontWeight: '800' },
-  greetingTextCompact: { fontSize: 25, lineHeight: 30 },
+  greetingTextCompact: { fontSize: 24, lineHeight: 32, flexShrink: 1, minWidth: 0 },
+  greetingTextNarrow: { fontSize: 22, lineHeight: 30 },
 });

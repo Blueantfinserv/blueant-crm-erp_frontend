@@ -17,13 +17,13 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
   const stacked = width < 768;
 
   return <View style={[styles.row, stacked && styles.stacked, stacked && styles.mobileRow]}>
-    <View style={styles.card}>
-      {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact} stacked={stacked} dense chartHeight={84} horizontalScroll={stacked} animate />
+    <View style={[styles.card, stacked && styles.mobileCard]}>
+      {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate />
         : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} horizontalScroll={stacked} viewportWidth={width} />}
       {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
     </View>
-    <View style={styles.card}>
-      {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact} stacked={stacked} dense chartHeight={84} horizontalScroll={stacked} animate />
+    <View style={[styles.card, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
+      {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate />
         : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} horizontalScroll={stacked} viewportWidth={width} />}
       {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
     </View>
@@ -58,7 +58,9 @@ function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportW
 const styles = StyleSheet.create({
   row: { marginHorizontal: 18, marginTop: 12, flexDirection: 'row', gap: 12 },
   stacked: { flexDirection: 'column' },
-  mobileRow: { marginHorizontal: 3 },
+  mobileRow: { marginHorizontal: 0, marginTop: 10, gap: 10, padding: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  mobileCard: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, padding: 0, borderWidth: 0, borderRadius: 0, shadowOpacity: 0, elevation: 0 },
+  mobileSecondCard: { paddingTop: 10, borderTopWidth: 1, borderTopColor: '#C0CCE9' },
   card: { flex: 1, minWidth: 0, minHeight: 170, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
   error: { marginTop: 6, color: '#B91C1C', fontSize: 11 },
   trend: { flex: 1, minWidth: 0 },

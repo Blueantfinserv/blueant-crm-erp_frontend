@@ -299,18 +299,18 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                             <>
                               {outside > 0 ? <View style={[styles.barBase, styles.pairedBars]}>
                                 <View style={styles.primaryBarSlot}>
-                                  <Text testID={`meeting-active-count-${index + 1}`} style={[styles.barCount, { bottom: barHeight + 5 }]}>{blueCount}</Text>
+                                  <Text testID={`meeting-active-count-${index + 1}`} style={[styles.barCount, isMobile && styles.mobileBarCount, { bottom: barHeight + 5 }]}>{blueCount}</Text>
                                   <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-active-bar-${index + 1}`}
                                     colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
                                     style={[styles.bar, styles.pairedBar, pressed && styles.barGlow]} height={barHeight} />
                                 </View>
                                 <View style={styles.outsideBarSlot}>
-                                  <Text testID={`meeting-outside-count-${index + 1}`} style={[styles.outsideCountBadge, { bottom: outsideHeight + 5 }]}>{outside}</Text>
+                                  <Text testID={`meeting-outside-count-${index + 1}`} style={[styles.outsideCountBadge, isMobile && styles.mobileOutsideCountBadge, { bottom: outsideHeight + 5 }]}>{outside}</Text>
                                   <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-outside-bar-${index + 1}`}
                                     colors={['#FDE68A', '#D99A20']} style={[styles.bar, styles.pairedBar]} height={outsideHeight} />
                                 </View>
                               </View> : <>
-                              <Text style={[styles.barCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
+                              <Text style={[styles.barCount, isMobile && styles.mobileBarCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
                               <View style={styles.barBase}>
                                 <MeetingBar
                                   animate={animateBars}
@@ -661,6 +661,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     overflow: 'hidden',
   },
+  mobileBarCount: { fontSize: 9, lineHeight: 12, paddingHorizontal: 5 },
   emptyBarCount: {
     color: '#94A3B8',
     backgroundColor: '#F8FAFC',
@@ -687,6 +688,7 @@ const styles = StyleSheet.create({
   outsideBarSlot: { width: '24%', maxWidth: 24, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   pairedBar: { width: '100%' },
   outsideCountBadge: { position: 'absolute', fontSize: 8, lineHeight: 11, fontWeight: '800', color: '#92400E', backgroundColor: '#FEF3C7', borderRadius: 4, paddingHorizontal: 3, paddingVertical: 1 },
+  mobileOutsideCountBadge: { fontSize: 7, lineHeight: 9 },
   outsideLegend: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6 },
   outsideLegendDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#D99A20' },
   outsideLegendText: { fontSize: 9, color: '#926B26' },

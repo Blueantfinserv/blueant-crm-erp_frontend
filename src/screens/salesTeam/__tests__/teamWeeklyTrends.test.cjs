@@ -39,8 +39,8 @@ test('trend cards stack at mobile widths and retain readable chart sizing', () =
   assert.ok(tree.props.style.some(style => style?.flexDirection === 'column'));
   const trends = all.filter(node => node.type === 'Trend');
   assert.equal(trends.length, 2);
-  assert.ok(trends.every(node => node.props.stacked && node.props.compact && node.props.chartHeight === 84 && node.props.horizontalScroll));
-  assert.ok(tree.props.style.some(style => style?.marginHorizontal === 3));
+  assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 56 && node.props.horizontalScroll));
+  assert.ok(tree.props.style.some(style => style?.marginHorizontal === 0));
 });
 
 test('mobile trend loading skeletons also scroll horizontally through all twelve weeks', () => {

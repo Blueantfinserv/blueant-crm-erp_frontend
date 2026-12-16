@@ -88,6 +88,16 @@ test('business amounts reuse the same two-point shaded trend with currency forma
  assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,2);
  assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹500'));
  assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹1000'));
+});
+
+test('mobile trend values are smaller while desktop values keep their original size',()=>{
+ const data={points:[{month:'2026-11',label:"Nov '26",count:12},{month:'2026-12',label:"Dec '26",count:34}],growth:null};
+ width=360;
+ let all=nodes(exported.Trend({title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data,compact:false,stacked:true}));
+ assert.ok(all.find(node=>node.type==='Text'&&node.props.children==='12').props.style.some(value=>value?.fontSize===15));
+ width=1440;
+ all=nodes(exported.Trend({title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data,compact:false}));
+ assert.ok(all.find(node=>node.type==='Text'&&node.props.children==='12').props.style.some(value=>value?.fontSize===20));
  assert.equal(all.filter(node=>node.type==='Path').length,2);
 });
 

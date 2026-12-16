@@ -26,7 +26,7 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  'src/modules/salesManager/dashboard/components/TodayOverviewCard.tsx':{RankBlock:'RankBlock'},
  'src/modules/salesManager/tasks/components/SalesTaskCard.tsx':{SalesTaskCard:'SalesTaskCard'},
  'src/api/meeting.ts':{meetingApi:{getTeamConversions:async(...args)=>{clientCalls.push(args);return{data:{content:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',convertedAt:'2026-12-15T12:00:00',convertedEmployeeName:'Original SM',assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],totalElements:1,totalPages:1}}},getTeamConductedMeetings:async(...args)=>{meetingCalls.push(args);return{data:{content:[{leadId:9,meetingCode:'MC9',clientName:'Conducted Lead',meetingDate:'2026-12-15',nextMeetingDate:'2026-12-20',assignedEmployeeName:'SM A',meetingRemarks:'Portfolio review',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED'}],totalElements:1,totalPages:1}}},getTeamThisWeekProspects:()=>{throw new Error('Weekly backend bucket must not be called')},getSalesTeamMembers:async()=>({data:[{employeeId:10,employeeName:'SM A',roleCode:'SALES_MANAGER'},{employeeId:20,employeeName:'SM B',roleCode:'SALES_MANAGER'}]})}},
- 'src/modules/salesManager/dashboard/greeting.ts':{dashboardGreeting:()=> 'Good Evening',nextGreetingDelay:()=>1000},'src/theme/theme.ts':{theme:{colors:{text:'#123'}}}};
+ 'src/modules/salesManager/dashboard/greeting.ts':{dashboardGreeting:()=> 'Good Evening',nextGreetingDelay:()=>1000},'src/theme/theme.ts':{theme:{colors:{text:'#123'},spacing:{sm:8,xs:4},radius:{lg:20},shadow:{card:{}}}}};
  const output=loadTs(file,deps);
  return {effects,states,meetingCalls,clientCalls,render:props=>{cursor=0;return Object.values(output)[0](props)}};
 }
@@ -99,23 +99,24 @@ test('Unloaded scorecard trends receive loading state while loaded data remains 
 test('Scorecard spacing is compact and the overview row is shifted down',()=>{
  const tree=harness('src/screens/SalesTeamLeaderDashboard.tsx').render(props);const page=tree.props.children[0];const section=getScorecard(tree);const row=section.props.children[1];assert.equal(page.props.style[0].marginTop,0);assert.equal(page.props.style[0].paddingBottom,8);assert.equal(sectionStyle(tree).marginTop,0);assert.equal(sectionStyle(tree).padding,10);assert.equal(row.props.style[0].gap,8);
 });
-test('mobile scorecard uses a two-column summary grid and full-width scorecard rows',()=>{
+test('mobile overview matches SM card sizing with a full-width ranking and stacked scorecard',()=>{
  const tree=harness('src/screens/SalesTeamLeaderDashboard.tsx',undefined,undefined,320).render(props);
  const page=tree.props.children[0],items=page.props.children,cards=items[1];
  const pageStyles=page.props.style.filter(Boolean);
  assert.ok(pageStyles.some(style=>style.gap===6));
  assert.equal(items[0].props.children.props.numberOfLines,1);
- assert.equal(items[0].props.style.some(style=>style?.minHeight===38),true);
+ assert.equal(items[0].props.style.some(style=>style?.minHeight===44),true);
  for(const card of cards){
-  assert.ok(card.props.style.some(style=>style?.width==='31%'&&style.minWidth===0));
-  assert.ok(card.props.style.some(style=>style?.minHeight===64&&style.paddingVertical===4));
-  assert.ok(card.props.children[0].props.children[1].props.style.some(style=>style?.fontSize===9));
+  assert.ok(card.props.style.some(style=>style?.flexBasis==='30%'&&style.flexGrow===1&&style.minWidth===0));
+  assert.ok(card.props.style.some(style=>style?.minHeight===46&&style.paddingVertical===2&&style.elevation===5));
+  assert.ok(card.props.children[0].props.children[1].props.style.some(style=>style?.fontSize===8));
+  assert.ok(card.props.children[0].props.children[0].props.style.some(style=>style?.position==='absolute'&&style.width===17&&style.height===18));
   assert.ok(card.props.children[1].props.style.some(style=>style?.fontSize===16));
  }
- assert.ok(items[2].props.style.some(style=>style?.width==='31%'&&style.height===64));
- assert.ok(pageStyles.some(style=>style?.paddingHorizontal===3));
- assert.ok(tree.props.children[1].props.style.some(style=>style?.marginHorizontal===3));
- assert.ok(items[0].props.children.props.style.some(style=>style?.fontSize===25&&style.lineHeight===30));
+ assert.ok(items[2].props.style.some(style=>style?.width==='100%'&&style.height===46));
+ assert.ok(pageStyles.some(style=>style?.paddingHorizontal===0));
+ assert.ok(tree.props.children[1].props.style.some(style=>style?.marginHorizontal===0));
+ assert.ok(items[0].props.children.props.style.some(style=>style?.fontSize===22&&style.lineHeight===30));
  const section=tree.props.children[1],row=section.props.children[1];
  assert.equal(row.props.style.some(style=>style?.flexDirection==='row'),false);
  assert.ok(row.props.children[0].props.style.some(style=>style?.width==='100%'));

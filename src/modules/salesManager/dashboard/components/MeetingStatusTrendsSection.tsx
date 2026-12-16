@@ -82,7 +82,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const trendData = <>
     <View style={[styles.monthLabels, horizontalScroll && { width: scrollContentWidth }]}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, dense && styles.denseMonth]}>{point.label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount, stacked && styles.mobileMonthCount]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
     </View>)}</View>
     {animate && ready
       ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined}>{chartContent}</AnimatedTrendChart>
@@ -255,6 +255,7 @@ const styles = StyleSheet.create({
   denseMonth: { fontSize: 8, lineHeight: 12 },
   monthCount: { color: '#10172B', fontSize: 20, lineHeight: 26, fontWeight: '900' },
   denseMonthCount: { fontSize: 13, lineHeight: 17 },
+  mobileMonthCount: { fontSize: 15, lineHeight: 19 },
   chart: { width: '100%', height: 64, marginTop: -2 },
   trendScroll: { width: '100%' },
   chartReveal: { height: '100%', overflow: 'hidden' },
