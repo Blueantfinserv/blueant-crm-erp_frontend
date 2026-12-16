@@ -40,15 +40,18 @@ function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialCh
   </View>;
 }
 
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false }: {
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false, showPointLabels = true, valueFontSize }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
+  titleSuffix?: ReactNode;
   showEmptyLine?: boolean;
   dense?: boolean;
   animate?: boolean;
   chartHeight?: number;
   horizontalScroll?: boolean;
+  showPointLabels?: boolean;
+  valueFontSize?: number;
 }) {
   const width = useWindowDimensions().width;
   const id = `trend-${useId().replace(/[^a-z0-9]/gi, '')}`;
@@ -81,8 +84,8 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const scrollContentWidth = Math.max(width - 48, data.points.length * 52);
   const trendData = <>
     <View style={[styles.monthLabels, horizontalScroll && { width: scrollContentWidth }]}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, dense && styles.denseMonth]}>{point.label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount, stacked && styles.mobileMonthCount]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
+      {showPointLabels ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, dense && styles.denseMonth]}>{point.label}</Text> : null}
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount, stacked && styles.mobileMonthCount, valueFontSize !== undefined && { fontSize: valueFontSize, lineHeight: valueFontSize + 4 }]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
     </View>)}</View>
     {animate && ready
       ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined}>{chartContent}</AnimatedTrendChart>
@@ -90,7 +93,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   </>;
   return <View style={[styles.trend, stacked && styles.stackedTrend]}>
     <View style={[styles.trendHeader, compact && styles.trendHeaderCompact]}>
-      <View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text></View>
+      <View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text>{titleSuffix}</View>
       {headerControl}
     </View>
     {horizontalScroll

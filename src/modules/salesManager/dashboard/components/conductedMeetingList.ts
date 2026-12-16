@@ -22,6 +22,9 @@ export type ConductedMeetingRecord = {
   meetingDate?: string;
   employeeCode?: string;
   assignedEmployeeCode?: string;
+  aloneWith?: string;
+  personName?: string;
+  position?: string;
   clientCode?: string;
   clientId?: number;
   leadCode?: string;

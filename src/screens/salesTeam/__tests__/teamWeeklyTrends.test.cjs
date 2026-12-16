@@ -10,6 +10,7 @@ function render(props, width = 1400) {
     'react-native-paper': { Icon: 'Icon' },
     '../../components/LoadingSkeleton': { LoadingSkeleton: 'LoadingSkeleton', SkeletonBlock: 'SkeletonBlock' },
     '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection': { Trend: 'Trend' },
+    './TeamJoinedLeadsGraph': { TeamJoinedLeadsGraph: 'TeamJoinedLeadsGraph' },
   }).TeamWeeklyTrends;
   return component({ clients: series, meetings: series, clientError: null, meetingError: null, ...props });
 }
@@ -24,7 +25,7 @@ test('weekly trend cards show skeletons until each source is ready independently
   const all = nodes(render({ clientLoading: true, meetingLoading: false }));
   assert.equal(all.filter(node => node.type === 'LoadingSkeleton').length, 1);
   assert.equal(all.filter(node => node.type === 'Trend').length, 1);
-  assert.ok(all.some(node => node.props?.children === 'Week 12'));
+  assert.equal(all.filter(node => node.type === 'Text' && /^Week \d/.test(node.props.children ?? '')).length, 0);
 });
 
 test('trend source errors take precedence over loading skeletons', () => {
@@ -40,7 +41,66 @@ test('trend cards stack at mobile widths and retain readable chart sizing', () =
   const trends = all.filter(node => node.type === 'Trend');
   assert.equal(trends.length, 2);
   assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 56 && node.props.horizontalScroll));
+  assert.equal(tree.props.children.length, 2);
+  assert.equal(tree.props.children[0].props.children.props.children.length, 2);
+  assert.equal(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.mobile, true);
   assert.ok(tree.props.style.some(style => style?.marginHorizontal === 0));
+});
+
+test('trend cards and joined-leads graph have separate desktop and mobile sections', () => {
+  const desktopTree = render({ clientLoading: false, meetingLoading: false }, 1400);
+  const desktopLayout = desktopTree.props.children;
+  assert.equal(desktopLayout.length, 2);
+  assert.ok(desktopTree.props.style.some(style => style?.alignItems === 'stretch'));
+  assert.ok(desktopLayout[0].props.style.some(style => style?.flex === 2));
+  const desktopTrendStack = desktopLayout[0].props.children;
+  assert.ok(desktopTrendStack.props.style.some(style => style?.flex === 1));
+  assert.ok(desktopTrendStack.props.children.every(card => card.props.style.some(style => style?.flex === 1 && style.minHeight === 0)));
+  assert.ok(desktopLayout[1].props.style.some(style => style?.flex === 1 && style.minHeight === 220));
+  const trends = nodes(desktopLayout).filter(node => node.type === 'Trend');
+  assert.ok(trends.every(node => node.props.chartHeight === 84));
+
+  const mobileLayout = render({
+    clientLoading: false,
+    meetingLoading: false,
+    joinedLeadStats: Array.from({ length: 5 }, (_, employeeId) => ({
+      employeeId,
+      employeeName: `SM ${employeeId}`,
+      activeLeadCount: 20,
+      joinedLeadCount: 5,
+    })),
+  }, 360).props.children;
+  assert.equal(mobileLayout.length, 2);
+  assert.ok(mobileLayout[0].props.style.some(style => style?.width === '100%' && style.height === 292 && style.minHeight === 292));
+  assert.ok(mobileLayout[1].props.style.some(style => style?.width === '100%'));
+  assert.ok(mobileLayout[1].props.style.some(style => style?.height === 344));
+  const mobileTrendStack = mobileLayout[0].props.children;
+  assert.ok(mobileTrendStack.props.style.some(style => style?.width === '100%' && style.flex === 0));
+  assert.ok(mobileTrendStack.props.children.every(card => card.props.style.some(style => style?.flex === 0
+    && style.flexBasis === 130 && style.height === 130 && style.minHeight === 130 && style.overflow === 'hidden')));
+});
+
+test('trend cards hide week captions, reduce values, show date ranges, and reserve the third slot for the joined-leads graph', () => {
+  const onOpenJoinedLeads = () => {};
+  const tree = render({
+    clientLoading: false,
+    meetingLoading: false,
+    fromDate: '2026-09-28',
+    toDate: '2026-12-16',
+    joinedLeadStats: [{ employeeId: 10, employeeName: 'SM A', activeLeadCount: 20, joinedLeadCount: 4 }],
+    onOpenJoinedLeads,
+  }, 1400);
+  const all = nodes(tree);
+  const trends = all.filter(node => node.type === 'Trend');
+  assert.equal(trends.length, 2);
+  assert.ok(trends.every(node => !node.props.showPointLabels && node.props.valueFontSize === 10));
+  assert.ok(trends.every(node => node.props.titleSuffix.props.children === '(28 Sept 2026 to 16 Dec 2026)'));
+  assert.equal(all.filter(node => node.type === 'TeamJoinedLeadsGraph').length, 1);
+  assert.deepEqual(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.data, [
+    { employeeId: 10, employeeName: 'SM A', activeLeadCount: 20, joinedLeadCount: 4 },
+  ]);
+  assert.equal(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.mobile, false);
+  assert.equal(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.onSelectMember, onOpenJoinedLeads);
 });
 
 test('mobile trend loading skeletons also scroll horizontally through all twelve weeks', () => {
@@ -50,5 +110,5 @@ test('mobile trend loading skeletons also scroll horizontally through all twelve
   assert.ok(scrolls.every(node => node.props.horizontal && node.props.showsHorizontalScrollIndicator));
   assert.ok(scrolls.every(node => node.props.children.type === 'LoadingSkeleton'
     && node.props.children.props.style.some(style => style?.width === 624)));
-  assert.ok(all.some(node => node.type === 'Text' && node.props.children === 'Week 12'));
+  assert.equal(all.filter(node => node.type === 'Text' && /^Week \d/.test(node.props.children ?? '')).length, 0);
 });

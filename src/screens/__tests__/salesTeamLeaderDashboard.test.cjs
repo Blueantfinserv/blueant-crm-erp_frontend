@@ -10,13 +10,15 @@ const records = [
  {leadId:4,clientName:'Future Lead',assignedSalesPersonId:20,assignedEmployeeName:'SM B',assignmentDate:'2026-12-15',nextFollowupDate:'2026-12-19'},
 ];
 function harness(file, source = {prospects:records,day:'2026-12-16',loading:false,error:null,reload:()=>{}}, clientSnapshot = {records:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',clientCreatedDate:'2026-12-15',assignedSalesPersonId:10,assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],members:[{employeeId:10,employeeName:'Current SM',roleCode:'SALES_MANAGER'}],loading:false,error:null,reload:()=>{}}, width = 1400) {
- const effects=[],states=[],meetingCalls=[],clientCalls=[];let cursor=0;const node=(type,props)=>({type,props});
+ const effects=[],states=[],meetingCalls=[],clientCalls=[],joinedMetricCalls=[],joinedMetricCache=new Map();let cursor=0;const node=(type,props)=>({type,props});
  const meetingPerformance={meetingCounts:Array(10).fill(1),outsideMeetingCounts:Array(10).fill(0),totalMeetingCount:4,conductedMeetings:[{meetingCode:'TEAM-M1',meetingDate:'2026-11-15'}],meetingsByCount:Array.from({length:10},()=>[]),loading:false,error:null,retry:()=>{}};
  const deps={react:{useState:initial=>{const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect:effect=>effects.push(effect),useMemo:fn=>fn()},'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':Object.assign(Object.fromEntries(['View','Text','Pressable','TextInput','FlatList','ActivityIndicator'].map(x=>[x,x])),{StyleSheet:{create:x=>x},useWindowDimensions:()=>({width})}),'react-native-paper':{Icon:'Icon'},
  'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>clientSnapshot},
  'src/screens/salesTeam/useTeamProspects.ts':{useTeamProspects:()=>source},
  'src/screens/salesTeam/useTeamMeetingPerformance.ts':{useTeamMeetingPerformance:()=>meetingPerformance},
  'src/screens/salesTeam/teamTrendSelectors.ts':{buildTeamWeeklyTrends:()=>({clients:{points:[],growth:null},meetings:{points:[],growth:null}})},
+ 'src/screens/salesTeam/teamJoinedLeadSelectors.ts':{buildTeamJoinedLeadMetrics:(...args)=>{joinedMetricCalls.push(args);return[]},cacheTeamJoinedLeadMetrics:(identity,metrics)=>joinedMetricCache.set(identity,metrics),getCachedTeamJoinedLeadMetrics:identity=>joinedMetricCache.get(identity)??null},
+ 'src/screens/salesTeam/teamProspectStore.ts':{teamProspectScope:userId=>`test-scope:${userId}`},
  'src/screens/salesTeam/TeamWeeklyTrends.tsx':{TeamWeeklyTrends:'TeamWeeklyTrends'},
  'src/screens/salesTeam/TeamMeetingsCard.tsx':{TeamMeetingsCard:'TeamMeetingsCard'},
  'src/screens/salesTeam/TeamProspectMeetingCount.tsx':{TeamProspectMeetingCount:'TeamProspectMeetingCount'},
@@ -28,10 +30,11 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  'src/api/meeting.ts':{meetingApi:{getTeamConversions:async(...args)=>{clientCalls.push(args);return{data:{content:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',convertedAt:'2026-12-15T12:00:00',convertedEmployeeName:'Original SM',assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],totalElements:1,totalPages:1}}},getTeamConductedMeetings:async(...args)=>{meetingCalls.push(args);return{data:{content:[{leadId:9,meetingCode:'MC9',clientName:'Conducted Lead',meetingDate:'2026-12-15',nextMeetingDate:'2026-12-20',assignedEmployeeName:'SM A',meetingRemarks:'Portfolio review',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED'}],totalElements:1,totalPages:1}}},getTeamThisWeekProspects:()=>{throw new Error('Weekly backend bucket must not be called')},getSalesTeamMembers:async()=>({data:[{employeeId:10,employeeName:'SM A',roleCode:'SALES_MANAGER'},{employeeId:20,employeeName:'SM B',roleCode:'SALES_MANAGER'}]})}},
  'src/modules/salesManager/dashboard/greeting.ts':{dashboardGreeting:()=> 'Good Evening',nextGreetingDelay:()=>1000},'src/theme/theme.ts':{theme:{colors:{text:'#123'},spacing:{sm:8,xs:4},radius:{lg:20},shadow:{card:{}}}}};
  const output=loadTs(file,deps);
- return {effects,states,meetingCalls,clientCalls,render:props=>{cursor=0;return Object.values(output)[0](props)}};
+ return {effects,states,meetingCalls,clientCalls,joinedMetricCalls,joinedMetricCache,meetingPerformance,clientSnapshot,render:props=>{cursor=0;return Object.values(output)[0](props)}};
 }
-const props={user:{id:81,fullName:'Alok Kumar'},onOpenProspects:()=>{},onOpenTask:()=>{},onOpenMeetingCount:()=>{}};
+const props={user:{id:81,fullName:'Alok Kumar'},onOpenProspects:()=>{},onOpenTask:()=>{},onOpenMeetingCount:()=>{},onOpenJoinedLeads:()=>{}};
 function find(node,type){if(!node||typeof node!=='object')return null;if(node.type===type)return node;for(const child of [node.props?.children].flat(Infinity)){const result=find(child,type);if(result)return result}return null}
+function textContent(node){if(Array.isArray(node))return node.map(textContent).join(' ');if(typeof node==='string'||typeof node==='number')return String(node);if(!node||typeof node!=='object')return '';return textContent(node.props?.children)}
 function getScorecard(tree){return tree.props.children[1]}
 function getTeamMetricCards(tree){return getScorecard(tree).props.children[1].props.children[0].props.children}
 test('Dashboard cards derive Today, Pending and Overdue from the same complete team list',()=>{
@@ -80,6 +83,15 @@ test('Conducted meeting drilldown loads one selected page and reuses Details wit
  let opened;const h=harness('src/screens/SalesTeamMeetingsScreen.tsx');const p={period:'last4Weeks',onPeriodChange:()=>{},onBack:()=>{},onOpenDetails:task=>opened=task};h.render(p);const cleanups=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.meetingCalls.length,1);assert.deepEqual(h.meetingCalls[0].slice(0,3),[{fromDate:'2026-11-19',toDate:'2026-12-16'},0,50]);const list=find(h.render(p),'FlatList');assert.equal(list.props.data.length,1);const card=list.props.renderItem({item:list.props.data[0],index:0}).props.children;assert.equal(card.type,'SalesTaskCard');assert.equal(card.props.task.remarks,'Portfolio review');assert.equal(card.props.task.lastUpdated,'15 Dec');assert.equal(card.props.task.nextFollowUpDate,'20 Dec');card.props.onOpenDetails(card.props.task);assert.equal(opened.meetingCode,'MC9');cleanups.forEach(fn=>fn?.());assert.equal(h.meetingCalls[0][3].aborted,true);
 });
+test('Meetings and clients headers replace period badges with search and manager filter',()=>{
+ for(const kind of ['meetings','clients']){
+  const tree=harness('src/screens/SalesTeamMeetingsScreen.tsx').render({kind,period:'last4Weeks',onPeriodChange:()=>{},onBack:()=>{},onOpenDetails:()=>{}});
+  const header=tree.props.children[0],content=textContent(header);
+  assert.ok(find(header,'TextInput'));
+  assert.ok(find(header,'SalesManagerFilter'));
+  assert.doesNotMatch(content,/Today|This Week|Last 4 Weeks/);
+ }
+});
 
 test('Clients Made card sits directly below Meetings and opens its conversion period',()=>{
  let selected;const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');const tree=h.render({...props,onOpenClients:period=>selected=period});const cards=getTeamMetricCards(tree);assert.equal(cards.length,2);assert.equal(cards[0].type,'TeamMeetingsCard');assert.equal(cards[1].type,'TeamMeetingsCard');assert.equal(cards[1].props.kind,'clients');cards[1].props.onOpen('today');assert.equal(selected,'today');
@@ -89,6 +101,23 @@ test('Sales Scorecard places team-wide meeting performance beside the two summar
 });
 test('Client and meeting trend cards render below the scorecard',()=>{
  const tree=harness('src/screens/SalesTeamLeaderDashboard.tsx').render(props);const trends=tree.props.children[2];assert.equal(trends.type,'TeamWeeklyTrends');assert.equal(trends.props.clients.points.length,0);assert.equal(trends.props.meetings.points.length,0);
+});
+test('joined-lead graph receives the team roster, full prospects, and conducted history',()=>{
+ const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');const tree=h.render(props);const trends=tree.props.children[2];
+ assert.equal(h.joinedMetricCalls.length,1);assert.equal(h.joinedMetricCalls[0][0],h.clientSnapshot.members);assert.equal(h.joinedMetricCalls[0][1],records);assert.equal(h.joinedMetricCalls[0][2],h.meetingPerformance.conductedMeetings);
+ assert.deepEqual(trends.props.joinedLeadStats,[]);
+ assert.equal(trends.props.joinedLeadLoading,false);
+ assert.equal(trends.props.onOpenJoinedLeads,props.onOpenJoinedLeads);
+});
+test('joined-lead graph keeps cached metrics visible while source records reload',()=>{
+ const source={prospects:null,day:'2026-12-16',loading:true,error:null,reload:()=>{}};
+ const h=harness('src/screens/SalesTeamLeaderDashboard.tsx',source);
+ const cached=[{employeeId:10,employeeName:'SM A',activeLeadCount:20,joinedLeadCount:5}];
+ h.joinedMetricCache.set('test-scope:81:2026-12-16',cached);
+ const trends=h.render(props).props.children[2];
+ assert.equal(trends.props.joinedLeadStats,cached);
+ assert.equal(trends.props.joinedLeadLoading,false);
+ assert.equal(trends.props.joinedLeadError,null);
 });
 test('Unloaded scorecard trends receive loading state while loaded data remains available',()=>{
  const source={prospects:null,day:'2026-12-16',loading:true,error:null,reload:()=>{}};

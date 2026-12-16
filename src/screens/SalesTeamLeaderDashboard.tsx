@@ -10,13 +10,15 @@ import { TeamProspectMeetingCount } from './salesTeam/TeamProspectMeetingCount';
 import { useTeamMeetingPerformance } from './salesTeam/useTeamMeetingPerformance';
 import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
 import { buildTeamWeeklyTrends } from './salesTeam/teamTrendSelectors';
+import { buildTeamJoinedLeadMetrics, cacheTeamJoinedLeadMetrics, getCachedTeamJoinedLeadMetrics, type TeamJoinedLeadMetric } from './salesTeam/teamJoinedLeadSelectors';
+import { teamProspectScope } from './salesTeam/teamProspectStore';
 import { TeamWeeklyTrends } from './salesTeam/TeamWeeklyTrends';
 import type { TeamMeetingPeriod } from './salesTeam/meetingPeriods';
 import type { AuthUser } from '../types/auth';
 import { dashboardGreeting, nextGreetingDelay } from '../modules/salesManager/dashboard/greeting';
 import { theme } from '../theme/theme';
 
-export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, onOpenMeetings, onOpenClients, onOpenMeetingCount }: { user: AuthUser; onOpenProspects: () => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>) => void; onOpenMeetings: (period: TeamMeetingPeriod) => void; onOpenClients: (period: TeamMeetingPeriod) => void; onOpenMeetingCount: (meetingNumber: number) => void }) {
+export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, onOpenMeetings, onOpenClients, onOpenMeetingCount, onOpenJoinedLeads }: { user: AuthUser; onOpenProspects: () => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>) => void; onOpenMeetings: (period: TeamMeetingPeriod) => void; onOpenClients: (period: TeamMeetingPeriod) => void; onOpenMeetingCount: (meetingNumber: number) => void; onOpenJoinedLeads: (member: TeamJoinedLeadMetric) => void }) {
   const source = useTeamProspects(user.id);
   const meetingPerformance = useTeamMeetingPerformance(user.id, source.day, source.prospects);
   const teamClients = useTeamCreatedClients(user.id, source.day);
@@ -28,6 +30,17 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
       new Date(year, month - 1, date, 12),
     );
   }, [meetingPerformance.conductedMeetings, source.day, teamClients.records]);
+  const joinedLeadIdentity = `${teamProspectScope(user.id)}:${source.day}`;
+  const calculatedJoinedLeadStats = useMemo(() => source.prospects && meetingPerformance.conductedMeetings && teamClients.records !== null
+    ? buildTeamJoinedLeadMetrics(teamClients.members, source.prospects, meetingPerformance.conductedMeetings)
+    : null, [meetingPerformance.conductedMeetings, source.prospects, teamClients.members, teamClients.records]);
+  useEffect(() => {
+    if (calculatedJoinedLeadStats !== null) cacheTeamJoinedLeadMetrics(joinedLeadIdentity, calculatedJoinedLeadStats);
+  }, [calculatedJoinedLeadStats, joinedLeadIdentity]);
+  const joinedLeadStats = calculatedJoinedLeadStats ?? getCachedTeamJoinedLeadMetrics(joinedLeadIdentity);
+  const joinedLeadError = joinedLeadStats === null ? teamClients.error ?? source.error ?? meetingPerformance.error : null;
+  const joinedLeadLoading = joinedLeadStats === null && !joinedLeadError
+    && (teamClients.records === null || source.prospects === null || meetingPerformance.conductedMeetings === null);
   const meetingTrendError = meetingPerformance.error ?? (!source.prospects ? source.error : null);
   const buckets = useMemo(() => source.prospects ? teamTaskBuckets(source.prospects) : null, [source.prospects, source.day]);
   const cards = [
@@ -78,7 +91,10 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
     </View>
   </View>
   <TeamWeeklyTrends clients={trends.clients} meetings={trends.meetings} clientError={teamClients.error} meetingError={meetingTrendError}
-    clientLoading={teamClients.records === null && !teamClients.error} meetingLoading={meetingPerformance.conductedMeetings === null && !meetingTrendError} />
+    clientLoading={teamClients.records === null && !teamClients.error} meetingLoading={meetingPerformance.conductedMeetings === null && !meetingTrendError}
+    fromDate={trends.meetings.points[0]?.month ?? source.day} toDate={source.day}
+    joinedLeadStats={joinedLeadStats} joinedLeadLoading={joinedLeadLoading}
+    joinedLeadError={joinedLeadError} onOpenJoinedLeads={onOpenJoinedLeads} />
   </View>;
 }
 const styles = StyleSheet.create({

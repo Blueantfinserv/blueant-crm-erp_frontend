@@ -3,38 +3,63 @@ import { Icon } from 'react-native-paper';
 import { Trend } from '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
 import type { TrendSeries } from '../../modules/salesManager/dashboard/meetingTrends';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
+import { TeamJoinedLeadsGraph } from './TeamJoinedLeadsGraph';
+import type { TeamJoinedLeadMetric } from './teamJoinedLeadSelectors';
 
-export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError, clientLoading = false, meetingLoading = false }: {
+const formatDate = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return value;
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    .format(new Date(year, month - 1, day, 12));
+};
+
+export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError, clientLoading = false, meetingLoading = false, fromDate, toDate, joinedLeadStats = null, joinedLeadLoading = false, joinedLeadError = null, onOpenJoinedLeads }: {
   clients: TrendSeries;
   meetings: TrendSeries;
   clientError: string | null;
   meetingError: string | null;
   clientLoading?: boolean;
   meetingLoading?: boolean;
+  fromDate?: string;
+  toDate?: string;
+  joinedLeadStats?: readonly TeamJoinedLeadMetric[] | null;
+  joinedLeadLoading?: boolean;
+  joinedLeadError?: string | null;
+  onOpenJoinedLeads?: (member: TeamJoinedLeadMetric) => void;
 }) {
   const width = useWindowDimensions().width;
   const compact = width < 1200;
   const stacked = width < 768;
+  const rangeLabel = fromDate && toDate ? `(${formatDate(fromDate)} to ${formatDate(toDate)})` : '';
+  const joinedLeadRows = Math.max(joinedLeadStats?.length ?? (joinedLeadLoading ? 5 : 1), 1);
+  const mobileGraphHeight = 54 + joinedLeadRows * 58;
 
-  return <View style={[styles.row, stacked && styles.stacked, stacked && styles.mobileRow]}>
-    <View style={[styles.card, stacked && styles.mobileCard]}>
-      {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate />
-        : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} horizontalScroll={stacked} viewportWidth={width} />}
-      {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
+  return <View style={[styles.row, stacked && styles.stacked]}>
+    <View style={[styles.section, styles.trendSection, stacked && styles.mobileTrendSection]}>
+      <View style={[styles.trendStack, stacked && styles.mobileTrendStack]}>
+      <View style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard]}>
+        {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+          : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
+        {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
+      </View>
+      <View style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
+        {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+          : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
+        {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
+      </View>
+      </View>
     </View>
-    <View style={[styles.card, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
-      {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate />
-        : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} horizontalScroll={stacked} viewportWidth={width} />}
-      {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
+    <View style={[styles.section, styles.graphSection, stacked && styles.mobileGraphSection, stacked && { height: mobileGraphHeight }]}>
+      <TeamJoinedLeadsGraph data={joinedLeadStats} loading={joinedLeadLoading} error={joinedLeadError} onSelectMember={onOpenJoinedLeads} mobile={stacked} />
     </View>
   </View>;
 }
 
-function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportWidth }: { title: string; icon: string; color: string; points: TrendSeries['points']; horizontalScroll: boolean; viewportWidth: number }) {
+function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportWidth, rangeLabel }: { title: string; icon: string; color: string; points: TrendSeries['points']; horizontalScroll: boolean; viewportWidth: number; rangeLabel: string }) {
   const heights = [16, 36, 24, 24, 25, 16, 16, 16, 43, 23, 42, 22];
   const contentWidth = Math.max(viewportWidth - 48, points.length * 52);
   return <View style={styles.trend}>
-    <View style={styles.trendHeader}><View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text></View></View>
+    <View style={styles.trendHeader}><View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text>{rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null}</View></View>
     {horizontalScroll
       ? <ScrollView horizontal showsHorizontalScrollIndicator style={styles.skeletonScroll}><LoadingSkeleton accessibilityLabel={`Loading ${title}`} style={[styles.skeletonBody, { width: contentWidth }]}>{renderSkeletonContents()}</LoadingSkeleton></ScrollView>
       : <LoadingSkeleton accessibilityLabel={`Loading ${title}`} style={styles.skeletonBody}>{renderSkeletonContents()}</LoadingSkeleton>}
@@ -43,7 +68,6 @@ function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportW
   function renderSkeletonContents() {
     return <>
       <View style={styles.monthLabels}>{points.map(point => <View key={point.month} style={styles.monthCell}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.month}>{point.label}</Text>
         <SkeletonBlock style={styles.skeletonCount} />
       </View>)}</View>
       <View style={styles.skeletonChart}>
@@ -56,23 +80,30 @@ function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportW
 }
 
 const styles = StyleSheet.create({
-  row: { marginHorizontal: 18, marginTop: 12, flexDirection: 'row', gap: 12 },
-  stacked: { flexDirection: 'column' },
-  mobileRow: { marginHorizontal: 0, marginTop: 10, gap: 10, padding: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
-  mobileCard: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, padding: 0, borderWidth: 0, borderRadius: 0, shadowOpacity: 0, elevation: 0 },
+  row: { marginHorizontal: 18, marginTop: 12, flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  stacked: { marginHorizontal: 0, marginTop: 10, flexDirection: 'column', gap: 10 },
+  section: { minWidth: 0, padding: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  trendSection: { flex: 2 },
+  mobileTrendSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 292, height: 292, minHeight: 292 },
+  mobileCard: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 130, height: 130, minHeight: 130, padding: 0, borderWidth: 0, borderRadius: 0, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
   mobileSecondCard: { paddingTop: 10, borderTopWidth: 1, borderTopColor: '#C0CCE9' },
-  card: { flex: 1, minWidth: 0, minHeight: 170, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  card: { minWidth: 0, minHeight: 0, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF' },
+  trendStack: { flex: 1, minWidth: 0, gap: 10 },
+  mobileTrendStack: { width: '100%', flex: 0 },
+  compactTrendCard: { flex: 1, minHeight: 0, paddingVertical: 8, paddingHorizontal: 12 },
+  graphSection: { flex: 1, minHeight: 220 },
+  mobileGraphSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0 },
   error: { marginTop: 6, color: '#B91C1C', fontSize: 11 },
   trend: { flex: 1, minWidth: 0 },
   trendHeader: { minHeight: 24, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 5 },
   headingCopy: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, flexShrink: 1 },
+  dateRange: { color: '#718096', fontSize: 8, lineHeight: 11, fontWeight: '600', flexShrink: 1 },
   trendTitle: { color: '#10172B', fontSize: 11, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   skeletonBody: { minWidth: 0 },
   skeletonScroll: { width: '100%' },
   monthLabels: { flexDirection: 'row', marginTop: 5 },
   monthCell: { flex: 1, minWidth: 0, alignItems: 'center' },
-  month: { color: '#25324A', fontSize: 8, lineHeight: 12, fontWeight: '600' },
-  skeletonCount: { width: 14, height: 14, marginTop: 3 },
+  skeletonCount: { width: 9, height: 9, marginTop: 3 },
   skeletonChart: { height: 64, marginTop: -2, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', gap: 4 },
   skeletonChartCell: { height: '100%', flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   skeletonBar: { width: 8, maxWidth: '60%', borderRadius: 4 },
