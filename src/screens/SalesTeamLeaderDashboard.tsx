@@ -9,7 +9,7 @@ import { TeamMeetingsCard } from './salesTeam/TeamMeetingsCard';
 import { TeamProspectMeetingCount } from './salesTeam/TeamProspectMeetingCount';
 import { useTeamMeetingPerformance } from './salesTeam/useTeamMeetingPerformance';
 import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
-import { buildTeamWeeklyTrends } from './salesTeam/teamTrendSelectors';
+import { buildTeamMeetingPeriodCounts, buildTeamWeeklyTrends } from './salesTeam/teamTrendSelectors';
 import { buildTeamJoinedLeadMetrics, cacheTeamJoinedLeadMetrics, getCachedTeamJoinedLeadMetrics, type TeamJoinedLeadMetric } from './salesTeam/teamJoinedLeadSelectors';
 import { teamProspectScope } from './salesTeam/teamProspectStore';
 import { TeamWeeklyTrends } from './salesTeam/TeamWeeklyTrends';
@@ -42,6 +42,10 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
   const joinedLeadLoading = joinedLeadStats === null && !joinedLeadError
     && (teamClients.records === null || source.prospects === null || meetingPerformance.conductedMeetings === null);
   const meetingTrendError = meetingPerformance.error ?? (!source.prospects ? source.error : null);
+  const meetingPeriodCounts = useMemo(
+    () => buildTeamMeetingPeriodCounts(meetingPerformance.conductedMeetings, trends.meetings, source.day, Boolean(meetingTrendError)),
+    [meetingPerformance.conductedMeetings, meetingTrendError, source.day, trends.meetings],
+  );
   const buckets = useMemo(() => source.prospects ? teamTaskBuckets(source.prospects) : null, [source.prospects, source.day]);
   const cards = [
     { title: 'Total Prospect', count: buckets?.all.length, icon: 'account-plus-outline', color: '#0096B9', background: '#F0FBFF', border: '#C4EAF4', open: onOpenProspects },
@@ -82,7 +86,11 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
     <View style={styles.scorecardHeading}><Icon source="chart-bar" size={21} color="#2563EB" /><Text accessibilityRole="header" style={styles.scorecardTitle}>Sales Scorecard</Text></View>
     <View style={[styles.secondRow, desktop && styles.desktopSecondRow]}>
       <View style={[styles.metricStack, desktop && styles.desktopMetricStack]}>
-        <TeamMeetingsCard userId={user.id} day={source.day} onOpen={onOpenMeetings} />
+        <TeamMeetingsCard userId={user.id} day={source.day} onOpen={onOpenMeetings} meetingCounts={meetingPeriodCounts}
+          onRetryMeetingCounts={() => {
+            meetingPerformance.retry();
+            if (!source.prospects && source.error) void source.reload();
+          }} />
         <TeamMeetingsCard userId={user.id} day={source.day} kind="clients" onOpen={onOpenClients} />
       </View>
       <View style={[styles.chartFrame, compact && styles.mobileChartFrame, desktop && styles.desktopChartFrame]}>

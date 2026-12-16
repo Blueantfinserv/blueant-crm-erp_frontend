@@ -17,14 +17,14 @@ function cachedCounts(scope: string, day: string, kind: TeamPeriodMetric) {
   for (const period of teamMeetingPeriods) counts[period.id].value = cache.get(keyFor(scope, kind, period.id, day)) ?? null;
   return counts;
 }
-export function useTeamMeetingCounts(userId: string | number, day: string, kind: TeamPeriodMetric = 'meetings') {
+export function useTeamMeetingCounts(userId: string | number, day: string, kind: TeamPeriodMetric = 'meetings', enabled = true) {
   const clients = useTeamCreatedClients(userId, day, kind === 'clients');
   const scope = teamProspectScope(userId);
   const identity = `${scope}:${kind}:${day}`;
   const [state, setState] = useState(() => ({ identity, counts: cachedCounts(scope, day, kind) }));
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (kind === 'clients') return;
+    if (kind === 'clients' || !enabled) return;
     const controller = new AbortController();
     setState({ identity, counts: cachedCounts(scope, day, kind) });
     const load = meetingApi.getTeamConductedMeetings;
@@ -42,7 +42,7 @@ export function useTeamMeetingCounts(userId: string | number, day: string, kind:
       });
     }
     return () => controller.abort();
-  }, [identity, scope, day, kind, retry]);
+  }, [identity, scope, day, kind, retry, enabled]);
   if (kind === 'clients') {
     const counts = emptyCounts();
     for (const period of teamMeetingPeriods) counts[period.id] = {

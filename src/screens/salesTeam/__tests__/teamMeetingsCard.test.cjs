@@ -7,6 +7,7 @@ const periods = {
   thisWeek: { value: 7, error: false },
   last4Weeks: { value: null, error: true },
 };
+let queryEnabled = null;
 const component = () => loadTs('src/screens/salesTeam/TeamMeetingsCard.tsx', {
   react: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
@@ -16,7 +17,11 @@ const component = () => loadTs('src/screens/salesTeam/TeamMeetingsCard.tsx', {
   './meetingPeriods': { teamMeetingPeriods: [
     { id: 'today', label: 'Today' }, { id: 'thisWeek', label: 'This Week' }, { id: 'last4Weeks', label: 'Last 4 Weeks' },
   ] },
-  './useTeamMeetingCounts': { useTeamMeetingCounts: () => ({ counts: periods, retry: () => {} }) },
+  './useTeamMeetingCounts': { useTeamMeetingCounts: (_userId, _day, _kind, enabled) => {
+    queryEnabled = enabled;
+    return { counts: periods, retry: () => {} };
+  } },
+  './teamTrendSelectors': {},
 }).TeamMeetingsCard;
 
 function nodes(tree) {
@@ -32,4 +37,24 @@ test('meeting metric cards show skeleton only for pending values and preserve lo
   const values = all.filter(node => node.type === 'Text').map(node => node.props.children);
   assert.ok(values.includes('7'));
   assert.ok(values.includes('Retry'));
+});
+
+test('meeting card uses supplied weekly counts and skips the independent count query', () => {
+  queryEnabled = null;
+  const tree = component()({
+    userId: 81,
+    day: '2026-12-17',
+    onOpen: () => {},
+    meetingCounts: {
+      today: { value: 2, error: false },
+      thisWeek: { value: 93, error: false },
+      last4Weeks: { value: 651, error: false },
+    },
+  });
+  const values = nodes(tree).filter(node => node.type === 'Text').map(node => node.props.children);
+
+  assert.equal(queryEnabled, false);
+  assert.ok(values.includes('93'));
+  assert.ok(values.includes('651'));
+  assert.ok(!values.includes('7'));
 });

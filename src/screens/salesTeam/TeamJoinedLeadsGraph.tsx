@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
 import type { TeamJoinedLeadMetric } from './teamJoinedLeadSelectors';
@@ -13,6 +14,24 @@ const memberColors = [
 ] as const;
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase();
+
+function AnimatedLeadProgress({ ratio, color, delay }: { ratio: number; color: string; delay: number }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 700,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, progress, ratio]);
+  const width = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${ratio}%`] });
+  return <Animated.View style={[styles.fill, { width, backgroundColor: color }]} />;
+}
 
 export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mobile = false }: {
   data: readonly TeamJoinedLeadMetric[] | null;
@@ -66,7 +85,7 @@ export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mob
               <View style={[styles.percentagePill, { backgroundColor: colors.accent }]}><Text style={styles.percentage}>{percentage}%</Text></View>
               <Icon source="chevron-right" size={16} color={colors.accent} />
             </View>
-            <View style={styles.track}><View style={[styles.fill, { width: `${ratio}%`, backgroundColor: colors.accent }]} /></View>
+            <View style={styles.track}><AnimatedLeadProgress ratio={ratio} color={colors.accent} delay={index * 75} /></View>
           </Pressable>;
         })}</View>
           : <Text style={[styles.empty, mobile && styles.mobileEmpty]}>No Sales Managers found in this team.</Text>}

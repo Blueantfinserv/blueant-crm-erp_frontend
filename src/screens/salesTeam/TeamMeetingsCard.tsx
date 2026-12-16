@@ -3,10 +3,20 @@ import { Icon } from 'react-native-paper';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
 import { teamMeetingPeriods, type TeamMeetingPeriod } from './meetingPeriods';
 import { useTeamMeetingCounts, type TeamPeriodMetric } from './useTeamMeetingCounts';
+import type { TeamMeetingPeriodCounts } from './teamTrendSelectors';
 
-export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings' }: { userId: string | number; day: string; onOpen: (period: TeamMeetingPeriod) => void; kind?: TeamPeriodMetric }) {
+export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meetingCounts, onRetryMeetingCounts }: {
+  userId: string | number;
+  day: string;
+  onOpen: (period: TeamMeetingPeriod) => void;
+  kind?: TeamPeriodMetric;
+  meetingCounts?: TeamMeetingPeriodCounts;
+  onRetryMeetingCounts?: () => void;
+}) {
   const compact = useWindowDimensions().width < 768;
-  const { counts, retry } = useTeamMeetingCounts(userId, day, kind);
+  const query = useTeamMeetingCounts(userId, day, kind, meetingCounts === undefined);
+  const counts = meetingCounts ?? query.counts;
+  const retry = onRetryMeetingCounts ?? query.retry;
   const clients = kind === 'clients';
   const accent = clients ? '#2563EB' : '#0DAD45';
   return <View style={[styles.card, clients && styles.clientsCard, compact && styles.mobile]}>
