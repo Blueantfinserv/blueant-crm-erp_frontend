@@ -77,26 +77,25 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
   };
 
   return <View style={[styles.page, isMobile && styles.mobilePage]}>
-    <View style={styles.hero}>
-      <View style={styles.heroCircleLarge} />
-      <View style={styles.heroCircleSmall} />
+    <View style={[styles.hero, isMobile && styles.mobileHero]}>
+      {!isMobile ? <><View style={styles.heroCircleLarge} /><View style={styles.heroCircleSmall} /></> : null}
       <View style={styles.pageHeader}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.backButton}>
           <Icon source="arrow-left" size={20} color="#142039" />
         </Pressable>
-        <View style={styles.pageIcon}><Icon source="account-group-outline" size={22} color="#2563EB" /></View>
-        <Text accessibilityRole="header" style={styles.title}>Meeting Frequency</Text>
+        <View style={[styles.pageIcon, isMobile && styles.mobilePageIcon]}><Icon source="account-group-outline" size={22} color="#2563EB" /></View>
+        <Text accessibilityRole="header" style={[styles.title, isMobile && styles.mobileTitle]}>Meeting Frequency</Text>
       </View>
     </View>
 
-    <View style={styles.listPanel}>
-      <View style={styles.accentBand} />
-      <View style={styles.listHeader}>
+    <View style={[styles.listPanel, isMobile && styles.mobileListPanel]}>
+      <View style={[styles.accentBand, isMobile && styles.mobileAccentBand]} />
+      <View style={[styles.listHeader, isMobile && styles.mobileListHeader]}>
         <View style={styles.listHeadingGroup}>
           <View style={styles.headingMarker} />
           <Text style={styles.listHeading}>Leads with completed meetings</Text>
         </View>
-        <View style={styles.recordCountBadge}>
+        <View style={[styles.recordCountBadge, isMobile && styles.mobileRecordCountBadge]}>
           <Text style={styles.recordCountText}>{loading ? 'Loading…' : error ? 'Unavailable' : `${rows.length.toLocaleString('en-IN')} records`}</Text>
         </View>
       </View>
@@ -121,7 +120,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
           : <FlatList
             data={rows}
             style={styles.list}
-            contentContainerStyle={styles.rows}
+            contentContainerStyle={[styles.rows, isMobile && styles.mobileRows]}
             keyExtractor={({ meeting }, index) => meeting.meetingCode ?? `${meeting.leadId ?? meeting.leadCode ?? 'lead'}:${index}`}
             ListEmptyComponent={<View style={styles.emptyState}>
               <Icon source="clipboard-text-outline" size={30} color="#94A3B8" />
@@ -133,7 +132,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
               return <View style={[
                 styles.row,
                 isMobile && styles.mobileRow,
-                { backgroundColor: color.background, borderColor: color.border },
+                { backgroundColor: isMobile ? '#FFFFFF' : color.background, borderColor: isMobile ? '#FDBA9A' : color.border },
                 item.historyBadge && styles.historicalRow,
               ]}>
                 <View style={[styles.recordNumber, { backgroundColor: color.soft }]}>
@@ -170,28 +169,36 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
 
 const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, gap: 24 },
-  mobilePage: { paddingHorizontal: 2 },
+  mobilePage: { paddingHorizontal: 2, paddingTop: 2, gap: 10 },
   hero: { minHeight: 76, position: 'relative', overflow: 'hidden', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: '#DBEAFE', backgroundColor: '#F6FAFF', paddingHorizontal: 16 },
+  mobileHero: { minHeight: 38, overflow: 'visible', borderWidth: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: '#DCE5F1', backgroundColor: 'transparent', paddingHorizontal: 18, paddingTop: 2, paddingBottom: 8 },
   heroCircleLarge: { position: 'absolute', width: 180, height: 180, borderRadius: 90, right: -54, top: -98, backgroundColor: '#2563EB0D' },
   heroCircleSmall: { position: 'absolute', width: 80, height: 80, borderRadius: 40, right: 92, bottom: -48, backgroundColor: '#2563EB14' },
   pageHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   backButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
   pageIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#E5EEFF', alignItems: 'center', justifyContent: 'center' },
+  mobilePageIcon: { width: 30, height: 30, borderRadius: 15 },
   title: { color: '#142039', fontSize: 18, fontWeight: '900' },
+  mobileTitle: { fontSize: 15, lineHeight: 18 },
   listPanel: { flex: 1, minHeight: 0, overflow: 'hidden', borderWidth: 1, borderColor: '#DCE7FA', borderRadius: 18, backgroundColor: '#FFF' },
+  mobileListPanel: { overflow: 'visible', borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
   accentBand: { height: 4, backgroundColor: '#2563EB' },
+  mobileAccentBand: { height: 0 },
   listHeader: { minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: '#F4F7FF' },
+  mobileListHeader: { minHeight: 30, paddingVertical: 0, paddingHorizontal: 18, backgroundColor: 'transparent' },
   listHeadingGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headingMarker: { width: 4, height: 20, borderRadius: 2, backgroundColor: '#2563EB' },
   listHeading: { color: '#142039', fontSize: 13, fontWeight: '900' },
   recordCountBadge: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: '#E5EEFF' },
+  mobileRecordCountBadge: { paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0, backgroundColor: 'transparent' },
   recordCountText: { color: '#2563EB', fontSize: 11, fontWeight: '800' },
   historyNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#FFFBEB' },
   historyNoticeText: { flex: 1, color: '#A16207', fontSize: 11, lineHeight: 16 },
   list: { flex: 1 },
   rows: { padding: 10, gap: 8 },
+  mobileRows: { paddingHorizontal: 18, gap: 12 },
   row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderRadius: 14 },
-  mobileRow: { flexWrap: 'wrap' },
+  mobileRow: { minHeight: 0, flexWrap: 'wrap', padding: 14, borderRadius: 18, shadowColor: '#0F172A', shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   recordNumber: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   recordNumberText: { fontSize: 12, fontWeight: '900' },
   recordCopy: { flex: 1, minWidth: 120, gap: 3 },

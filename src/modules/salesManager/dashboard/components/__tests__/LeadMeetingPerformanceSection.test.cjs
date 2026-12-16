@@ -208,7 +208,7 @@ test('total meeting badge shows the supplied conducted total, zero and loading a
       assert.ok(badge);
       assert.equal(badge.props.accessibilityLabel, `Prospect Meeting Count: ${total === null ? 'loading' : total}`);
       const values = collectNodes(badge).filter(node => node.type === 'Text').map(node => node.props.children);
-      assert.deepEqual(values, ['Prospect Meeting Count', total === null ? '—' : total.toLocaleString('en-IN')]);
+      assert.deepEqual(values, [total === null ? '—' : total.toLocaleString('en-IN')]);
     }
   }
 });

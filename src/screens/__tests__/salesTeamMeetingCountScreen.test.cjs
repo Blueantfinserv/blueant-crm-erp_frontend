@@ -122,4 +122,9 @@ test('prospect-load errors show a retry action instead of an endless loading sta
 test('mobile meeting-count list page uses 2px side padding', () => {
   const tree = harness({ width: 360, records: [meetings, meetings] }).render({ userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: () => {} });
   assert.ok(tree.props.style.some(style => style?.paddingHorizontal === 2));
+  assert.ok(tree.props.style.some(style => style?.gap === 10));
+  const hero = tree.props.children[0];
+  assert.ok(hero.props.style.some(style => style?.paddingHorizontal === 18 && style.borderBottomWidth === 1));
+  const panel = tree.props.children[1];
+  assert.ok(panel.props.style.some(style => style?.borderWidth === 0));
 });

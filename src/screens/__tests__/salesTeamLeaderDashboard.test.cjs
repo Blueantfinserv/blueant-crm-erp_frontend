@@ -130,6 +130,14 @@ test('mobile prospect and meeting list pages use 2px side padding',()=>{
  ]){
   const tree=harness(file,undefined,undefined,360).render(screenProps);
   assert.ok(tree.props.style.some(style=>style?.paddingHorizontal===2),file);
+  const header=tree.props.children[0];
+  assert.ok(header.props.style.some(style=>style?.paddingHorizontal===18&&style.borderBottomWidth===1),file);
+  const panel=tree.props.children.find(child=>child?.props?.style?.some(style=>style?.borderTopWidth===0));
+  assert.ok(panel,file);
+  if(file.includes('SalesTeamProspectsScreen')){
+   const list=find(tree,'FlatList');
+   assert.ok(list.props.contentContainerStyle.some(style=>style?.paddingHorizontal===18),file);
+  }
  }
 });
 test('Clients Made drilldown reuses frontend records without conversion endpoint calls',async()=>{

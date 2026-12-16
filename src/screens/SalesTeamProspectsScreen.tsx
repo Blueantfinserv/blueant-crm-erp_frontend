@@ -62,18 +62,18 @@ export function SalesTeamProspectsScreen({ onBack, onOpenDetails, mode = 'all', 
       <View style={styles.titleRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.back}><Icon source="arrow-left" size={25} color="#13243B" /></Pressable>
         <View style={styles.headerIcon}><Icon source="account-group-outline" size={28} color="#10A447" /></View>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.title, compact && styles.mobileTitle]}>{title}</Text>
       </View>
       <View style={[styles.filters, compact && styles.mobileFilters]}>
-        <View style={[styles.search, compact && styles.mobileControl]}><Icon source="magnify" size={22} color="#68809D" /><TextInput accessibilityLabel="Search prospects" placeholder="Search prospect name or number" value={search} onChangeText={setSearch} maxLength={100} style={styles.input} /></View>
+        <View style={[styles.search, compact && styles.mobileSearch, compact && styles.mobileControl]}><View style={styles.searchIcon}><Icon source="magnify" size={18} color="#2563EB" /></View><TextInput accessibilityLabel="Search prospects" placeholder="Search prospect name or number" value={search} onChangeText={setSearch} maxLength={100} style={[styles.input, compact && styles.mobileInput]} /></View>
         <View style={[{ width: 230 }, compact && styles.mobileControl]}><SalesManagerFilter members={members} value={sm} onChange={value => { setSm(value); setPage(0); }} /></View>
       </View>
     </View>
     {memberError ? <Pressable onPress={() => setMemberRetry(value => value + 1)} accessibilityRole="button"><Text style={styles.warning}>SM filter could not load. Tap to retry.</Text></Pressable> : null}
-    <View style={styles.panel}>
-      <View style={styles.panelHeader}><Text style={styles.panelTitle}>{pendingMode ? title : 'Team Prospects'}</Text><Text style={styles.records}>{loading ? 'Loading…' : error ? 'Unavailable' : `${total.toLocaleString('en-IN')} records`}</Text></View>
+    <View style={[styles.panel, compact && styles.mobilePanel]}>
+      <View style={[styles.panelHeader, compact && styles.mobilePanelHeader]}><Text style={styles.panelTitle}>{pendingMode ? title : 'Team Prospects'}</Text><Text style={[styles.records, compact && styles.mobileRecords]}>{loading ? 'Loading…' : error ? 'Unavailable' : `${total.toLocaleString('en-IN')} records`}</Text></View>
       {loading ? <View style={styles.empty}><ActivityIndicator color="#10A447" /><Text style={styles.muted}>Loading prospects…</Text></View> : error ? <View style={styles.empty}><Text style={styles.warning}>{error}</Text><Pressable accessibilityRole="button" onPress={reload} style={styles.button}><Text style={styles.buttonText}>Retry</Text></Pressable></View> : <FlatList
-        key={`${mode}:${keyword}:${sm}:${page}:${columns}`} data={rows} numColumns={columns} columnWrapperStyle={columns > 1 ? styles.gridRow : undefined} style={styles.list} contentContainerStyle={styles.listContent}
+        key={`${mode}:${keyword}:${sm}:${page}:${columns}`} data={rows} numColumns={columns} columnWrapperStyle={columns > 1 ? styles.gridRow : undefined} style={styles.list} contentContainerStyle={[styles.listContent, compact && styles.mobileListContent]}
         keyExtractor={(item, index) => `${item.activeMeetingCode ?? item.activeMeetingId ?? 'LEAD'}:${item.leadId ?? item.uniqueLeadId ?? item.leadCode ?? index}`}
         ListEmptyComponent={<Text style={styles.empty}>No prospects found.</Text>}
         renderItem={({ item, index }) => {
@@ -82,7 +82,7 @@ export function SalesTeamProspectsScreen({ onBack, onOpenDetails, mode = 'all', 
           </View>;
         }}
       />}
-      <View style={styles.footer}><Pressable accessibilityRole="button" disabled={loading || page === 0} onPress={() => setPage(value => value - 1)} style={[styles.button, (loading || page === 0) && styles.disabled]}><Text style={styles.buttonText}>‹ Previous</Text></Pressable><Text style={styles.muted}>Page {safePage + 1} of {Math.max(pages, 1)}</Text><Pressable accessibilityRole="button" disabled={loading || !!error || page + 1 >= pages} onPress={() => setPage(value => value + 1)} style={[styles.button, (loading || !!error || page + 1 >= pages) && styles.disabled]}><Text style={styles.buttonText}>Next ›</Text></Pressable></View>
+      <View style={[styles.footer, compact && styles.mobileFooter]}><Pressable accessibilityRole="button" disabled={loading || page === 0} onPress={() => setPage(value => value - 1)} style={[styles.button, (loading || page === 0) && styles.disabled]}><Text style={styles.buttonText}>‹ Previous</Text></Pressable><Text style={styles.muted}>Page {safePage + 1} of {Math.max(pages, 1)}</Text><Pressable accessibilityRole="button" disabled={loading || !!error || page + 1 >= pages} onPress={() => setPage(value => value + 1)} style={[styles.button, (loading || !!error || page + 1 >= pages) && styles.disabled]}><Text style={styles.buttonText}>Next ›</Text></Pressable></View>
     </View>
   </View>;
 }
@@ -91,17 +91,23 @@ const styles = StyleSheet.create({
   mobilePage: { paddingHorizontal: 2 },
   cardCell: { flex: 1, minWidth: 0, flexDirection: 'row' },
   header: { borderRadius: 20, borderWidth: 1, borderColor: '#C9ECD7', backgroundColor: '#F3FBF6', paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  headerCompact: { padding: 10, gap: 10 }, titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+  headerCompact: { paddingHorizontal: 18, paddingTop: 2, paddingBottom: 8, gap: 7, borderWidth: 0, borderBottomWidth: 1, borderBottomColor: '#DCE5F1', borderRadius: 0, backgroundColor: 'transparent', flexDirection: 'column', alignItems: 'stretch' }, titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
   back: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DFE7EF', alignItems: 'center', justifyContent: 'center' },
   headerIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#E0F5E9', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#112039', fontSize: 19, fontWeight: '900', flexShrink: 1 }, filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, mobileFilters: { width: '100%' },
+  mobileTitle: { fontSize: 15, lineHeight: 18 },
   search: { width: 290, borderWidth: 1, borderColor: '#D8E3F2', backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, minWidth: 0, height: 34, fontSize: 13, color: '#203654' },
+  mobileSearch: { minHeight: 36, paddingHorizontal: 6, borderRadius: 8, gap: 5 },
+  searchIcon: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF4FF' },
+  input: { flex: 1, minWidth: 0, height: 34, fontSize: 13, color: '#203654' }, mobileInput: { height: 30, paddingVertical: 0, fontSize: 10 },
   select: { width: 230, borderWidth: 1, borderColor: '#D8E3F2', borderRadius: 12, backgroundColor: '#FFF', overflow: 'hidden' }, picker: { height: 34, fontSize: 13, color: '#203654', borderWidth: 0 }, mobileControl: { width: '100%' },
   panel: { flex: 1, minHeight: 0, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#C9ECD7', borderTopWidth: 3, borderTopColor: '#10A447', borderRadius: 16, overflow: 'hidden' },
+  mobilePanel: { borderWidth: 0, borderTopWidth: 0, borderRadius: 0, backgroundColor: 'transparent', overflow: 'visible' },
   panelHeader: { backgroundColor: '#F3FAF6', paddingVertical: 9, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, panelTitle: { fontSize: 15, color: '#142039', fontWeight: '800' }, records: { color: '#10A447', backgroundColor: '#E1F4E9', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, fontSize: 12, fontWeight: '800' },
-  list: { flex: 1 }, listContent: { padding: 10, gap: 8 }, gridRow: { gap: 8 }, row: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  mobilePanelHeader: { minHeight: 30, paddingHorizontal: 18, paddingVertical: 0, backgroundColor: 'transparent' },
+  mobileRecords: { color: '#697F9A', backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0, fontSize: 10 },
+  list: { flex: 1 }, listContent: { padding: 10, gap: 8 }, mobileListContent: { paddingHorizontal: 18 }, gridRow: { gap: 8 }, row: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   index: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, copy: { flex: 1, minWidth: 150, gap: 2 }, name: { color: '#142039', fontWeight: '900', fontSize: 14 }, muted: { color: '#697F9A', fontSize: 13 }, remark: { color: '#41546D', fontSize: 12, lineHeight: 16 }, followup: { color: '#697F9A', fontSize: 12 },
   metadata: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 7, borderTopWidth: 1, borderTopColor: 'rgba(105,127,154,0.12)' }, badge: { color: '#728197', fontWeight: '500', fontSize: 11 }, detailsButton: { paddingVertical: 4, paddingHorizontal: 3 }, detailsText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, updated: { color: '#697F9A', fontSize: 12 },
-  footer: { paddingVertical: 7, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#E2EAF3', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, button: { borderRadius: 10, backgroundColor: '#ECF2FF', paddingVertical: 7, paddingHorizontal: 11 }, buttonText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, disabled: { opacity: 0.4 }, empty: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 12 }, warning: { color: '#B45309', padding: 8 },
+  footer: { paddingVertical: 7, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#E2EAF3', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, mobileFooter: { paddingHorizontal: 18 }, button: { borderRadius: 10, backgroundColor: '#ECF2FF', paddingVertical: 7, paddingHorizontal: 11 }, buttonText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, disabled: { opacity: 0.4 }, empty: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 12 }, warning: { color: '#B45309', padding: 8 },
 });

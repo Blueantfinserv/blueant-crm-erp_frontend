@@ -238,7 +238,6 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
               <View style={styles.outsideLegendDot} /><Text style={styles.outsideLegendText}>Outside active prospects</Text>
             </View> : null}
             {businessGeneratedLayout && contactCycles ? <View style={styles.totalBadge}><Text style={styles.totalBadgeLabel}>{new Date().getFullYear()}</Text></View> : <View testID="total-meeting-count" accessible accessibilityLabel={`${chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
-              <Text style={styles.totalBadgeLabel}>{chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}</Text>
               <Text style={styles.totalBadgeValue}>{totalMeetingCount === null ? '—' : totalMeetingCount.toLocaleString('en-IN')}</Text>
             </View>}
           </View>
@@ -562,7 +561,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   chartIdentity: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1, borderColor: '#D6E4FF', borderRadius: 16, backgroundColor: '#EFF5FF' },
+  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1, borderColor: '#D6E4FF', borderRadius: 16, backgroundColor: '#EFF5FF' },
   totalBadgeLabel: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#365A91' },
   totalBadgeValue: { fontSize: 12, lineHeight: 16, fontWeight: '900', color: '#2563EB' },
   chartTitle: {
