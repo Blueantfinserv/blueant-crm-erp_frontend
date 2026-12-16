@@ -23,6 +23,7 @@ type Props = PropsWithChildren<{
   showTabs?: boolean;
   hideNavigation?: boolean;
   contentScrollable?: boolean;
+  contentPaddingHorizontal?: number;
   salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean }[];
   onSalesPersonMenuSelect?: (key: string) => void;
 }>;
@@ -42,6 +43,7 @@ export function AppShell({
   showTabs = true,
   hideNavigation = false,
   contentScrollable = true,
+  contentPaddingHorizontal,
   salesPersonMenu,
   onSalesPersonMenuSelect,
   children,
@@ -78,7 +80,7 @@ export function AppShell({
             onToggleCollapse={() => setCollapsed((current) => !current)}
           />
         ) : null}
-        <ContentContainer collapsed={modules.length > 0 && collapsed}>
+        <ContentContainer collapsed={modules.length > 0 && collapsed} paddingHorizontal={contentPaddingHorizontal}>
           {contentScrollable ? (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.contentScroll}>
               {children}

@@ -13,6 +13,10 @@ import { LoginScreen } from './src/screens/auth/LoginScreen';
 import { theme } from './src/theme/theme';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { SalesTeamLeaderDashboard } from './src/screens/SalesTeamLeaderDashboard';
+import { SalesTeamProspectsScreen } from './src/screens/SalesTeamProspectsScreen';
+import { SalesTeamMeetingsScreen } from './src/screens/SalesTeamMeetingsScreen';
+import { SalesTeamMeetingCountScreen } from './src/screens/SalesTeamMeetingCountScreen';
+import type { TeamMeetingPeriod } from './src/screens/salesTeam/meetingPeriods';
 import { SalesCoordinatorScreen } from './src/screens/SalesCoordinatorScreen';
 import { CrmOnboardingScreen, CRM_TABS, type CrmTab } from './src/screens/CrmOnboardingScreen';
 import { AssignedLeadsScreen } from './src/screens/AssignedLeadsScreen';
@@ -67,6 +71,14 @@ type ScreenState =
   | 'dashboard'
   | 'reports'
   | 'business-list'
+  | 'sales-team-prospects'
+  | 'sales-team-pending'
+  | 'sales-team-today'
+  | 'sales-team-overdue'
+  | 'sales-team-week'
+  | 'sales-team-meetings'
+  | 'sales-team-clients-made'
+  | 'sales-team-meeting-count'
   | 'dashboard-list'
   | 'sales-task-details'
   | 'coming-soon'
@@ -132,6 +144,8 @@ function ThemeAwarePaperProvider() {
 function AppShell() {
   const { width: viewportWidth } = useWindowDimensions();
   const [businessSelection, setBusinessSelection] = useState<{ period: BusinessPeriod; entries: BusinessEntry[] } | null>(null);
+  const [teamMeetingPeriod, setTeamMeetingPeriod] = useState<TeamMeetingPeriod>('today');
+  const [teamMeetingNumber, setTeamMeetingNumber] = useState(1);
   const [crmTab, setCrmTab] = useState<CrmTab>('assign');
   const [coordinatorTab, setCoordinatorTab] = useState<CoordinatorTab>('today');
   const { isDark } = useAppTheme();
@@ -439,6 +453,7 @@ function AppShell() {
       scrollable?: boolean;
       bare?: boolean;
       headerOnly?: boolean;
+      contentPaddingHorizontal?: number;
       onModulePress?: (module: ModuleItem) => void;
     } = {}) => (
       <ErpShell
@@ -458,6 +473,7 @@ function AppShell() {
             ? { salesPersonMenu, onSalesPersonMenuSelect }
             : {})}
         contentScrollable={options.scrollable}
+        contentPaddingHorizontal={options.contentPaddingHorizontal}
         onLogout={handleLogout}
         modules={options.headerOnly ? [] : moduleItems}
         activeModule={activeModule}
@@ -477,6 +493,16 @@ function AppShell() {
 
     const clientRole = backendRole === 'RELATIONSHIP_MANAGER' || backendRole === 'SALES_COORDINATOR';
     const returningList = screen === 'sales-task-details' ? screenHistory.current[screenHistory.current.length - 1] : screen;
+    if (backendRole === 'SM_TL' && (['sales-team-prospects', 'sales-team-pending', 'sales-team-today', 'sales-team-overdue', 'sales-team-week', 'sales-team-meetings', 'sales-team-clients-made', 'sales-team-meeting-count'].includes(screen) || (screen === 'sales-task-details' && ['sales-team-prospects', 'sales-team-pending', 'sales-team-today', 'sales-team-overdue', 'sales-team-week', 'sales-team-meetings', 'sales-team-clients-made', 'sales-team-meeting-count'].includes(returningList ?? '')))) {
+      return renderShell(<View style={{ flex: 1, minHeight: 0 }}>
+        <View style={{ flex: 1, minHeight: 0, display: screen === 'sales-task-details' ? 'none' : 'flex' }}>
+          {returningList === 'sales-team-meeting-count' ? <SalesTeamMeetingCountScreen key={`${authenticatedUserKey}:${teamMeetingNumber}`} userId={auth.user?.id} meetingNumber={teamMeetingNumber} onBack={goBack} onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }} />
+            : returningList === 'sales-team-meetings' || returningList === 'sales-team-clients-made' ? <SalesTeamMeetingsScreen key={authenticatedUserKey} userId={auth.user?.id} kind={returningList === 'sales-team-clients-made' ? 'clients' : 'meetings'} period={teamMeetingPeriod} onPeriodChange={setTeamMeetingPeriod} onBack={goBack} onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }} />
+              : <SalesTeamProspectsScreen key={`${authenticatedUserKey}:${returningList}`} userId={auth.user?.id} mode={returningList === 'sales-team-week' ? 'week' : returningList === 'sales-team-pending' ? 'pending' : returningList === 'sales-team-today' ? 'today' : returningList === 'sales-team-overdue' ? 'overdue' : 'all'} onBack={goBack} onOpenDetails={(task) => { setSelectedSalesTask(task); navigate('sales-task-details'); }} />}
+        </View>
+        {screen === 'sales-task-details' && selectedSalesTask ? <SalesManagerLeadDetailScreen key={`${authenticatedUserKey}:${selectedSalesTask.id}`} lead={selectedSalesTask} onBack={goBack} /> : null}
+      </View>, { headerOnly: true, scrollable: false, contentPaddingHorizontal: viewportWidth < 768 ? 0 : undefined });
+    }
     // Keep only the originating RM/SC list alive during Details. Other routes and
     // explicit menu changes retain their existing mount/key lifecycle.
     if (clientRole && (screen === 'leads' || screen === 'client-work-follow' || screen === 'sales-task-details')
@@ -545,9 +571,18 @@ function AppShell() {
         );
       case 'business-list':
         return renderShell(businessSelection ? <BusinessGeneratedListScreen {...businessSelection} onBack={goBack} /> : null, { salesMenu: true, scrollable: false });
+      case 'sales-team-today':
+      case 'sales-team-clients-made':
+      case 'sales-team-meeting-count':
+      case 'sales-team-meetings':
+      case 'sales-team-week':
+      case 'sales-team-overdue':
+      case 'sales-team-pending':
+      case 'sales-team-prospects':
+        return renderShell(null, { headerOnly: true, scrollable: false });
       case 'dashboard':
         if (backendRole === 'SM_TL' && auth.user) {
-          return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} />, { headerOnly: true });
+          return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} onOpenProspects={() => navigate('sales-team-prospects')} onOpenClients={(period) => { setTeamMeetingPeriod(period); navigate('sales-team-clients-made'); }} onOpenMeetings={(period) => { setTeamMeetingPeriod(period); navigate('sales-team-meetings'); }} onOpenMeetingCount={(meetingNumber) => { setTeamMeetingNumber(meetingNumber); navigate('sales-team-meeting-count'); }} onOpenTask={(mode) => navigate(mode === 'week' ? 'sales-team-week' : mode === 'today' ? 'sales-team-today' : mode === 'overdue' ? 'sales-team-overdue' : 'sales-team-pending')} />, { headerOnly: true });
         }
         if (backendRole === 'SM_TL' || backendRole === 'SM_HEAD') {
           return renderShell(null, { headerOnly: true, scrollable: false });

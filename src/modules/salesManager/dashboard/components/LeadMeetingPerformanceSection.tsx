@@ -1,7 +1,7 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { MeetingStatusTrendsSection } from './MeetingStatusTrendsSection';
 import type { MeetingStatusCategory, MeetingTrends } from '../meetingTrends';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../../../../theme/theme';
@@ -32,6 +32,9 @@ type MetricCardProps = {
 };
 
 type Props = {
+  chartOnly?: boolean;
+  chartTitle?: string;
+  animateBars?: boolean;
   contactCycles?: readonly ContactCycle[];
   showSecondCoverageGraph?: boolean;
   cycleError?: string | null;
@@ -52,7 +55,7 @@ type Props = {
   onSelectStatus?: (category: MeetingStatusCategory) => void;
   clientError?: string | null;
   meetingError?: string | null;
-  onOpenList: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
+  onOpenList?: (listId: DashboardListCard['id'], selection?: DashboardListSelection) => void;
 };
 
 const meetingLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
@@ -121,7 +124,47 @@ const MetricCard = memo(function MetricCard({
   );
 });
 
+type MeetingBarProps = {
+  animate: boolean;
+  delay: number;
+  height: number;
+  colors: readonly [string, string];
+  style: StyleProp<ViewStyle>;
+  testID?: string;
+};
+
+function AnimatedMeetingBar({ delay, height, colors, style, testID }: Omit<MeetingBarProps, 'animate'>) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 650,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, height, progress]);
+  const animatedHeight = progress.interpolate({ inputRange: [0, 1], outputRange: [0, height] });
+  const barStyles = Array.isArray(style) ? style : [style];
+  return <Animated.View style={[...barStyles, { height: animatedHeight }]}>
+    <LinearGradient testID={testID} colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFillObject} />
+  </Animated.View>;
+}
+
+function MeetingBar({ animate, delay, height, colors, style, testID }: MeetingBarProps) {
+  const barStyles = Array.isArray(style) ? style : [style];
+  return animate
+    ? <AnimatedMeetingBar delay={delay} height={height} colors={colors} style={style} testID={testID} />
+    : <LinearGradient testID={testID} colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[...barStyles, { height }]} />;
+}
+
 export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanceSection({
+  chartOnly = false,
+  chartTitle,
+  animateBars = false,
   contactCycles,
   showSecondCoverageGraph = false,
   cycleError,
@@ -148,18 +191,21 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   const isDesktop = width >= 1024;
   const isMobile = width < 768;
   const isTablet = !isDesktop && !isMobile;
-  const graphHeight = isMobile ? 100 : 120;
-  const maxCount = Math.max(100, Math.ceil(Math.max(0, ...meetingCounts.filter((value): value is number => value !== null)) / 20) * 20);
-  const ticks = Array.from({ length: maxCount / 20 + 1 }, (_, index) => maxCount - index * 20);
+  const graphHeight = chartOnly ? 130 : isMobile ? 100 : 120;
+  const countStep = chartOnly ? 70 : 20;
+  const maxCount = chartOnly
+    ? 420
+    : Math.max(100, Math.ceil(Math.max(0, ...meetingCounts.filter((value): value is number => value !== null)) / countStep) * countStep);
+  const ticks = Array.from({ length: maxCount / countStep + 1 }, (_, index) => maxCount - index * countStep);
 
   return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeading}>
+    <View style={[styles.section, chartOnly && styles.chartOnlySection]}>
+      {!chartOnly ? <View style={styles.sectionHeading}>
         <Icon source="chart-bar" size={23} color="#2563EB" />
         <Text accessibilityRole="header" style={styles.sectionTitle}>{businessGeneratedLayout ? 'Lead & Meeting Performance' : 'Sales Scorecard'}</Text>
-      </View>
-      <View style={[styles.content, isDesktop && styles.desktopContent]}>
-        <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && styles.tabletMetricCards]}>
+      </View> : null}
+      <View style={[styles.content, chartOnly && styles.chartOnlyContent, !chartOnly && isDesktop && styles.desktopContent]}>
+        {!chartOnly ? <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && styles.tabletMetricCards]}>
           {businessSummary ?? <MetricCard
             title={businessGeneratedLayout ? 'Business Generated' : 'Client Created'}
             icon={businessGeneratedLayout ? 'briefcase-outline' : 'account-plus-outline'}
@@ -168,7 +214,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             metrics={clientMetrics}
             compact={isMobile}
             error={clientError}
-            onSelect={(period) => onOpenList('client-created-list', { period })}
+            onSelect={(period) => onOpenList?.('client-created-list', { period })}
           />}
           <MetricCard
             title="Meeting Conducted"
@@ -179,26 +225,26 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             metrics={showOtherMeetings ? [...meetingMetrics, { label: 'Other', value: otherMeetingCount ?? '—', period: 'today', disabled: otherMeetingCount === null || !onOpenOtherMeetings, onPress: onOpenOtherMeetings }] : meetingMetrics}
             compact={isMobile}
             error={otherMeetingError}
-            onSelect={(period) => onOpenList('meeting-done-list', { period })}
+            onSelect={(period) => onOpenList?.('meeting-done-list', { period })}
           />
-        </View>
-        <View style={[styles.chartColumn, isDesktop && styles.desktopChartColumn, isDesktop && clientMeetingTrends && { flex: 2 }]}>
+        </View> : null}
+        <View style={[styles.chartColumn, chartOnly && styles.chartOnlyChartColumn, !chartOnly && isDesktop && styles.desktopChartColumn, !chartOnly && isDesktop && clientMeetingTrends && { flex: 2 }]}>
           <View style={styles.chartHeader}>
             <View style={styles.chartIdentity}>
               <Icon source="account-group-outline" size={22} color="#2563EB" />
-              <Text style={styles.chartTitle}>{businessGeneratedLayout ? 'Client Contact Coverage' : 'Prospect Meeting Count'}</Text>
+              <Text style={styles.chartTitle}>{chartTitle ?? (businessGeneratedLayout ? 'Client Contact Coverage' : 'Prospect Meeting Count')}</Text>
             </View>
             {!businessGeneratedLayout && outsideMeetingCounts ? <View style={styles.outsideLegend}>
               <View style={styles.outsideLegendDot} /><Text style={styles.outsideLegendText}>Outside active prospects</Text>
             </View> : null}
-            {businessGeneratedLayout && contactCycles ? <View style={styles.totalBadge}><Text style={styles.totalBadgeLabel}>{new Date().getFullYear()}</Text></View> : <View testID="total-meeting-count" accessible accessibilityLabel={`${businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count'}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
-              <Text style={styles.totalBadgeLabel}>{businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count'}</Text>
+            {businessGeneratedLayout && contactCycles ? <View style={styles.totalBadge}><Text style={styles.totalBadgeLabel}>{new Date().getFullYear()}</Text></View> : <View testID="total-meeting-count" accessible accessibilityLabel={`${chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
+              <Text style={styles.totalBadgeLabel}>{chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}</Text>
               <Text style={styles.totalBadgeValue}>{totalMeetingCount === null ? '—' : totalMeetingCount.toLocaleString('en-IN')}</Text>
             </View>}
           </View>
           {meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{meetingError}</Text> : null}
           {cycleError && !meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{cycleError}</Text> : null}
-          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart showSecondCoverageGraph={showSecondCoverageGraph} cycles={contactCycles} height={graphHeight} onSelectMetric={(metric, periodIndex, year) => onOpenList('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, isMobile && styles.mobileChartBody]}>
+          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart showSecondCoverageGraph={showSecondCoverageGraph} cycles={contactCycles} height={graphHeight} onSelectMetric={(metric, periodIndex, year) => onOpenList?.('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, chartOnly && styles.chartOnlyChartBody, isMobile && styles.mobileChartBody]}>
             <View style={[styles.yAxis, { height: graphHeight }]}>
               {ticks.map((tick) => (
                 <Text
@@ -234,7 +280,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                     {meetingLabels.map((label, index) => {
                       const count = meetingCounts[index] ?? 0;
                       const isPending = meetingCounts[index] === null;
-                      const isDisabled = isPending || count === 0;
+                      const isDisabled = isPending || count === 0 || !onOpenList;
                       const outside = outsideMeetingCounts?.[index] ?? 0;
                       const blueCount = Math.max(0, count - outside);
                       const barHeight = (graphHeight - 24) * blueCount / maxCount;
@@ -246,7 +292,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                           accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} ${meetingEntityLabel}`}${outsideMeetingCounts?.[index] != null ? `, ${outsideMeetingCounts[index]} outside active prospects` : ''}${count === 0 ? `, no ${meetingEntityLabel} to open` : ''}`}
                           accessibilityState={{ disabled: isDisabled }}
                           disabled={isDisabled}
-                          onPress={isDisabled ? undefined : () => onOpenList('meeting-number-list', { meetingNumber: index + 1 })}
+                          onPress={isDisabled ? undefined : () => onOpenList?.('meeting-number-list', { meetingNumber: index + 1 })}
                           style={styles.barColumn}
                         >
                           {({ pressed }) => (
@@ -254,32 +300,30 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                               {outside > 0 ? <View style={[styles.barBase, styles.pairedBars]}>
                                 <View style={styles.primaryBarSlot}>
                                   <Text testID={`meeting-active-count-${index + 1}`} style={[styles.barCount, { bottom: barHeight + 5 }]}>{blueCount}</Text>
-                                  <LinearGradient testID={`meeting-active-bar-${index + 1}`} colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
-                                    start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-                                    style={[styles.bar, styles.pairedBar, pressed && styles.barGlow, { height: barHeight }]} />
+                                  <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-active-bar-${index + 1}`}
+                                    colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
+                                    style={[styles.bar, styles.pairedBar, pressed && styles.barGlow]} height={barHeight} />
                                 </View>
                                 <View style={styles.outsideBarSlot}>
                                   <Text testID={`meeting-outside-count-${index + 1}`} style={[styles.outsideCountBadge, { bottom: outsideHeight + 5 }]}>{outside}</Text>
-                                  <LinearGradient testID={`meeting-outside-bar-${index + 1}`} colors={['#FDE68A', '#D99A20']}
-                                    start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
-                                    style={[styles.bar, styles.pairedBar, { height: outsideHeight }]} />
+                                  <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-outside-bar-${index + 1}`}
+                                    colors={['#FDE68A', '#D99A20']} style={[styles.bar, styles.pairedBar]} height={outsideHeight} />
                                 </View>
                               </View> : <>
                               <Text style={[styles.barCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
                               <View style={styles.barBase}>
-                                <LinearGradient
+                                <MeetingBar
+                                  animate={animateBars}
+                                  delay={index * 75}
+                                  testID={`meeting-active-bar-${index + 1}`}
                                   colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
-                                  start={{ x: 0, y: 0 }}
-                                  end={{ x: 0, y: 1 }}
                                   style={[
                                     styles.bar,
                                     isMobile && styles.mobileBar,
                                     pressed && !isDisabled && styles.barGlow,
-                                    {
-                                      height: barHeight,
-                                      backgroundColor: barColors[index],
-                                    },
+                                    { backgroundColor: barColors[index] },
                                   ]}
+                                  height={barHeight}
                                 />
                               </View>
                               </>}
@@ -297,7 +341,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             </ScrollView>
           </View>}
         </View>
-        {clientMeetingTrends ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
+        {clientMeetingTrends && !chartOnly ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
           <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />
           <MetricCard title="Client Created" icon="account-plus-outline" accent="#2563EB" background="#F1F6FF"
             height={112} metrics={clientMetrics} compact={isMobile} error={clientError} />
@@ -318,6 +362,17 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     ...theme.shadow.card,
   },
+  chartOnlySection: {
+    height: '100%',
+    padding: 0,
+    gap: 0,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+  },
   sectionHeading: {
     minHeight: 24,
     flexDirection: 'row',
@@ -337,6 +392,9 @@ const styles = StyleSheet.create({
   content: {
     width: '100%',
     gap: theme.spacing.sm,
+  },
+  chartOnlyContent: {
+    flex: 1,
   },
   desktopContent: {
     flexDirection: 'row',
@@ -485,6 +543,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: theme.spacing.xs,
   },
+  chartOnlyChartColumn: {
+    flex: 1,
+  },
   desktopChartColumn: {
     flex: 1,
     paddingLeft: theme.spacing.md,
@@ -515,6 +576,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     transform: [{ translateY: 24 }],
+  },
+  chartOnlyChartBody: {
+    transform: [{ translateY: 0 }],
   },
   mobileChartBody: {
     marginTop: 20,

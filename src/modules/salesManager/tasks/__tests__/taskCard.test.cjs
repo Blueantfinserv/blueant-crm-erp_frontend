@@ -67,3 +67,15 @@ test('native card retains its existing accessible button', () => {
   assert.equal(tree.props.focusable, true);
   platform.OS = 'web';
 });
+
+test('TL footer shows the SM name and the entire card opens Details without a Details button', () => {
+  let details = 0, updates = 0;
+  const tree = render({ task: { ...task, verificationPending: true }, width: '100%', actionMode: 'details', assignedTo: 'Team SM', onOpenDetails: () => details++, onUpdateMeeting: () => updates++ });
+  assert.equal(action(tree, 'View details'), undefined);
+  assert.equal(action(tree, 'Update meeting'), undefined);
+  tree.props.onPress(); assert.equal(details, 1); assert.equal(updates, 0);
+  let assigned = 0;
+  walk(tree, element => { if (element.type === 'Text' && element.props.children === 'Team SM') assigned++; });
+  assert.equal(assigned, 1);
+  assert.ok(action(tree, 'Open WhatsApp')); assert.ok(action(tree, 'Call'));
+});

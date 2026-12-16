@@ -1,0 +1,125 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadTs } = require('../salesTeam/__tests__/loadTs.cjs');
+
+const meetings = [
+  { leadId: 1, leadCode: 'L1', clientName: 'First Lead', meetingCode: 'M1', meetingDate: '2026-12-10', meetingNumber: 1 },
+  { leadId: 2, leadCode: 'L2', clientName: 'Second Lead', meetingCode: 'M2', meetingDate: '2026-12-11', meetingNumber: 2, meetingRemarks: 'Follow-up' },
+];
+
+function harness({ records = meetings, loading = false, error = null, prospects = meetings.map(meeting => ({
+  leadId: meeting.leadId, leadCode: meeting.leadCode, clientName: meeting.clientName,
+})), width = 1400 } = {}) {
+  const states = [];
+  let cursor = 0;
+  const source = { prospects, day: '2026-12-16', error, reload: () => { source.retries += 1; }, retries: 0 };
+  const performance = { meetingsByCount: records, loading, error: null, retry: () => { performance.retries += 1; }, retries: 0 };
+  const node = (type, props) => ({ type, props });
+  const output = loadTs('src/screens/SalesTeamMeetingCountScreen.tsx', {
+    react: {
+      useState: initial => {
+        const index = cursor++;
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+        return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+      },
+      useMemo: callback => callback(),
+    },
+    'react/jsx-runtime': { jsx: node, jsxs: node },
+    'react-native': Object.assign(
+      Object.fromEntries(['ActivityIndicator', 'FlatList', 'Pressable', 'Text', 'TextInput', 'View'].map(name => [name, name])),
+      { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width }) },
+    ),
+    'react-native-paper': { Icon: 'Icon' },
+    'src/screens/salesTeam/taskMapper.ts': {
+      mapTeamProspectToSalesTask: (item, index) => ({ id: item.meetingCode, leadId: item.leadId, name: item.clientName, remarks: item.lastRemarks, index }),
+    },
+    'src/modules/salesManager/dashboard/components/meetingProspectHighlight.ts': {
+      createMeetingProspectHighlighter: leads => meeting => leads.some(lead => (
+        (meeting.leadId !== undefined && lead.leadId === meeting.leadId)
+        || Boolean(meeting.leadCode && lead.leadCode === meeting.leadCode)
+      )) ? undefined : { label: 'Not in current prospect list', reason: 'Missing from active prospects.' },
+    },
+    'src/screens/salesTeam/useTeamProspects.ts': { useTeamProspects: () => source },
+    'src/screens/salesTeam/useTeamMeetingPerformance.ts': { useTeamMeetingPerformance: () => performance },
+    'src/modules/salesManager/tasks/components/SalesTaskCard.tsx': { SalesTaskCard: 'SalesTaskCard' },
+  });
+  return {
+    source,
+    performance,
+    render: props => {
+      cursor = 0;
+      return Object.values(output)[0](props);
+    },
+  };
+}
+
+function find(node, type) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.type === type) return node;
+  for (const child of [node.props?.children].flat(Infinity)) {
+    const result = find(child, type);
+    if (result) return result;
+  }
+  return null;
+}
+
+function findWithText(node, type, text) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.type === type && containsText(node, text)) return node;
+  for (const child of [node.props?.children].flat(Infinity)) {
+    const result = findWithText(child, type, text);
+    if (result) return result;
+  }
+  return null;
+}
+
+function containsText(node, text) {
+  if (!node || typeof node !== 'object') return false;
+  if (node.type === 'Text' && textContent(node.props?.children).includes(text)) return true;
+  return [node.props?.children].flat(Infinity).some(child => containsText(child, text));
+}
+
+function textContent(value) {
+  if (Array.isArray(value)) return value.map(textContent).join('');
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  return '';
+}
+
+test('meeting-count list uses the SM row layout and keeps cumulative leads', () => {
+  const firstBarLeads = [{ ...meetings[0], meetingNumber: 7 }, meetings[1]];
+  const harnessed = harness({ records: [firstBarLeads, [meetings[1]]] });
+  let opened;
+  const props = { userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: task => { opened = task; } };
+  const tree = harnessed.render(props);
+  const list = find(tree, 'FlatList');
+
+  assert.equal(find(tree, 'Text').props.children, 'Meeting Frequency');
+  assert.deepEqual(list.props.data.map(item => item.meeting.leadId), [1, 2]);
+  const row = list.props.renderItem({ item: list.props.data[0], index: 0 });
+  assert.ok(containsText(row, 'At least 1 meetings conducted'));
+  assert.ok(!containsText(row, '7th Meeting'));
+  find(row, 'Pressable').props.onPress();
+  assert.equal(opened.leadId, 1);
+});
+
+test('meeting-count list highlights leads outside the active team prospects', () => {
+  const harnessed = harness({ records: [[meetings[0]]], prospects: [{ leadId: 2, leadCode: 'L2' }] });
+  const tree = harnessed.render({ userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: () => {} });
+  assert.ok(containsText(tree, '1 record is outside active prospects. Highlighted below.'));
+  assert.ok(containsText(find(tree, 'FlatList').props.renderItem({ item: find(tree, 'FlatList').props.data[0], index: 0 }), 'Not in current prospect list'));
+});
+
+test('prospect-load errors show a retry action instead of an endless loading state', () => {
+  const harnessed = harness({ records: null, loading: true, error: 'Could not load team prospects', prospects: null });
+  const tree = harnessed.render({ userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: () => {} });
+  const retry = findWithText(tree, 'Pressable', 'Retry');
+  assert.ok(retry);
+  retry.props.onPress();
+  assert.equal(harnessed.performance.retries, 1);
+  assert.equal(harnessed.source.retries, 1);
+});
+
+test('mobile meeting-count list page uses 2px side padding', () => {
+  const tree = harness({ width: 360, records: [meetings, meetings] }).render({ userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: () => {} });
+  assert.ok(tree.props.style.some(style => style?.paddingHorizontal === 2));
+});

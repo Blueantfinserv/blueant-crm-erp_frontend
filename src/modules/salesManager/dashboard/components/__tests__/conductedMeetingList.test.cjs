@@ -151,7 +151,7 @@ test('custom meeting range includes both boundaries and older dates using calend
 });
 
 test('meeting-number counts include distinct leads with at least N verified conducted meetings', () => {
-  const { getCompletedMeetingCounts, getLeadsByCompletedMeetingCount } = exportedFunctions;
+  const { getCompletedMeetingCounts, getLeadsByCompletedMeetingCount, getLeadsByCompletedMeetingCounts } = exportedFunctions;
   const records = [
     { meetingCode: 'A1', leadId: 1, meetingDate: '2026-11-01', verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED' },
     { meetingCode: 'A1', leadId: 1, meetingDate: '2026-11-01', verificationStatus: 'VERIFIED', meetingConducted: 'CONDUCTED' },
@@ -162,6 +162,7 @@ test('meeting-number counts include distinct leads with at least N verified cond
   ];
 
   assert.deepEqual(getCompletedMeetingCounts(records), [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(getLeadsByCompletedMeetingCounts(records).map(meetings => meetings.length), [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(getLeadsByCompletedMeetingCount(records, 2).map(meeting => meeting.leadId), [1]);
 });
 

@@ -2,9 +2,11 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const source=fs.readFileSync(path.join(__dirname,'../MeetingStatusTrendsSection.tsx'),'utf8');
-let width=1440,id=0,hoveredStatus=null;
+let width=1440,id=0,hoveredStatus=null,chartWidth=0;
+const animationEffects=[],animationConfigs=[];
+class FakeAnimatedValue{constructor(initial){this.initial=initial}setValue(){}interpolate(config){return{initial:this.initial,...config}}}
 const element=(type,props)=>typeof type==='function'?type(props):({type,props});
-const dependencies={react:{createElement:(type,props,...children)=>element(type,{...props,children:children.length===1?children[0]:children}),memo:component=>component,useId:()=>String(++id),useState:()=>[hoveredStatus,value=>{hoveredStatus=typeof value==='function'?value(hoveredStatus):value;}]},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Pressable:'Pressable',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
+const dependencies={react:{createElement:(type,props,...children)=>element(type,{...props,children:children.length===1?children[0]:children}),memo:component=>component,useId:()=>String(++id),useState:initial=>initial===0?[chartWidth,value=>{chartWidth=value}]:[hoveredStatus,value=>{hoveredStatus=typeof value==='function'?value(hoveredStatus):value;}],useRef:initial=>({current:initial}),useEffect:effect=>animationEffects.push(effect)},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Animated:{Value:FakeAnimatedValue,View:'AnimatedView',timing:(_value,config)=>{animationConfigs.push(config);return{start(){},stop(){}}}},Easing:{out:easing=>easing,cubic:'cubic'},Pressable:'Pressable',ScrollView:'ScrollView',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const exported={};new Function('require','exports',output)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},exported);
 const trend={points:[{month:'2026-08',label:"Aug '26",count:1},{month:'2026-09',label:"Sep '26",count:2},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
@@ -87,6 +89,56 @@ test('business amounts reuse the same two-point shaded trend with currency forma
  assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹500'));
  assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='₹1000'));
  assert.equal(all.filter(node=>node.type==='Path').length,2);
+});
+
+test('team trends can extend the shaded chart height without changing the shared default',()=>{
+ const props={title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data:trend,compact:false};
+ const defaultChart=nodes(exported.Trend(props)).find(node=>node.props?.accessibilityLabel?.startsWith('Aug'));
+ const tallerChart=nodes(exported.Trend({...props,chartHeight:84})).find(node=>node.props?.accessibilityLabel?.startsWith('Aug'));
+ assert.equal(style(defaultChart).height,64);
+ assert.equal(style(tallerChart).height,84);
+});
+
+test('mobile team trend scrolls week labels and shaded chart together',()=>{
+ width=360;
+ const all=nodes(exported.Trend({title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data:{points:Array.from({length:12},(_,index)=>({month:`2026-${index+1}`,label:`Week ${index+1}`,count:index})),growth:null},compact:true,stacked:true,horizontalScroll:true,animate:true}));
+ const scroll=all.find(node=>node.type==='ScrollView');
+ const chart=all.find(node=>node.props?.accessibilityLabel?.startsWith('Week 1:'));
+ assert.equal(scroll.props.horizontal,true);
+ assert.equal(scroll.props.showsHorizontalScrollIndicator,true);
+ assert.equal(scroll.props.children.type,'View');
+ assert.equal(scroll.props.children.props.style.width,624);
+ assert.equal(style(chart).width,624);
+ const reveal=all.find(node=>node.props?.testID==='trend-reveal');
+ assert.deepEqual(reveal.props.style[1].width.outputRange,[0,624]);
+ width=1440;
+});
+
+test('team trend lines reveal from left to right after chart measurement',()=>{
+ animationEffects.length=0;animationConfigs.length=0;chartWidth=0;
+ const props={title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data:trend,compact:false,animate:true};
+ let all=nodes(exported.Trend(props));
+ const chart=all.find(node=>node.type==='View'&&typeof node.props.onLayout==='function');
+ chart.props.onLayout({nativeEvent:{layout:{width:360}}});
+ all=nodes(exported.Trend(props));
+ const reveal=all.find(node=>node.type==='AnimatedView'&&node.props.testID==='trend-reveal');
+ assert.deepEqual(reveal.props.style[1].width.outputRange,[0,360]);
+ animationEffects.at(-1)();
+ assert.equal(animationConfigs.at(-1).duration,1100);
+ assert.equal(animationConfigs.at(-1).useNativeDriver,false);
+});
+
+test('SM trends and status pie animate when their data is ready',()=>{
+ animationEffects.length=0;animationConfigs.length=0;chartWidth=0;
+ const render=()=>nodes(exported.MeetingStatusTrendsSection({data:model}));
+ let all=render();
+ assert.equal(all.filter(node=>node.props?.testID==='trend-reveal').length,2);
+ assert.ok(all.some(node=>node.type==='AnimatedView'&&style(node).width===108));
+ all.filter(node=>node.type==='View'&&typeof node.props.onLayout==='function').forEach(node=>node.props.onLayout({nativeEvent:{layout:{width:360}}}));
+ all=render();
+ animationEffects.forEach(effect=>effect());
+ assert.ok(animationConfigs.some(config=>config.duration===1100&&config.useNativeDriver===false));
+ assert.ok(animationConfigs.some(config=>config.duration===650&&config.useNativeDriver===true));
 });
 
 test('negative business trends keep deduction points and their zero baseline inside the chart',()=>{

@@ -1,0 +1,181 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadTs } = require('./loadTs.cjs');
+
+const meetingHelperMocks = {
+  'src/modules/salesManager/tasks/taskMappers.ts': { meetingTitleOrder: () => 1 },
+  'src/modules/salesManager/tasks/taskMeetingSelectors.ts': {
+    getActionableTaskMeetings: () => [],
+    isHiddenCompletedLead: status => status === 'CONVERTED' || status === 'ALREADY_CLIENT',
+    isRemovedLead: status => status === 'REMOVED' || status === 'NOT_INTERESTED',
+  },
+};
+
+const performanceModule = () => loadTs('src/screens/salesTeam/teamMeetingPerformance.ts', meetingHelperMocks);
+const makeMeeting = (meetingCode, leadId, extra = {}) => ({
+  meetingCode,
+  leadId,
+  meetingDate: '2026-12-10',
+  meetingStatus: 'COMPLETED',
+  meetingConducted: 'CONDUCTED',
+  verificationStatus: 'VERIFIED',
+  ...extra,
+});
+
+test('team scorecard counts verified distinct meetings cumulatively and marks converted leads outside active prospects', () => {
+  const { getTeamMeetingPerformance } = performanceModule();
+  const result = getTeamMeetingPerformance([
+    makeMeeting('A1', 1),
+    makeMeeting('A1', 1),
+    makeMeeting('A2', 1, { meetingDate: '2026-12-11' }),
+    makeMeeting('A3', 1, { verificationStatus: 'PENDING' }),
+    makeMeeting('A4', 1, { meetingConducted: 'NOT_CONDUCTED' }),
+    makeMeeting('B1', 2),
+  ], [
+    { leadId: 1, leadStatus: 'ASSIGNED' },
+    { leadId: 2, leadStatus: 'CONVERTED' },
+  ]);
+  assert.deepEqual(result.meetingCounts, [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(result.meetingsByCount[0].map(meeting => meeting.leadId).sort(), [1, 2]);
+  assert.deepEqual(result.meetingsByCount[1].map(meeting => meeting.leadId), [1]);
+  assert.equal(result.meetingsByCount[1][0].meetingCode, 'A2');
+  assert.deepEqual(result.outsideMeetingCounts, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(result.totalMeetingCount, 3);
+  assert.equal(result.conductedMeetings.length, 3);
+});
+
+function createHookHarness(api) {
+  const states = [];
+  const effects = [];
+  let cursor = 0;
+  const module = loadTs('src/screens/salesTeam/useTeamMeetingPerformance.ts', {
+    ...meetingHelperMocks,
+    'src/api/meeting.ts': { meetingApi: api },
+    'src/services/SecureStorageService.ts': { SecureStorageService: { subscribeSessionChanges: () => () => {} } },
+    'src/screens/salesTeam/teamProspectStore.ts': { teamProspectScope: userId => String(userId) },
+    'src/modules/salesManager/dashboard/meetingTrends.ts': { getWeeklyTrendRange: () => ({ fromDate: '2026-09-28' }) },
+    react: {
+      useState: initial => {
+        const index = cursor++;
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+        return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+      },
+      useEffect: effect => effects.push(effect),
+    },
+  });
+  return {
+    effects,
+    reset: () => { states.length = 0; cursor = 0; effects.length = 0; },
+    render: (...args) => {
+      cursor = 0;
+      effects.length = 0;
+      return module.useTeamMeetingPerformance(...args);
+    },
+  };
+}
+
+test('team scorecard loads every history page before publishing the cumulative counts', async () => {
+  const calls = [];
+  const api = {
+    getTeamConductedMeetings: async (filter, page, size, signal) => {
+      calls.push({ filter, page, size, signal });
+      if (page === 0) return { data: {
+        content: Array.from({ length: 100 }, (_, index) => makeMeeting(`A${index}`, 1)),
+        pageNumber: 0, pageSize: 100, totalElements: 101, totalPages: 2,
+      } };
+      return { data: {
+        content: [makeMeeting('B1', 2)],
+        pageNumber: 1, pageSize: 100, totalElements: 101, totalPages: 2,
+      } };
+    },
+  };
+  const hook = createHookHarness(api);
+  const prospects = [{ leadId: 1, assignmentDate: '2024-01-03' }];
+  assert.equal(hook.render(81, '2026-12-16', prospects).loading, true);
+  const cleanup = hook.effects[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  const result = hook.render(81, '2026-12-16', prospects);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(call => call.page), [0, 1]);
+  assert.ok(calls.every(call => call.size === 100));
+  assert.ok(calls.every(call => call.filter.fromDate === '2024-01-03' && call.filter.toDate === '2026-12-16'));
+  assert.deepEqual(result.meetingCounts, [2, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(result.outsideMeetingCounts, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(result.totalMeetingCount, 101);
+  assert.equal(result.error, null);
+  cleanup();
+  assert.equal(calls[0].signal.aborted, true);
+});
+
+test('team scorecard does not publish partial counts when a history page fails', async () => {
+  const api = {
+    getTeamConductedMeetings: async (_filter, page) => {
+      if (page === 0) return { data: {
+        content: [makeMeeting('A1', 1)],
+        pageNumber: 0, pageSize: 100, totalElements: 2, totalPages: 2,
+      } };
+      throw new Error('Second page unavailable.');
+    },
+  };
+  const hook = createHookHarness(api);
+  const prospects = [{ leadId: 1, assignmentDate: '2024-01-03' }];
+  hook.render(81, '2026-12-16', prospects);
+  const cleanup = hook.effects[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  const result = hook.render(81, '2026-12-16', prospects);
+  assert.equal(result.loading, false);
+  assert.match(result.error, /Second page unavailable/);
+  assert.ok(result.meetingCounts.every(count => count === null));
+  assert.equal(result.totalMeetingCount, null);
+  cleanup();
+});
+
+test('completed team meeting history is reused after the scorecard hook remounts', async () => {
+  const calls = [];
+  const api = {
+    getTeamConductedMeetings: async (_filter, page) => {
+      calls.push(page);
+      return { data: {
+        content: [makeMeeting('A1', 1)],
+        pageNumber: 0, pageSize: 100, totalElements: 1, totalPages: 1,
+      } };
+    },
+  };
+  const hook = createHookHarness(api);
+  const prospects = [{ leadId: 1, assignmentDate: '2024-01-03' }];
+  hook.render(9181, '2026-12-16', prospects);
+  const cleanup = hook.effects[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(hook.render(9181, '2026-12-16', prospects).loading, false);
+  cleanup();
+
+  hook.reset();
+  hook.render(9181, '2026-12-16', prospects);
+  hook.effects[0]();
+  const result = hook.render(9181, '2026-12-16', prospects);
+  assert.equal(result.loading, false);
+  assert.equal(result.meetingsByCount[0][0].meetingCode, 'A1');
+  assert.deepEqual(calls, [0]);
+});
+
+test('empty active-prospect lists still load team meetings for the weekly trend', async () => {
+  const calls = [];
+  const api = {
+    getTeamConductedMeetings: async (filter, page) => {
+      calls.push({ filter, page });
+      return { data: {
+        content: [makeMeeting('OUTSIDE1', 42)],
+        pageNumber: 0, pageSize: 100, totalElements: 1, totalPages: 1,
+      } };
+    },
+  };
+  const hook = createHookHarness(api);
+  hook.render(9184, '2026-12-16', []);
+  const cleanup = hook.effects[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  const result = hook.render(9184, '2026-12-16', []);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].filter, { fromDate: '2026-09-28', toDate: '2026-12-16' });
+  assert.equal(result.conductedMeetings.length, 1);
+  cleanup();
+});

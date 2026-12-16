@@ -1,0 +1,35 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadTs } = require('./loadTs.cjs');
+
+const periods = {
+  today: { value: null, error: false },
+  thisWeek: { value: 7, error: false },
+  last4Weeks: { value: null, error: true },
+};
+const component = () => loadTs('src/screens/salesTeam/TeamMeetingsCard.tsx', {
+  react: { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
+  'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
+  'react-native': { Pressable: 'Pressable', StyleSheet: { create: value => value }, Text: 'Text', View: 'View', useWindowDimensions: () => ({ width: 1400 }) },
+  'react-native-paper': { Icon: 'Icon' },
+  '../../components/LoadingSkeleton': { LoadingSkeleton: 'LoadingSkeleton', SkeletonBlock: 'SkeletonBlock' },
+  './meetingPeriods': { teamMeetingPeriods: [
+    { id: 'today', label: 'Today' }, { id: 'thisWeek', label: 'This Week' }, { id: 'last4Weeks', label: 'Last 4 Weeks' },
+  ] },
+  './useTeamMeetingCounts': { useTeamMeetingCounts: () => ({ counts: periods, retry: () => {} }) },
+}).TeamMeetingsCard;
+
+function nodes(tree) {
+  if (!tree || typeof tree !== 'object') return [];
+  if (Array.isArray(tree)) return tree.flatMap(nodes);
+  return [tree, ...nodes(tree.props?.children)];
+}
+
+test('meeting metric cards show skeleton only for pending values and preserve loaded/error values', () => {
+  const tree = component()({ userId: 81, day: '2026-12-16', onOpen: () => {} });
+  const all = nodes(tree);
+  assert.equal(all.filter(node => node.type === 'LoadingSkeleton').length, 1);
+  const values = all.filter(node => node.type === 'Text').map(node => node.props.children);
+  assert.ok(values.includes('7'));
+  assert.ok(values.includes('Retry'));
+});

@@ -4,7 +4,22 @@ import type { ActiveMeetingResponse, ApiResponse, CancelMeetingRequest, MeetingD
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
 export type SalesHierarchyMember = { employeeId?: number; employeeCode?: string; employeeName?: string; roleCode?: string };
-export type SalesDashboardSummary = { teamMetrics?: { totalLeads?: number } };
+export type TeamProspect = {
+  leadId?: number; uniqueLeadId?: string; leadCode?: string; clientName?: string;
+  mobileNumber?: string; email?: string; location?: string; leadStatus?: import('../types/lead').LeadStatus;
+  assignedSalesPersonId?: number; assignedEmployeeCode?: string; assignedEmployeeName?: string;
+  assignmentDate?: string | null; assignedAt?: string | null; lastUpdatedDate?: string | null;
+  lastVerifiedDate?: string | null; lastMeetingDate?: string | null; lastRemarks?: string | null;
+  nextFollowupDate?: string | null; dueDate?: string | null; completedMeetingsCount?: number;
+  meetingConducted?: string | null;
+  hasActiveMeetingTask?: boolean; activeMeetingId?: number | null; activeMeetingCode?: string | null;
+  activeMeetingTitle?: string | null; activeMeetingNumber?: number | null; activeMeetingStatus?: string | null;
+};
+export type TeamProspectFilter = { keyword?: string; smEmployeeId?: number };
+export type TeamConductedMeetingFilter = TeamProspectFilter & { fromDate: string; toDate: string };
+export type TeamConversion = TeamProspect & { convertedAt?: string; convertedSalesPersonId?: number; convertedEmployeeCode?: string; convertedEmployeeName?: string; clientId?: number; clientCode?: string; clientCreatedDate?: string; clientCreatedDateSource?: 'LATEST_CONDUCTED_MEETING' };
+export type TeamPendingTask = TeamProspect & { taskType?: string; meetingId?: number; meetingCode?: string; meetingTitle?: string; meetingNumber?: number; meetingStatus?: string };
+export type SalesDashboardSummary = { teamMetrics?: { pendingTask?: number; future7DaysTask?: number } };
 export class MeetingApiError extends Error { constructor(message: string, public code: string) { super(message); this.name = 'MeetingApiError'; } }
 const messageOf = (value: unknown) => typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string' ? value.message : null;
 
@@ -47,8 +62,13 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
 };
 
 export const meetingApi = {
-  getSalesTeamMembers: (signal?: AbortSignal) => call<SalesHierarchyMember[]>('/v1/meetings/dashboard/member-performance', { ...json({}), signal }),
+  getTeamConversions: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamConversion>>(`/v1/meetings/dashboard/conversions?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true }), signal }),
+  getTeamConductedMeetings: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/dashboard/meetings?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true, meetingStatuses: ['COMPLETED'], meetingConducted: ['CONDUCTED'], meetingModes: ['PHYSICAL', 'VIRTUAL/ONLINE', 'PHONE'] }), signal }),
+  getTeamThisWeekProspects: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamProspect>>(`/v1/meetings/dashboard/prospects?page=${page}&size=${size}`, { ...json({ bucket: 'FUTURE_7_DAYS', smOnly: true, ...filter }), signal }),
+  getTeamPendingTasks: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamPendingTask>>(`/v1/meetings/dashboard/pending-tasks?page=${page}&size=${size}`, { ...json({ taskScope: 'PENDING', smOnly: true, ...filter }), signal }),
   getSalesDashboardSummary: (signal?: AbortSignal) => call<SalesDashboardSummary>('/v1/meetings/dashboard/summary', { ...json({ smOnly: true }), signal }),
+  getTeamProspects: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamProspect>>(`/v1/meetings/dashboard/prospects?page=${page}&size=${size}`, { ...json({ bucket: 'ALL', smOnly: true, ...filter }), signal }),
+  getSalesTeamMembers: (signal?: AbortSignal) => call<SalesHierarchyMember[]>('/v1/meetings/dashboard/member-performance', { ...json({}), signal }),
   getMeetings: (query = '', signal?: AbortSignal) => call<MeetingResponse[]>(`/v1/meetings${query}`, { signal }),
   getMeeting: (code: string, signal?: AbortSignal) => call<MeetingDetail>(`/v1/meetings/${codePath(code)}`, { signal }),
   submitWorkflowUpdate: (code: string, body: MeetingWorkflowRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/workflow-update`, json(body)),

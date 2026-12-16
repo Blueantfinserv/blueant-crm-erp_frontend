@@ -5,19 +5,25 @@ const path = require('node:path');
 const ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../ClientContactCycleChart.tsx'), 'utf8');
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+const animationEffects = [], animationConfigs = [];
+class FakeAnimatedValue { setValue() {} interpolate(config) { return config; } }
 function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
   let selected;
   const exports = {};
   const element = (type, props) => ({ type, props });
   const deps = {
-    react: { useId: () => 'test-coverage', useRef: initial => ({ current: initial }), useState(initial) { selected ??= initial; return [selected, value => { selected = value; }]; } },
+    react: { useId: () => 'test-coverage', useRef: initial => ({ current: initial }), useEffect: effect => animationEffects.push(effect), useState(initial) { selected ??= initial; return [selected, value => { selected = value; }]; } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
-    'react-native': { useWindowDimensions: () => ({ width: viewportWidth }), View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: x => x } },
+    'react-native': {
+      useWindowDimensions: () => ({ width: viewportWidth }), View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: x => x },
+      Animated: { Value: FakeAnimatedValue, View: 'AnimatedView', timing: (_value, config) => { animationConfigs.push(config); return { start() {}, stop() {} }; } },
+      Easing: { out: easing => easing, cubic: 'cubic' },
+    },
     'react-native-paper': { Icon: 'Icon' },
     'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path', Circle: 'Circle', Line: 'Line', Rect: 'Rect', Defs: 'Defs', RadialGradient: 'RadialGradient', LinearGradient: 'SvgGradient', Stop: 'Stop', Text: 'SvgText', TSpan: 'TSpan' },
   };
   new Function('require', 'exports', output)(name => { assert.ok(deps[name], name); return deps[name]; }, exports);
-  return () => {
+  const render = () => {
     const nodes = [];
     function visit(node) {
       if (Array.isArray(node)) return node.forEach(visit);
@@ -27,6 +33,7 @@ function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
     visit(exports.ClientContactCycleChart({ cycles, height: 100, onSelectMetric, ...options }));
     return nodes;
   };
+  return render;
 }
 test('defaults to current period, computes client coverage, and switches period metrics', () => {
   const current = Math.floor(new Date().getMonth() / 2);
@@ -111,6 +118,17 @@ test('RM places one month selector between mode-specific gauges with separate gr
  const other=harness(cycles,()=>{})();
  assert.equal(other.filter(node=>node.props.accessibilityRole==='progressbar').length,1);
  assert.equal(other.filter(node=>node.type==='ScrollView').length,1);
+});
+test('contact coverage gauges animate in together after their data loads', () => {
+  animationEffects.length = 0;
+  animationConfigs.length = 0;
+  const cycles = Array.from({ length: 6 }, (_, index) => ({ label: `Period ${index}`, total: 30, unique: 25, notMet: 116, physicalUnique: 10, phoneUnique: 20 }));
+  const nodes = harness(cycles, () => {}, { showSecondCoverageGraph: true })();
+  assert.equal(nodes.filter(node => node.type === 'AnimatedView').length, 2);
+  animationEffects.forEach(effect => effect());
+  assert.equal(animationConfigs.length, 1);
+  assert.equal(animationConfigs[0].duration, 650);
+  assert.equal(animationConfigs[0].useNativeDriver, true);
 });
 
 test('phone layout reserves its height and places the vertical picker between smaller gauges',()=>{

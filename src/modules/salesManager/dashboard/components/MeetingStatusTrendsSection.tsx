@@ -1,16 +1,56 @@
-import { memo, useId, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend } from '../meetingTrends';
 
 const dash = '\u2014';
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, showEmptyLine = false }: {
+function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialChartWidth, children }: {
+  animationKey: string;
+  accessibilityLabel: string;
+  style: object;
+  initialChartWidth?: number;
+  children: ReactNode;
+}) {
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const chartWidth = initialChartWidth ?? measuredWidth;
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!chartWidth) return;
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 1100,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [animationKey, chartWidth, progress]);
+  const revealWidth = progress.interpolate({ inputRange: [0, 1], outputRange: [0, chartWidth] });
+  return <View
+    accessible
+    accessibilityLabel={accessibilityLabel}
+    onLayout={({ nativeEvent }) => setMeasuredWidth(nativeEvent.layout.width)}
+    style={style}
+  >
+    <Animated.View testID="trend-reveal" style={[styles.chartReveal, { width: revealWidth }]}>
+      <View style={{ width: chartWidth, height: '100%' }}>{children}</View>
+    </Animated.View>
+  </View>;
+}
+
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
   showEmptyLine?: boolean;
+  dense?: boolean;
+  animate?: boolean;
+  chartHeight?: number;
+  horizontalScroll?: boolean;
 }) {
+  const width = useWindowDimensions().width;
   const id = `trend-${useId().replace(/[^a-z0-9]/gi, '')}`;
   const ready = data.points.every(point => point.count !== null);
   const maximum = Math.max(1, ...data.points.map(point => point.count ?? 0));
@@ -27,24 +67,35 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     const middle = (xs[index] + xs[index + 1]) / 2;
     return ` C ${middle} ${ys[index]} ${middle} ${y} ${xs[index + 1]} ${y}`;
   }).join('')} L 294 ${ys[ys.length - 1] - 2}` : '';
+  const chartContent = ready || (showEmptyLine && data.points.every(point => point.count === null)) ? <>
+    <Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
+      <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.35} /><Stop offset="1" stopColor={color} stopOpacity={0.04} /></LinearGradient></Defs>
+      <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
+      <Path d={line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />
+    </Svg>
+    {ys.map((y, index) => <View testID="trend-point" pointerEvents="none" key={index} style={[styles.point, { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }]} />)}
+  </> : null;
+  const chartStyle = [styles.chart, stacked && styles.mobileChart, chartHeight !== undefined && { height: chartHeight }];
+  const accessibilityLabel = data.points.map(point => `${point.label}: ${point.count ?? 'unavailable'}`).join(', ');
+  const animationKey = data.points.map(point => `${point.month}:${point.count}`).join('|');
+  const scrollContentWidth = Math.max(width - 48, data.points.length * 52);
+  const trendData = <>
+    <View style={[styles.monthLabels, horizontalScroll && { width: scrollContentWidth }]}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, dense && styles.denseMonth]}>{point.label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
+    </View>)}</View>
+    {animate && ready
+      ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined}>{chartContent}</AnimatedTrendChart>
+      : <View accessible accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle}>{chartContent}</View>}
+  </>;
   return <View style={[styles.trend, stacked && styles.stackedTrend]}>
     <View style={[styles.trendHeader, compact && styles.trendHeaderCompact]}>
       <View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text></View>
       {headerControl}
     </View>
-    <View style={styles.monthLabels}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
-      <Text numberOfLines={1} style={styles.month}>{point.label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.monthCount}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
-    </View>)}</View>
-    <View accessible accessibilityLabel={data.points.map(point => `${point.label}: ${point.count ?? 'unavailable'}`).join(', ')} style={[styles.chart, stacked && styles.mobileChart]}>
-      {ready || (showEmptyLine && data.points.every(point => point.count === null)) ? <><Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
-        <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.35} /><Stop offset="1" stopColor={color} stopOpacity={0.04} /></LinearGradient></Defs>
-        <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
-        <Path d={line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />
-      </Svg>
-        {ys.map((y, index) => <View testID="trend-point" pointerEvents="none" key={index} style={[styles.point, { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }]} />)}
-      </> : null}
-    </View>
+    {horizontalScroll
+      ? <ScrollView horizontal showsHorizontalScrollIndicator style={styles.trendScroll} contentContainerStyle={{ width: scrollContentWidth }}><View style={{ width: scrollContentWidth }}>{trendData}</View></ScrollView>
+      : trendData}
   </View>;
 }
 
@@ -84,6 +135,22 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   const statusTotal = statusReady ? visibleTiles.reduce((total, tile) => total + (tile.value ?? 0), 0) : 0;
   const positiveTiles = visibleTiles.filter(tile => (tile.value ?? 0) > 0);
   const activeTile = statusReady && statusTotal > 0 ? positiveTiles.find(tile => tile.key === hoveredStatus) : undefined;
+  const pieSize = statusOnly ? 64 : mobile ? 96 : 108;
+  const pieAnimationKey = visibleTiles.map(tile => `${tile.key}:${tile.value}`).join('|');
+  const pieProgress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!statusReady) return;
+    pieProgress.setValue(0);
+    const animation = Animated.timing(pieProgress, {
+      toValue: 1,
+      duration: 650,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [pieAnimationKey, pieProgress, statusReady]);
+  const pieScale = pieProgress.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] });
   const sliceEvents = (key: MeetingStatusCategory) => ({
     onMouseEnter: () => setHoveredStatus(key),
     onMouseLeave: () => setHoveredStatus(null),
@@ -106,14 +173,16 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
       <View style={[styles.parentHeading, statusOnly && { minHeight: 20, marginBottom: 4 }]}><Icon source="clock-outline" size={statusOnly ? 17 : 21} color="#1245B9" /><Text accessibilityRole="header" style={[styles.parentTitle, statusOnly && { fontSize: 12, lineHeight: 16 }]}>{periodLabel} {dash} Meeting Status</Text></View>
       {statusError ? <Text accessibilityRole="alert" style={{ color: '#DC2626', fontSize: 12 }}>{statusError}</Text> : null}
       {<View style={[styles.statusOverview, statusOnly && { minHeight: 0, paddingHorizontal: 0 }]}>
-        <View accessible accessibilityLabel={`Meeting status pie chart: ${visibleTiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: statusOnly ? 64 : mobile ? 96 : 108, height: statusOnly ? 64 : mobile ? 96 : 108 }]}>
-          <Svg testID="meeting-status-pie" width={statusOnly ? 64 : mobile ? 96 : 108} height={statusOnly ? 64 : mobile ? 96 : 108} viewBox="0 0 120 120">
+        <Animated.View style={[styles.pieEntrance, { width: pieSize, height: pieSize }, statusReady && { opacity: pieProgress, transform: [{ scale: pieScale }] }]}>
+          <View accessible accessibilityLabel={`Meeting status pie chart: ${visibleTiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: pieSize, height: pieSize }]}>
+          <Svg testID="meeting-status-pie" width={pieSize} height={pieSize} viewBox="0 0 120 120">
             {!statusReady || statusTotal === 0 ? <Circle cx="60" cy="60" r="56" fill="#E2E8F0" /> : positiveTiles.length === 1
               ? <Circle {...sliceEvents(positiveTiles[0].key)} cx="60" cy="60" r="56" fill={positiveTiles[0].color} />
               : pieSegments.map(segment => <Path {...sliceEvents(segment.key)} key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke="#FFFFFF" strokeWidth="1.5" />)}
           </Svg>
           {activeTile ? <View pointerEvents="none" style={styles.pieTooltip}><Text style={styles.pieTooltipText}>{activeTile.label}: {((activeTile.value ?? 0) / statusTotal * 100).toFixed(1)}%</Text></View> : null}
-        </View>
+          </View>
+        </Animated.View>
         <View style={styles.statusActions}>{visibleTiles.map(tile => (
           <Pressable
             key={tile.key}
@@ -133,11 +202,11 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
     </View> : null}
     {!statusOnly ? <View style={[styles.card, hideStatus || stacked ? styles.fullCard : clientStatusLayout ? styles.trendsCard : styles.smTrendsCard, compact && styles.compactCard]}>
       <View style={[styles.trendsRow, mobile && styles.trendsStack]}>
-        {clientStatusLayout && businessTrend ? <><Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} showEmptyLine /><View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
+        {clientStatusLayout && businessTrend ? <><Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} showEmptyLine animate /><View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
         {sipTrend ? <>{sipTrend}<View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
-        {businessTrend ?? <Trend title={clientStatusLayout ? 'Business Generated Trend' : 'Client Created Trend'} icon={clientStatusLayout ? 'briefcase-outline' : 'account-multiple-plus-outline'} color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} />}
+        {businessTrend ?? <Trend title={clientStatusLayout ? 'Business Generated Trend' : 'Client Created Trend'} icon={clientStatusLayout ? 'briefcase-outline' : 'account-multiple-plus-outline'} color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} animate />}
         <View style={[styles.divider, mobile && styles.horizontalDivider]} />
-        <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={data.meetings} compact={compact && !mobile} stacked={mobile} />
+        <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={data.meetings} compact={compact && !mobile} stacked={mobile} animate />
       </View>
     </View> : null}
   </View>;
@@ -154,6 +223,7 @@ const styles = StyleSheet.create({
   parentTitle: { flexShrink: 1, minWidth: 0, color: '#0F1734', fontSize: 14, lineHeight: 19, fontWeight: '800' },
   tiles: { flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingTop: 3, paddingBottom: 5, flex: 1, alignItems: 'center' },
   statusOverview: { flex: 1, minHeight: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: 8, paddingHorizontal: 8 },
+  pieEntrance: { flexShrink: 0 },
   pieChart: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   pieTooltip: { position: 'absolute', bottom: '100%', backgroundColor: '#172B50', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, minWidth: 135, zIndex: 10 },
   pieTooltipText: { color: '#FFFFFF', fontSize: 11, textAlign: 'center' },
@@ -182,8 +252,12 @@ const styles = StyleSheet.create({
   trendTitle: { color: '#10172B', fontSize: 11, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   monthLabels: { flexDirection: 'row', marginTop: 5 }, monthCell: { flex: 1, minWidth: 0, alignItems: 'center' },
   month: { color: '#25324A', fontSize: 10, lineHeight: 15, fontWeight: '600' },
+  denseMonth: { fontSize: 8, lineHeight: 12 },
   monthCount: { color: '#10172B', fontSize: 20, lineHeight: 26, fontWeight: '900' },
+  denseMonthCount: { fontSize: 13, lineHeight: 17 },
   chart: { width: '100%', height: 64, marginTop: -2 },
+  trendScroll: { width: '100%' },
+  chartReveal: { height: '100%', overflow: 'hidden' },
   mobileChart: { height: 56 },
   point: { position: 'absolute', width: 9, height: 9, borderRadius: 5, borderWidth: 2, backgroundColor: '#FFFFFF', transform: [{ translateX: -4.5 }, { translateY: -4.5 }] },
 });

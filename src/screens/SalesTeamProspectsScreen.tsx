@@ -1,0 +1,107 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { SalesManagerFilter } from '../components/SalesManagerFilter';
+import { Icon } from 'react-native-paper';
+import { meetingApi, type SalesHierarchyMember, type TeamPendingTask } from '../api/meeting';
+import { useTeamProspects } from './salesTeam/useTeamProspects';
+import { teamTaskBuckets, type TeamTaskMode } from './salesTeam/taskSelectors';
+import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
+import { mapTeamProspectToSalesTask } from './salesTeam/taskMapper';
+import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
+
+const SIZE = 50;
+
+export function SalesTeamProspectsScreen({ onBack, onOpenDetails, mode = 'all', userId }: { userId?: string | number; mode?: TeamTaskMode; onBack: () => void; onOpenDetails: (lead: SalesTask) => void }) {
+  const pendingMode = mode !== 'all';
+  const weekMode = mode === 'week';
+  const title = weekMode ? 'This Week Task' : mode === 'pending' ? 'Pending Tasks' : mode === 'today' ? "Today's Tasks" : mode === 'overdue' ? 'Overdue Tasks' : 'Total Prospects';
+  const source = useTeamProspects(userId);
+  const buckets = useMemo(() => source.prospects ? teamTaskBuckets(source.prospects) : null, [source.prospects, source.day]);
+  const width = useWindowDimensions().width;
+  const compact = width < 768;
+  const columns = width >= 1100 ? 3 : width >= 650 ? 2 : 1;
+  const [search, setSearch] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [sm, setSm] = useState('');
+  const [members, setMembers] = useState<SalesHierarchyMember[]>([]);
+  const [memberError, setMemberError] = useState(false);
+  const [memberRetry, setMemberRetry] = useState(0);
+  const [page, setPage] = useState(0);
+  const filtered = useMemo(() => {
+    const query = keyword.toLowerCase();
+    return (buckets?.[mode] ?? []).filter(item => (!sm || String(item.assignedSalesPersonId) === sm)
+      && (!query || [item.clientName, item.mobileNumber, item.uniqueLeadId, item.leadCode].some(value => value?.toLowerCase().includes(query))));
+  }, [buckets, mode, sm, keyword]);
+  const total = filtered.length;
+  const pages = Math.ceil(total / SIZE);
+  const safePage = Math.min(page, Math.max(0, pages - 1));
+  const rows: TeamPendingTask[] = filtered.slice(safePage * SIZE, (safePage + 1) * SIZE);
+  const loading = !buckets && !source.error;
+  const error = !buckets ? source.error : null;
+  const reload = () => { void source.reload(); };
+  useEffect(() => {
+    const timer = setTimeout(() => { setKeyword(search.trim()); setPage(0); }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setMemberError(false);
+    meetingApi.getSalesTeamMembers(controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(result.data)) throw new Error('Invalid members');
+      const unique = new Map<number, SalesHierarchyMember>();
+      result.data.forEach(member => {
+        if (typeof member.employeeId === 'number' && Number.isSafeInteger(member.employeeId) && member.employeeId > 0 && ['SM', 'SALES_MANAGER'].includes(member.roleCode ?? '')) unique.set(member.employeeId, member);
+      });
+      setMembers([...unique.values()].sort((a, b) => (a.employeeName ?? '').localeCompare(b.employeeName ?? '')));
+    }).catch(() => { if (!controller.signal.aborted) setMemberError(true); });
+    return () => controller.abort();
+  }, [memberRetry]);
+  return <View style={[styles.page, compact && styles.mobilePage]}>
+    <View style={[styles.header, compact && styles.headerCompact]}>
+      <View style={styles.titleRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.back}><Icon source="arrow-left" size={25} color="#13243B" /></Pressable>
+        <View style={styles.headerIcon}><Icon source="account-group-outline" size={28} color="#10A447" /></View>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+      </View>
+      <View style={[styles.filters, compact && styles.mobileFilters]}>
+        <View style={[styles.search, compact && styles.mobileControl]}><Icon source="magnify" size={22} color="#68809D" /><TextInput accessibilityLabel="Search prospects" placeholder="Search prospect name or number" value={search} onChangeText={setSearch} maxLength={100} style={styles.input} /></View>
+        <View style={[{ width: 230 }, compact && styles.mobileControl]}><SalesManagerFilter members={members} value={sm} onChange={value => { setSm(value); setPage(0); }} /></View>
+      </View>
+    </View>
+    {memberError ? <Pressable onPress={() => setMemberRetry(value => value + 1)} accessibilityRole="button"><Text style={styles.warning}>SM filter could not load. Tap to retry.</Text></Pressable> : null}
+    <View style={styles.panel}>
+      <View style={styles.panelHeader}><Text style={styles.panelTitle}>{pendingMode ? title : 'Team Prospects'}</Text><Text style={styles.records}>{loading ? 'Loading…' : error ? 'Unavailable' : `${total.toLocaleString('en-IN')} records`}</Text></View>
+      {loading ? <View style={styles.empty}><ActivityIndicator color="#10A447" /><Text style={styles.muted}>Loading prospects…</Text></View> : error ? <View style={styles.empty}><Text style={styles.warning}>{error}</Text><Pressable accessibilityRole="button" onPress={reload} style={styles.button}><Text style={styles.buttonText}>Retry</Text></Pressable></View> : <FlatList
+        key={`${mode}:${keyword}:${sm}:${page}:${columns}`} data={rows} numColumns={columns} columnWrapperStyle={columns > 1 ? styles.gridRow : undefined} style={styles.list} contentContainerStyle={styles.listContent}
+        keyExtractor={(item, index) => `${item.activeMeetingCode ?? item.activeMeetingId ?? 'LEAD'}:${item.leadId ?? item.uniqueLeadId ?? item.leadCode ?? index}`}
+        ListEmptyComponent={<Text style={styles.empty}>No prospects found.</Text>}
+        renderItem={({ item, index }) => {
+          return <View style={[styles.cardCell, { maxWidth: `${100 / columns}%` }]}>
+            <SalesTaskCard task={mapTeamProspectToSalesTask(item, safePage * SIZE + index)} width="100%" highlightTaskLabel actionMode="details" assignedTo={item.assignedEmployeeName || '—'} onOpenDetails={onOpenDetails} />
+          </View>;
+        }}
+      />}
+      <View style={styles.footer}><Pressable accessibilityRole="button" disabled={loading || page === 0} onPress={() => setPage(value => value - 1)} style={[styles.button, (loading || page === 0) && styles.disabled]}><Text style={styles.buttonText}>‹ Previous</Text></Pressable><Text style={styles.muted}>Page {safePage + 1} of {Math.max(pages, 1)}</Text><Pressable accessibilityRole="button" disabled={loading || !!error || page + 1 >= pages} onPress={() => setPage(value => value + 1)} style={[styles.button, (loading || !!error || page + 1 >= pages) && styles.disabled]}><Text style={styles.buttonText}>Next ›</Text></Pressable></View>
+    </View>
+  </View>;
+}
+const styles = StyleSheet.create({
+  page: { flex: 1, minHeight: 0, paddingHorizontal: 18, paddingBottom: 10, gap: 12 },
+  mobilePage: { paddingHorizontal: 2 },
+  cardCell: { flex: 1, minWidth: 0, flexDirection: 'row' },
+  header: { borderRadius: 20, borderWidth: 1, borderColor: '#C9ECD7', backgroundColor: '#F3FBF6', paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  headerCompact: { padding: 10, gap: 10 }, titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+  back: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#DFE7EF', alignItems: 'center', justifyContent: 'center' },
+  headerIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#E0F5E9', alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#112039', fontSize: 19, fontWeight: '900', flexShrink: 1 }, filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, mobileFilters: { width: '100%' },
+  search: { width: 290, borderWidth: 1, borderColor: '#D8E3F2', backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { flex: 1, minWidth: 0, height: 34, fontSize: 13, color: '#203654' },
+  select: { width: 230, borderWidth: 1, borderColor: '#D8E3F2', borderRadius: 12, backgroundColor: '#FFF', overflow: 'hidden' }, picker: { height: 34, fontSize: 13, color: '#203654', borderWidth: 0 }, mobileControl: { width: '100%' },
+  panel: { flex: 1, minHeight: 0, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#C9ECD7', borderTopWidth: 3, borderTopColor: '#10A447', borderRadius: 16, overflow: 'hidden' },
+  panelHeader: { backgroundColor: '#F3FAF6', paddingVertical: 9, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, panelTitle: { fontSize: 15, color: '#142039', fontWeight: '800' }, records: { color: '#10A447', backgroundColor: '#E1F4E9', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, fontSize: 12, fontWeight: '800' },
+  list: { flex: 1 }, listContent: { padding: 10, gap: 8 }, gridRow: { gap: 8 }, row: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  index: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, copy: { flex: 1, minWidth: 150, gap: 2 }, name: { color: '#142039', fontWeight: '900', fontSize: 14 }, muted: { color: '#697F9A', fontSize: 13 }, remark: { color: '#41546D', fontSize: 12, lineHeight: 16 }, followup: { color: '#697F9A', fontSize: 12 },
+  metadata: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 7, borderTopWidth: 1, borderTopColor: 'rgba(105,127,154,0.12)' }, badge: { color: '#728197', fontWeight: '500', fontSize: 11 }, detailsButton: { paddingVertical: 4, paddingHorizontal: 3 }, detailsText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, updated: { color: '#697F9A', fontSize: 12 },
+  footer: { paddingVertical: 7, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#E2EAF3', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, button: { borderRadius: 10, backgroundColor: '#ECF2FF', paddingVertical: 7, paddingHorizontal: 11 }, buttonText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, disabled: { opacity: 0.4 }, empty: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 12 }, warning: { color: '#B45309', padding: 8 },
+});

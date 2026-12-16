@@ -10,9 +10,11 @@ const output = ts.transpileModule(source, {
 }).outputText;
 const components = {};
 let viewportWidth = 360;
+const animationEffects = [], animationConfigs = [];
+class FakeAnimatedValue { constructor(initial) { this.initial = initial; } setValue() {} interpolate(config) { return { initial: this.initial, ...config }; } }
 const element = (type, props) => typeof type === 'function' ? type(props) : ({ type, props });
 const dependencies = {
-  react: { memo: component => component, useState: initial => [initial, () => {}] },
+  react: { memo: component => component, useState: initial => [initial, () => {}], useRef: initial => ({ current: initial }), useEffect: effect => animationEffects.push(effect) },
   './MeetingStatusTrendsSection': { MeetingStatusTrendsSection: 'MeetingStatusTrendsSection' },
   './ClientContactCycleChart': { ClientContactCycleChart: 'ClientContactCycleChart' },
   'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
@@ -20,6 +22,12 @@ const dependencies = {
     Pressable: 'Pressable',
     ScrollView: 'ScrollView',
     StyleSheet: { create: styles => styles },
+    Animated: {
+      Value: FakeAnimatedValue,
+      View: 'AnimatedView',
+      timing: (_value, config) => { animationConfigs.push(config); return { start() {}, stop() {} }; },
+    },
+    Easing: { out: easing => easing, cubic: 'cubic' },
     Text: 'Text',
     View: 'View',
     useWindowDimensions: () => ({ width: viewportWidth }),
@@ -296,4 +304,68 @@ test('outside leads have a separate adjacent bar with a proportional height', ()
     bars[0].props.onPress();
     assert.deepEqual(calls.at(-1), {id:'meeting-number-list', selection:{meetingNumber:1}});
   }
+});
+
+test('chart-only mode keeps the ten-bar scorecard without metric cards or drilldown handlers', () => {
+  for (const [width, height] of [[360, 130], [1200, 130]]) {
+    viewportWidth = width;
+    const nodes = collectNodes(components.LeadMeetingPerformanceSection({
+      chartOnly: true,
+      chartTitle: 'Total Prospect Meeting Count',
+      clientMetrics: [],
+      meetingMetrics: [],
+      meetingCounts: [2,1,0,0,0,0,0,0,0,0],
+      outsideMeetingCounts: Array(10).fill(0),
+      totalMeetingCount: 2,
+    }));
+    assert.ok(!nodes.some(node => node.props?.accessibilityRole === 'header' && node.props.children === 'Sales Scorecard'));
+    assert.ok(!nodes.some(node => node.type === 'View' && node.props.style?.some?.(style => style?.borderLeftWidth === 4)));
+    assert.ok(nodes.some(node => node.type === 'Text' && node.props.children === 'Total Prospect Meeting Count'));
+    assert.equal(nodes.find(node => node.props?.testID === 'total-meeting-count').props.accessibilityLabel, 'Total Prospect Meeting Count: 2');
+    const bars = nodes.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes(' meeting,'));
+    assert.equal(bars.length, 10);
+    assert.ok(bars.every(bar => bar.props.disabled && !bar.props.onPress));
+    const graphViews = nodes.filter(node => node.type === 'View' && node.props.style?.some?.(style => style?.height === height));
+    assert.equal(graphViews.length, 2);
+  }
+});
+
+test('team meeting bars animate upward in a left-to-right stagger', () => {
+  animationEffects.length = 0;
+  animationConfigs.length = 0;
+  viewportWidth = 1200;
+  const nodes = collectNodes(components.LeadMeetingPerformanceSection({
+    chartOnly: true,
+    animateBars: true,
+    clientMetrics: [],
+    meetingMetrics: [],
+    meetingCounts: Array.from({ length: 10 }, (_, index) => index + 1),
+    outsideMeetingCounts: Array(10).fill(0),
+  }));
+  assert.equal(nodes.filter(node => node.type === 'AnimatedView').length, 10);
+  animationEffects.forEach(effect => effect());
+  assert.deepEqual(animationConfigs.map(config => config.delay), Array.from({ length: 10 }, (_, index) => index * 75));
+  assert.ok(animationConfigs.every(config => config.duration === 650 && config.useNativeDriver === false));
+});
+
+test('team chart uses seventy-count y-axis intervals without changing the Sales Manager scale', () => {
+  viewportWidth = 1200;
+  const teamNodes = collectNodes(components.LeadMeetingPerformanceSection({
+    chartOnly: true,
+    clientMetrics: [],
+    meetingMetrics: [],
+    meetingCounts: [438, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  }));
+  const teamTicks = teamNodes.filter(node => node.type === 'Text'
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.right === 3))
+    .map(node => node.props.children);
+  assert.deepEqual(teamTicks, [420, 350, 280, 210, 140, 70, 0]);
+
+  const managerNodes = collectNodes(createTree(() => {}, [438, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+  const managerTicks = managerNodes.filter(node => node.type === 'Text'
+    && Array.isArray(node.props.style)
+    && node.props.style.some(style => style && style.right === 3))
+    .map(node => node.props.children);
+  assert.deepEqual(managerTicks, [440, 420, 400, 380, 360, 340, 320, 300, 280, 260, 240, 220, 200, 180, 160, 140, 120, 100, 80, 60, 40, 20, 0]);
 });

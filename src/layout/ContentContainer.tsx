@@ -5,11 +5,12 @@ import { darkPalette, useAppTheme } from '../theme/ThemeProvider';
 
 type Props = PropsWithChildren<{
   collapsed?: boolean;
+  paddingHorizontal?: number;
 }>;
 
-export function ContentContainer({ children, collapsed = false }: Props) {
+export function ContentContainer({ children, collapsed = false, paddingHorizontal }: Props) {
   const { isDark } = useAppTheme();
-  return <View style={[styles.shell, collapsed && styles.shellCollapsed, isDark && Platform.OS !== 'web' && styles.shellDark]}>{children}</View>;
+  return <View style={[styles.shell, paddingHorizontal !== undefined && { paddingHorizontal }, collapsed && styles.shellCollapsed, isDark && Platform.OS !== 'web' && styles.shellDark]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

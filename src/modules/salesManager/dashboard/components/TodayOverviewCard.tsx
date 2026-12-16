@@ -174,9 +174,9 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
   );
 });
 
-export function RankBlock({ rank, compact = false }: { rank: number | null; compact?: boolean }) {
+export function RankBlock({ rank, compact = false, label = 'Your Rank', emptyValue = '\u2014' }: { rank: number | null; compact?: boolean; label?: string; emptyValue?: string }) {
   return (
-    <View accessible accessibilityLabel={`Your rank: ${rank ?? 'unavailable'}`} style={[styles.rankBlock, compact && styles.rankBlockPhone]}>
+    <View accessible accessibilityLabel={`${label}: ${rank ?? 'unavailable'}`} style={[styles.rankBlock, compact && styles.rankBlockPhone]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 280 90" preserveAspectRatio="none">
           <Path d="M90 90 C190 94 252 76 280 43 L280 90 Z" fill="#F5B92F" />
@@ -185,8 +185,8 @@ export function RankBlock({ rank, compact = false }: { rank: number | null; comp
       </View>
       <View style={styles.rankTrophy}><Icon source="trophy" size={compact ? 22 : 38} color="#FBBF24" /></View>
       <View style={styles.rankBlockCopy}>
-        <Text style={[styles.rankBlockLabel, compact && styles.rankBlockLabelPhone]}>Your Rank</Text>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.rankBlockValue, compact && styles.rankBlockValuePhone]}>{rank == null ? '—' : `#${rank}`}</Text>
+        <Text style={[styles.rankBlockLabel, compact && styles.rankBlockLabelPhone]}>{label}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.rankBlockValue, compact && styles.rankBlockValuePhone]}>{rank == null ? emptyValue : `#${rank}`}</Text>
       </View>
     </View>
   );

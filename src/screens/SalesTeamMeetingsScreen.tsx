@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Icon } from 'react-native-paper';
+import { SalesManagerFilter } from '../components/SalesManagerFilter';
+import { meetingApi, type SalesHierarchyMember, type TeamConversion } from '../api/meeting';
+import type { MeetingSummary } from '../types/meeting';
+import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
+import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
+import { mapMeetingToSalesTask } from '../modules/salesManager/tasks/taskMappers';
+import { formatDate } from '../modules/salesManager/tasks/taskDateUtils';
+import { teamMeetingPeriods, teamMeetingRange, type TeamMeetingPeriod } from './salesTeam/meetingPeriods';
+import { teamCalendarDate } from './salesTeam/taskSelectors';
+import type { TeamPeriodMetric } from './salesTeam/useTeamMeetingCounts';
+import { mapTeamConversionToSalesTask } from './salesTeam/taskMapper';
+import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
+import { filterTeamCreatedClients } from './salesTeam/clientCreatedSelectors';
+
+const SIZE = 50;
+type PeriodListRow = { kind: 'meetings'; record: MeetingSummary } | { kind: 'clients'; record: TeamConversion };
+export function SalesTeamMeetingsScreen({ period, onPeriodChange, onBack, onOpenDetails, kind = 'meetings', userId }: { period: TeamMeetingPeriod; onPeriodChange: (period: TeamMeetingPeriod) => void; onBack: () => void; onOpenDetails: (task: SalesTask) => void; kind?: TeamPeriodMetric; userId?: string | number }) {
+  const clients = kind === 'clients';
+  const accent = clients ? '#2563EB' : '#0DAD45';
+  const width = useWindowDimensions().width, compact = width < 768, columns = width >= 1100 ? 3 : width >= 650 ? 2 : 1;
+  const [day, setDay] = useState(() => teamCalendarDate());
+  const created = useTeamCreatedClients(userId, day, clients);
+  const [search, setSearch] = useState(''), [keyword, setKeyword] = useState(''), [sm, setSm] = useState('');
+  const [members, setMembers] = useState<SalesHierarchyMember[]>([]), [memberError, setMemberError] = useState(false), [memberRetry, setMemberRetry] = useState(0);
+  const [page, setPage] = useState(0), [retry, setRetry] = useState(0);
+  const [serverResult, setResult] = useState<{ rows: PeriodListRow[]; total: number; pages: number; loading: boolean; error: string | null }>({ rows: [], total: 0, pages: 0, loading: true, error: null });
+  const clientRows = useMemo(() => filterTeamCreatedClients(created.records ?? [], period, day, sm, keyword), [created.records, period, day, sm, keyword]);
+  const clientPages = Math.ceil(clientRows.length / SIZE);
+  const safeClientPage = Math.min(page, Math.max(0, clientPages - 1));
+  const result = clients ? {
+    rows: clientRows.slice(safeClientPage * SIZE, (safeClientPage + 1) * SIZE).map(record => ({ kind: 'clients' as const, record })),
+    total: clientRows.length, pages: clientPages, loading: created.records === null && !created.error,
+    error: created.records === null ? created.error : null,
+  } : serverResult;
+  const range = teamMeetingRange(period, day);
+  useEffect(() => { const timer = setInterval(() => setDay(teamCalendarDate()), 30_000); return () => clearInterval(timer); }, []);
+  useEffect(() => { const timer = setTimeout(() => { setKeyword(search.trim()); setPage(0); }, 350); return () => clearTimeout(timer); }, [search]);
+  useEffect(() => {
+    if (clients) return;
+    const controller = new AbortController(); setMemberError(false);
+    meetingApi.getSalesTeamMembers(controller.signal).then(response => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(response.data)) throw new Error('Member list unavailable');
+      const eligible = response.data.filter(member => Number.isSafeInteger(member.employeeId) && member.employeeId! > 0 && ['SM', 'SALES_MANAGER'].includes(member.roleCode ?? ''));
+      setMembers([...new Map(eligible.map(member => [member.employeeId, member])).values()].sort((a, b) => (a.employeeName ?? '').localeCompare(b.employeeName ?? '')));
+    }).catch(() => { if (!controller.signal.aborted) setMemberError(true); });
+    return () => controller.abort();
+  }, [memberRetry, clients]);
+  useEffect(() => {
+    if (clients) return;
+    const controller = new AbortController();
+    setResult({ rows: [], total: 0, pages: 0, loading: true, error: null });
+    const filter = { ...teamMeetingRange(period, day), ...(keyword ? { keyword } : {}), ...(sm ? { smEmployeeId: Number(sm) } : {}) };
+    const request = meetingApi.getTeamConductedMeetings(filter, page, SIZE, controller.signal).then(response => response.data ? { ...response.data, content: response.data.content?.map(record => ({ kind: 'meetings' as const, record })) } : undefined);
+    request.then(data => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data?.content) || !Number.isSafeInteger(data.totalElements) || data.totalElements! < 0 || !Number.isSafeInteger(data.totalPages) || data.totalPages! < 0) throw new Error('List response is incomplete.');
+      setResult({ rows: data.content, total: data.totalElements!, pages: data.totalPages!, loading: false, error: null });
+    }).catch(error => { if (!controller.signal.aborted) setResult({ rows: [], total: 0, pages: 0, loading: false, error: error instanceof Error ? error.message : 'Meetings could not load.' }); });
+    return () => controller.abort();
+  }, [period, day, keyword, sm, page, retry, clients]);
+  return <View style={[styles.page, compact && styles.mobilePage]}>
+    <View style={[styles.header, clients && styles.clientHeader]}>
+      <View style={styles.titleRow}><Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.back}><Icon source="arrow-left" size={24} color="#142039" /></Pressable><Icon source={clients ? "account-plus-outline" : "calendar-check-outline"} size={25} color={accent} /><Text style={styles.title}>{clients ? "Clients Made" : "Meetings Conducted"}</Text></View>
+      <View style={styles.tabs}>{teamMeetingPeriods.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === period }} onPress={() => { setPage(0); onPeriodChange(item.id); }} style={[styles.tab, item.id === period && styles.activeTab, item.id === period && { backgroundColor: accent }]}><Text style={[styles.tabText, item.id === period && styles.activeTabText]}>{item.label}</Text></Pressable>)}</View>
+    </View>
+    <View style={styles.filters}><TextInput accessibilityLabel={clients ? "Search clients made" : "Search conducted meetings"} placeholder={clients ? "Search client name or number" : "Search prospect name or number"} value={search} onChangeText={setSearch} maxLength={100} style={styles.search} /><View style={styles.select}><SalesManagerFilter members={clients ? created.members : members} value={sm} onChange={value => { setSm(value); setPage(0); }} /></View></View>
+    {memberError ? <Pressable accessibilityRole="button" onPress={() => setMemberRetry(value => value + 1)}><Text style={styles.error}>SM filter could not load. Tap to retry.</Text></Pressable> : null}
+    <View style={[styles.panel, { borderTopColor: accent }]}>
+      <View style={[styles.panelHeader, clients && styles.clientHeader]}><Text style={styles.range}>{range.fromDate} to {range.toDate}</Text><Text style={[styles.records, { color: accent }]}>{result.loading ? 'Loading…' : result.error ? 'Unavailable' : `${result.total.toLocaleString('en-IN')} records`}</Text></View>
+      {result.loading ? <View style={styles.empty}><ActivityIndicator color={accent} /></View> : result.error ? <View style={styles.empty}><Text style={styles.error}>{result.error}</Text><Pressable accessibilityRole="button" onPress={() => { if (clients) void created.reload(); else setRetry(value => value + 1); }} style={styles.tab}><Text style={styles.tabText}>Retry</Text></Pressable></View> : <FlatList key={`${kind}:${period}:${keyword}:${sm}:${page}:${columns}`} data={result.rows} numColumns={columns} columnWrapperStyle={columns > 1 ? styles.gridRow : undefined} style={styles.list} contentContainerStyle={styles.listContent} keyExtractor={(item, index) => item.kind === 'clients' ? String(item.record.leadId ?? item.record.uniqueLeadId ?? item.record.clientCode ?? index) : item.record.meetingCode ?? String(item.record.id ?? index)} ListEmptyComponent={<Text style={styles.empty}>{clients ? "No clients made in this period." : "No conducted meetings found."}</Text>} renderItem={({ item, index }) => {
+        let task: SalesTask;
+        let assignedTo: string | undefined;
+        if (item.kind === 'clients') {
+          task = mapTeamConversionToSalesTask(item.record, page * SIZE + index);
+          assignedTo = item.record.convertedEmployeeName ?? item.record.assignedEmployeeName;
+        } else {
+          const meeting = item.record;
+          task = { ...mapMeetingToSalesTask({ ...meeting, remarks: meeting.meetingRemarks }, page * SIZE + index, undefined, undefined, meeting.meetingDate), nextPlanDate: meeting.nextMeetingDate, nextFollowUpDate: formatDate(meeting.nextMeetingDate) };
+          assignedTo = meeting.assignedEmployeeFullName ?? meeting.assignedEmployeeName;
+        }
+        return <View style={[styles.cell, { maxWidth: `${100 / columns}%` }]}><SalesTaskCard task={task} width="100%" highlightTaskLabel actionMode="details" assignedTo={assignedTo} onOpenDetails={onOpenDetails} /></View>;
+      }} />}
+      <View style={styles.footer}><Pressable accessibilityRole="button" disabled={result.loading || page === 0} onPress={() => setPage(value => value - 1)} style={[styles.tab, (result.loading || page === 0) && styles.disabled]}><Text style={styles.tabText}>‹ Previous</Text></Pressable><Text style={styles.range}>Page {(clients ? safeClientPage : page) + 1} of {Math.max(1, result.pages)}</Text><Pressable accessibilityRole="button" disabled={result.loading || !!result.error || page + 1 >= result.pages} onPress={() => setPage(value => value + 1)} style={[styles.tab, (result.loading || !!result.error || page + 1 >= result.pages) && styles.disabled]}><Text style={styles.tabText}>Next ›</Text></Pressable></View>
+    </View>
+  </View>;
+}
+const styles = StyleSheet.create({
+  clientHeader: { backgroundColor: '#F4F7FF', borderColor: '#D5E2FF' },
+  page: { flex: 1, minHeight: 0, paddingHorizontal: 18, paddingBottom: 12, gap: 12 }, mobilePage: { paddingHorizontal: 2 }, header: { borderRadius: 20, borderWidth: 1, borderColor: '#CBEED9', backgroundColor: '#F2FBF6', padding: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, back: { padding: 7, backgroundColor: '#FFF', borderRadius: 24 }, title: { color: '#142039', fontSize: 19, fontWeight: '800' }, tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, tab: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#EFF5FF', borderRadius: 10 }, activeTab: { backgroundColor: '#0DAD45' }, tabText: { color: '#2563EB', fontWeight: '700', fontSize: 12 }, activeTabText: { color: '#FFF' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, search: { flexGrow: 1, minWidth: 220, height: 36, paddingHorizontal: 12, backgroundColor: '#FFF', borderColor: '#D8E3F2', borderWidth: 1, borderRadius: 10, fontSize: 13, color: '#203654' }, select: { width: 230, maxWidth: '100%' }, panel: { flex: 1, minHeight: 0, borderWidth: 1, borderTopWidth: 3, borderTopColor: '#0DAD45', borderColor: '#CBEED9', borderRadius: 16, backgroundColor: '#FFF', overflow: 'hidden' }, panelHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 12, backgroundColor: '#F2FBF6' }, records: { color: '#0DAD45', fontSize: 12, fontWeight: '800' }, range: { color: '#697F9A', fontSize: 12 }, list: { flex: 1 }, listContent: { padding: 10, gap: 10 }, gridRow: { gap: 10 }, cell: { flex: 1, minWidth: 0, flexDirection: 'row' }, footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 9, borderTopWidth: 1, borderTopColor: '#E2EAF3' }, disabled: { opacity: 0.4 }, empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }, error: { color: '#B45309', fontSize: 12 },
+});

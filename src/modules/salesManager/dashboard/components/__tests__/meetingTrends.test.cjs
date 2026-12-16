@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
-const {buildMeetingTrends:build,buildMeetingStatusLeadGroups,periodGrowth}=require('../../meetingTrends.ts');
+const {buildMeetingTrends:build,buildMeetingStatusLeadGroups,periodGrowth,buildMonthlyTrend,getMonthlyTrendRange,buildWeeklyTrend,getWeeklyTrendRange}=require('../../meetingTrends.ts');
 const now=new Date(2026,11,1,12);
 const lead=(id,extra={})=>({leadId:id,leadCode:'L'+id,assignedUserId:7,assignedEmployeeCode:'SM7',leadStatus:'WORK_IN_PROGRESS',...extra});
 const meeting=(code,id,date='2026-11-15',extra={})=>({meetingCode:code,leadId:id,leadCode:'L'+id,employeeCode:'SM7',meetingDate:date,verificationStatus:'VERIFIED',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED',...extra});
@@ -70,6 +70,29 @@ test('monthly trends use last four completed months and compare their total with
   assert.deepEqual(trend.points.map(point=>point.month),['2026-08','2026-09','2026-10','2026-11']);
   assert.deepEqual(trend.points.map(point=>point.count),[1,1,2,3]);assert.equal(trend.growth,250);
  }
+});
+
+test('shared trend helper preserves SM month range and point calculation for team charts',()=>{
+ assert.deepEqual(getMonthlyTrendRange(now),{fromDate:'2026-04-01',toDate:'2026-11-30'});
+ const trend=buildMonthlyTrend(['2026-04-01','2026-08-01','2026-11-01'],true,now);
+ assert.deepEqual(trend.points.map(point=>point.month),['2026-08','2026-09','2026-10','2026-11']);
+ assert.deepEqual(trend.points.map(point=>point.count),[1,0,0,1]);
+ assert.equal(trend.growth,100);
+});
+
+test('weekly trends use the last 12 Monday-based weeks and accept legacy client dates',()=>{
+ const weekNow=new Date(2026,11,16,12);
+ assert.deepEqual(getWeeklyTrendRange(weekNow),{fromDate:'2026-09-28',toDate:'2026-12-16'});
+ const trend=buildWeeklyTrend(['2026-09-28','2026:12- 15','2026-12-17','2026:02- 30'],true,weekNow);
+ assert.equal(trend.points.length,12);
+ assert.deepEqual(trend.points.map(point=>point.month),[
+  '2026-09-28','2026-10-05','2026-10-12','2026-10-19','2026-10-26','2026-11-02',
+  '2026-11-09','2026-11-16','2026-11-23','2026-11-30','2026-12-07','2026-12-14',
+ ]);
+ assert.deepEqual(trend.points.map(point=>point.label),Array.from({length:12},(_,index)=>`Week ${index+1}`));
+ assert.deepEqual(trend.points.map(point=>point.count),[1,0,0,0,0,0,0,0,0,0,0,1]);
+ assert.equal(trend.growth,0);
+ assert.ok(buildWeeklyTrend([],false,weekNow).points.every(point=>point.count===null));
 });
 
 test('client conversions reuse the existing stable conversion history instead of assignment dates',()=>{

@@ -10,6 +10,8 @@ type Props = {
   onUpdateMeeting?: (task: SalesTask) => void;
   onOpenDetails?: (task: SalesTask) => void;
   highlightTaskLabel?: boolean;
+  actionMode?: 'update' | 'details';
+  assignedTo?: string;
 };
 
 const prospectTones = {
@@ -20,7 +22,7 @@ const prospectTones = {
   Unscheduled: { accent: '#B45309', soft: '#FFF8E8', border: '#FDE4A8' },
 } as const;
 
-export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false }: Props) {
+export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo }: Props) {
   const tone = task.taskKind === 'CLIENT' ? { accent: '#0F766E', soft: '#ECFDF5', border: '#5EEAD4' } : prospectTones[task.schedule];
   const isRemovedLead = task.taskKind === 'LEAD'
     && (task.leadStatus === 'REMOVED' || task.leadStatus === 'NOT_INTERESTED');
@@ -161,7 +163,12 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
             {task.nextFollowUpDate}
           </Text>
         </View>
-        {!isRemovedLead ? (
+        {actionMode === 'details' ? (
+          <View style={styles.assignedBlock}>
+            <Text style={styles.dateLabel}>Sales Manager</Text>
+            <Text style={styles.assignedTo}>{assignedTo || '—'}</Text>
+          </View>
+        ) : !isRemovedLead ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Update meeting for ${task.name}`}
@@ -247,6 +254,8 @@ const styles = StyleSheet.create({
   stageText: { fontSize: 8, lineHeight: 10, fontWeight: '900' },
   highlightedStageText: { fontSize: 9, lineHeight: 12, letterSpacing: 0.25, textTransform: 'uppercase' },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  assignedBlock: { flex: 1, minWidth: 0, gap: 3 },
+  assignedTo: { color: theme.colors.text, fontSize: 10, lineHeight: 14, fontWeight: '700' },
   locationCopy: { minWidth: 0, flex: 1 },
   location: { minWidth: 0, flex: 1, color: theme.colors.muted, fontSize: 10, fontWeight: '700' },
   clientMeetingSummary: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 999, backgroundColor: '#F0FDFA' },

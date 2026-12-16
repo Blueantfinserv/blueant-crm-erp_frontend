@@ -20,3 +20,40 @@ test('prospect search forwards enriched multi-select filters and stable sort wit
  assert.ok(calls[1].url.endsWith('/v1/meetings?verificationStatus=VERIFIED'));
  assert.equal(calls[1].init.method,undefined);
 });
+
+test('TL pending summary requests only the authorized SM hierarchy with one aggregate call',async()=>{
+ const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{teamMetrics:{pendingTask:27}}})};});
+ const result=await out.meetingApi.getSalesDashboardSummary(controller.signal);
+ assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/summary'));assert.equal(calls[0].init.method,'POST');assert.deepEqual(JSON.parse(calls[0].init.body),{smOnly:true});assert.equal(calls[0].init.signal,controller.signal);assert.equal(result.data.teamMetrics.pendingTask,27);
+});
+
+test('Pending task drilldown sends server pagination, search, SM scope and abort signal',async()=>{
+ const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
+ await out.meetingApi.getTeamPendingTasks({keyword:'Test',smEmployeeId:12},2,50,controller.signal);
+ assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/pending-tasks?page=2&size=50'));assert.deepEqual(JSON.parse(calls[0].init.body),{taskScope:'PENDING',smOnly:true,keyword:'Test',smEmployeeId:12});assert.equal(calls[0].init.signal,controller.signal);
+});
+
+test('This Week Task drilldown sends FUTURE_7_DAYS with hierarchy/search/pagination and no due-date range',async()=>{
+ const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
+ await out.meetingApi.getTeamThisWeekProspects({keyword:'Test',smEmployeeId:12},2,50,controller.signal);
+ assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/prospects?page=2&size=50'));assert.deepEqual(JSON.parse(calls[0].init.body),{bucket:'FUTURE_7_DAYS',smOnly:true,keyword:'Test',smEmployeeId:12});assert.equal(calls[0].init.signal,controller.signal);
+});
+
+test('Team conducted counts and lists use the same date/status/scope filters without requiring verification',async()=>{
+ const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
+ const range={fromDate:'2026-11-19',toDate:'2026-12-16'};
+ await out.meetingApi.getTeamConductedMeetings(range,0,1,controller.signal);
+ await out.meetingApi.getTeamConductedMeetings({...range,keyword:'Test',smEmployeeId:12},2,50,controller.signal);
+ assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/meetings?page=0&size=1'));const body=JSON.parse(calls[0].init.body);assert.deepEqual(body,{...range,smOnly:true,meetingStatuses:['COMPLETED'],meetingConducted:['CONDUCTED'],meetingModes:['PHYSICAL','VIRTUAL/ONLINE','PHONE']});
+ assert.deepEqual(JSON.parse(calls[1].init.body),{...body,keyword:'Test',smEmployeeId:12});assert.equal(calls[1].init.signal,controller.signal);
+});
+
+test('Clients Made count/list requests use conversion endpoint, hierarchy and date filters only',async()=>{
+ const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
+ const filter={fromDate:'2026-12-14',toDate:'2026-12-16',keyword:'Client',smEmployeeId:12};await out.meetingApi.getTeamConversions(filter,2,50,controller.signal);assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/conversions?page=2&size=50'));assert.deepEqual(JSON.parse(calls[0].init.body),{...filter,smOnly:true});assert.equal(calls[0].init.signal,controller.signal);
+});

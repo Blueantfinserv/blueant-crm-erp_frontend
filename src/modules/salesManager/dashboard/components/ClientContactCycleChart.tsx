@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop, Text as SvgText, TSpan } from 'react-native-svg';
 import type { ContactCycle, ContactCycleMetric } from '../../../../screens/dashboard/clientContactCycles';
@@ -33,6 +33,21 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
   const pickerRef = useRef<ScrollView>(null);
   const cycle = cycles[selectedPeriod];
   const ready = cycle != null && cycle.total !== null && cycle.unique !== null && cycle.notMet !== null;
+  const animationKey = [selectedPeriod, cycle?.total, cycle?.unique, cycle?.notMet, cycle?.physicalUnique, cycle?.phoneUnique].join(':');
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!ready) return;
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 650,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [animationKey, progress, ready]);
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] });
   const totalClients = ready ? cycle.unique! + cycle.notMet! : 0;
   const future = selectedPeriod > currentPeriod;
   const pace = getContactCyclePace(selectedPeriod);
@@ -55,6 +70,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
         accessibilityHint={gaugeExpected ? `${unique} clients contacted. Expected by today: ${expectedClients} of ${totalClients} clients.` : undefined}
         accessibilityValue={gaugeReady && totalClients > 0 ? { min: 0, max: totalClients, now: unique! } : { text: future ? 'Upcoming period' : ready ? 'No assigned clients' : 'Unavailable' }}
         style={[styles.progressChart, showSecondCoverageGraph && styles.pairedProgressChart, mobilePair && styles.mobileProgressChart]}>
+        <Animated.View style={[styles.gaugeEntrance, gaugeReady && { opacity: progress, transform: [{ scale }] }]}>
         <Svg width="100%" height="100%" viewBox="0 -20 200 120" accessible={false}>
           <Defs>
             {[{ key: 'track', color: '#CBD5E1' }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#F97316' }].map(gradient => (
@@ -86,6 +102,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
           </SvgText>
           <SvgText x={100} y={96} textAnchor="middle" fontSize={mobilePair ? 10 : 7} fontWeight="600" letterSpacing={mobilePair ? 0.3 : 1} fill="#64748B">{mode === 'physical' ? 'UNIQUE PHYSICAL' : mode === 'phone' ? 'UNIQUE PHONE CALLS' : 'CLIENTS COVERED'}</SvgText>
         </Svg>
+        </Animated.View>
       </View>
   );
   };
@@ -171,6 +188,7 @@ const styles = StyleSheet.create({
   secondProgressArea: { position: 'absolute', left: '58%', right: '2%', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   pairedProgressChart: { width: '84%', maxWidth: 270 },
   progressChart: { width: '100%', maxWidth: 340, height: '100%', maxHeight: 190, transform: [{ translateY: -6 }] },
+  gaugeEntrance: { width: '100%', height: '100%' },
   mobileDashboard: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   mobileMetric: { flexDirection: 'column', alignItems: 'flex-start', paddingHorizontal: 7, paddingVertical: 6, gap: 3 },
   mobileCoverage: { height: 124, minHeight: 124, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },

@@ -6,8 +6,10 @@ import { isHiddenCompletedLead, isRemovedLead } from '../tasks/taskMeetingSelect
 
 type AnalyticsMeeting = MeetingResponse & { assignedEmployeeCode?: string };
 
-export type MonthlyPoint = { month: string; label: string; count: number | null };
-export type MonthlyTrend = { points: MonthlyPoint[]; growth: number | null };
+export type TrendPoint = { month: string; label: string; count: number | null };
+export type TrendSeries = { points: TrendPoint[]; growth: number | null };
+export type MonthlyPoint = TrendPoint;
+export type MonthlyTrend = TrendSeries;
 export type MeetingTrends = {
   status: { total: number | null; twice: number | null; once: number | null; notMet: number | null; visitedNotMet?: number | null };
   clients: MonthlyTrend;
@@ -32,15 +34,77 @@ type MeetingStatusData = {
   groups: Record<MeetingStatusCategory, LeadResponse[]>;
 };
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const trendMonths = (now: Date) => Array.from({ length: 8 }, (_, index) => {
+  const date = new Date(now.getFullYear(), now.getMonth() - 8 + index, 1);
+  return { month: dateKey(date).slice(0, 7), label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}` };
+});
 const calendarDate = (value?: string) => {
-  const key = value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-  if (!key) return undefined;
-  const [year, month, day] = key.split('-').map(Number), date = new Date(year, month - 1, day);
-  return dateKey(date) === key ? key : undefined;
+  const match = value?.trim().match(/^(\d{4})[-:](\d{2})[-:]\s*(\d{2})/);
+  if (!match) return undefined;
+  const [, yearValue, monthValue, dayValue] = match;
+  const year = Number(yearValue), month = Number(monthValue), day = Number(dayValue);
+  const date = new Date(year, month - 1, day);
+  const key = dateKey(date);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? key
+    : undefined;
 };
 const leadKey = (lead: LeadResponse) => lead.leadId != null ? `id:${lead.leadId}` : lead.leadCode ? `code:${lead.leadCode}` : lead.uniqueLeadId ? `unique:${lead.uniqueLeadId}` : undefined;
 export const periodGrowth = (current: number, previous: number): number | null => previous === 0
   ? current === 0 ? 0 : null : (current - previous) / previous * 100;
+
+export function getMonthlyTrendRange(now = new Date()) {
+  return {
+    fromDate: dateKey(new Date(now.getFullYear(), now.getMonth() - 8, 1)),
+    toDate: dateKey(new Date(now.getFullYear(), now.getMonth(), 0)),
+  };
+}
+
+export function buildMonthlyTrend(dates: readonly (string | undefined)[], ready: boolean, now = new Date()): MonthlyTrend {
+  const months = trendMonths(now);
+  const totals = months.map(month => dates.filter(date => calendarDate(date)?.startsWith(month.month)).length);
+  return {
+    points: months.slice(4).map((month, index) => ({ ...month, count: ready ? totals[index + 4] : null })),
+    growth: ready
+      ? periodGrowth(totals.slice(4).reduce((a, b) => a + b, 0), totals.slice(0, 4).reduce((a, b) => a + b, 0))
+      : null,
+  };
+}
+
+export function getWeeklyTrendRange(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 77);
+  return { fromDate: dateKey(start), toDate: dateKey(now) };
+}
+
+export function buildWeeklyTrend(dates: readonly (string | undefined)[], ready: boolean, now = new Date()): TrendSeries {
+  const today = dateKey(now);
+  const currentWeekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  currentWeekStart.setDate(currentWeekStart.getDate() - ((currentWeekStart.getDay() + 6) % 7));
+  const weeks = Array.from({ length: 12 }, (_, index) => {
+    const start = new Date(currentWeekStart);
+    start.setDate(start.getDate() - (11 - index) * 7);
+    return {
+      start: dateKey(start),
+      end: dateKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)),
+      label: `Week ${index + 1}`,
+    };
+  });
+  const normalizedDates = dates.map(calendarDate);
+  const totals = weeks.map(week => normalizedDates.filter(date => (
+    date !== undefined && date >= week.start && date <= week.end && date <= today
+  )).length);
+  return {
+    points: weeks.map((week, index) => ({
+      month: week.start,
+      label: week.label,
+      count: ready ? totals[index] : null,
+    })),
+    growth: ready
+      ? periodGrowth(totals.slice(6).reduce((a, b) => a + b, 0), totals.slice(0, 6).reduce((a, b) => a + b, 0))
+      : null,
+  };
+}
 
 const getScope = (input: MeetingStatusInput) => {
   const code = input.employeeCode?.trim();
@@ -125,15 +189,6 @@ export function buildMeetingStatusLeadGroups(input: MeetingStatusInput, now = ne
 export function buildMeetingTrends(input: MeetingTrendsInput, now = new Date()): MeetingTrends {
   const { code, userId } = getScope(input);
   const { ready, leads, validMeetings, groups } = getMeetingStatusData(input, now);
-  const months = Array.from({ length: 8 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - 8 + index, 1);
-    return { month: dateKey(date).slice(0, 7), label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}` };
-  });
-  const trend = (dates: readonly (string | undefined)[], ready: boolean): MonthlyTrend => {
-    const totals = months.map(month => dates.filter(date => calendarDate(date)?.startsWith(month.month)).length);
-    return { points: months.slice(4).map((month, index) => ({ ...month, count: ready ? totals[index + 4] : null })),
-      growth: ready ? periodGrowth(totals.slice(4).reduce((a, b) => a + b, 0), totals.slice(0, 4).reduce((a, b) => a + b, 0)) : null };
-  };
   const clients = uniqueOwnedLeads(input.clients, code, userId).filter(lead => ['CONVERTED', 'CONVERTED_CLIENT', 'ALREADY_CLIENT'].includes(lead.leadStatus ?? ''));
   // Reuse the existing conversion-date contract; never substitute assignment dates.
   const clientDates = clients.map(lead => getClientConversionDate(lead, input.conversionHistory));
@@ -143,7 +198,7 @@ export function buildMeetingTrends(input: MeetingTrendsInput, now = new Date()):
       once: ready ? groups.once.length : null,
       visitedNotMet: ready ? groups.visitedNotMet.length : null,
       notMet: ready ? groups.notMet.length : null },
-    clients: trend(clientDates, Boolean(code) && input.clientsReady !== false),
-    meetings: trend(validMeetings.map(meeting => meeting.meetingDate), Boolean(code) && input.meetingsReady !== false),
+    clients: buildMonthlyTrend(clientDates, Boolean(code) && input.clientsReady !== false, now),
+    meetings: buildMonthlyTrend(validMeetings.map(meeting => meeting.meetingDate), Boolean(code) && input.meetingsReady !== false, now),
   };
 }

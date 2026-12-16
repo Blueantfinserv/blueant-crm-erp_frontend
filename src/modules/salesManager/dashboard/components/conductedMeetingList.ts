@@ -131,9 +131,9 @@ const leadIdentity = (meeting: ConductedMeetingRecord) => (
           : null
 );
 
-export const getLeadsByCompletedMeetingCount = (
+export const getLeadsByCompletedMeetingCounts = (
   verifiedMeetings: readonly ConductedMeetingRecord[],
-  completedMeetingCount: number,
+  maxMeetingCount = 10,
 ) => {
   const meetingsByLead = new Map<string, ConductedMeetingRecord[]>();
   const verified = verifiedMeetings.filter((meeting) => (
@@ -147,20 +147,31 @@ export const getLeadsByCompletedMeetingCount = (
     meetingsByLead.set(key, meetings);
   });
 
-  return [...meetingsByLead.values()]
-    // A lead reaching meeting N also belongs to every earlier meeting bar.
-    .filter((meetings) => completedMeetingCount > 0 && meetings.length >= completedMeetingCount)
-    .map((meetings) => meetings.reduce((latest, meeting) => (
-      String(meeting.meetingDate ?? '') > String(latest.meetingDate ?? '') ? meeting : latest
-    )));
+  const counts = Array.from({ length: Math.max(0, Math.floor(maxMeetingCount)) }, () => [] as ConductedMeetingRecord[]);
+  for (const meetings of meetingsByLead.values()) {
+    const latest = meetings.reduce((current, meeting) => (
+      String(meeting.meetingDate ?? '') > String(current.meetingDate ?? '') ? meeting : current
+    ));
+    for (let index = 0; index < Math.min(counts.length, meetings.length); index++) {
+      counts[index].push(latest);
+    }
+  }
+  return counts;
+};
+
+export const getLeadsByCompletedMeetingCount = (
+  verifiedMeetings: readonly ConductedMeetingRecord[],
+  completedMeetingCount: number,
+) => {
+  const threshold = Math.ceil(completedMeetingCount);
+  if (!Number.isFinite(threshold) || threshold < 1) return [];
+  return getLeadsByCompletedMeetingCounts(verifiedMeetings, threshold)[threshold - 1] ?? [];
 };
 
 export const getCompletedMeetingCounts = (
   verifiedMeetings: readonly ConductedMeetingRecord[],
   maxMeetingCount = 10,
-) => Array.from({ length: maxMeetingCount }, (_, index) => (
-  getLeadsByCompletedMeetingCount(verifiedMeetings, index + 1).length
-));
+) => getLeadsByCompletedMeetingCounts(verifiedMeetings, maxMeetingCount).map(meetings => meetings.length);
 
 export const getClientsByConductedMeetingCount = (records: readonly ConductedMeetingRecord[], count: number) => {
   const groups = new Map<string, ConductedMeetingRecord[]>();

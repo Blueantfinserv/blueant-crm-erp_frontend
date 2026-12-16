@@ -55,7 +55,7 @@ export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: Bu
     count: model.ready ? netTrendAmount(month.summary, kind) : null,
   })) };
   return <View style={[styles.trend, width < 768 && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '100%' }]}>
-    <Trend title={kind === 'sip' ? 'SIP Trend' : 'Business Generated Trend'} icon={kind === 'sip' ? 'chart-line' : 'briefcase-outline'} color={kind === 'sip' ? '#8754F7' : '#EA580C'} data={data} compact={width >= 768 && width < 1200} stacked={width < 768} formatValue={money} />
+    <Trend title={kind === 'sip' ? 'SIP Trend' : 'Business Generated Trend'} icon={kind === 'sip' ? 'chart-line' : 'briefcase-outline'} color={kind === 'sip' ? '#8754F7' : '#EA580C'} data={data} compact={width >= 768 && width < 1200} stacked={width < 768} formatValue={money} animate />
     <Status model={model} />
   </View>;
 }
