@@ -127,7 +127,7 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
       <Text accessibilityRole="header" numberOfLines={compact ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.greetingText, compact && styles.greetingTextCompact, width < 360 && styles.greetingTextNarrow]}>
         {`${greeting}${compact ? ' ' : '\n'}${user.fullName.trim().split(/\s+/)[0] || 'Executive'} \u{1F44B}`}
       </Text>
-      <View style={styles.universalFilter}><SalesManagerFilter allLabel="All Salespersons" members={roster} value={employeeId === undefined ? '' : String(employeeId)} onChange={value => {
+      <View style={styles.universalFilter}><SalesManagerFilter allLabel="Entire Team" members={roster} value={employeeId === undefined ? '' : String(employeeId)} onChange={value => {
         const selected = value ? Number(value) : undefined;
         setEmployeeId(selected); onSelectEmployee?.(selected);
       }} /></View>
