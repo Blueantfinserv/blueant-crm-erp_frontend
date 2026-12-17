@@ -9,11 +9,11 @@ const meetings = [
 
 function harness({ records = meetings, loading = false, error = null, prospects = meetings.map(meeting => ({
   leadId: meeting.leadId, leadCode: meeting.leadCode, clientName: meeting.clientName,
-})), width = 1400 } = {}) {
+})), width = 1400, rosterMembers = [] } = {}) {
   const states = [];
   let cursor = 0;
   const source = { prospects, day: '2026-12-16', error, reload: () => { source.retries += 1; }, retries: 0 };
-  const performance = { meetingsByCount: records, loading, error: null, retry: () => { performance.retries += 1; }, retries: 0 };
+  const performance = { conductedMeetings: records?.flat() ?? null, meetingsByCount: records, loading, error: null, retry: () => { performance.retries += 1; }, retries: 0 };
   const node = (type, props) => ({ type, props });
   const output = loadTs('src/screens/SalesTeamMeetingCountScreen.tsx', {
     react: {
@@ -34,11 +34,13 @@ function harness({ records = meetings, loading = false, error = null, prospects 
       mapTeamProspectToSalesTask: (item, index) => ({ id: item.meetingCode, leadId: item.leadId, name: item.clientName, remarks: item.lastRemarks, index }),
     },
     'src/modules/salesManager/dashboard/components/meetingProspectHighlight.ts': {
+      ...loadTs('src/modules/salesManager/dashboard/components/meetingProspectHighlight.ts'),
       createMeetingProspectHighlighter: leads => meeting => leads.some(lead => (
         (meeting.leadId !== undefined && lead.leadId === meeting.leadId)
         || Boolean(meeting.leadCode && lead.leadCode === meeting.leadCode)
       )) ? undefined : { label: 'Not in current prospect list', reason: 'Missing from active prospects.' },
     },
+    'src/screens/salesTeam/useTeamCreatedClients.ts': { useTeamCreatedClients: () => ({members:rosterMembers,error:null,reload:()=>{}}) },
     'src/screens/salesTeam/useTeamProspects.ts': { useTeamProspects: () => source },
     'src/screens/salesTeam/useTeamMeetingPerformance.ts': { useTeamMeetingPerformance: () => performance },
     'src/modules/salesManager/tasks/components/SalesTaskCard.tsx': { SalesTaskCard: 'SalesTaskCard' },
@@ -127,4 +129,16 @@ test('mobile meeting-count list page uses 2px side padding', () => {
   assert.ok(hero.props.style.some(style => style?.paddingHorizontal === 18 && style.borderBottomWidth === 1));
   const panel = tree.props.children[1];
   assert.ok(panel.props.style.some(style => style?.borderWidth === 0));
+});
+
+test('selected manager meeting-count list uses the same scoped history as its graph',()=>{
+ const records=[[
+  {...meetings[0],assignedEmployeeId:10,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'},
+  {...meetings[1],assignedEmployeeId:20,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'},
+ ]];
+ const h=harness({records,rosterMembers:[{employeeId:10,employeeCode:'A'},{employeeId:20,employeeCode:'B'}]});
+ const tree=h.render({employeeId:10,meetingNumber:1,userId:701,onBack:()=>{},onOpenDetails:()=>{}});
+ const list=find(tree,'FlatList');
+ assert.equal(list.props.data.length,1);
+ assert.equal(list.props.data[0].meeting.meetingCode,'M1');
 });

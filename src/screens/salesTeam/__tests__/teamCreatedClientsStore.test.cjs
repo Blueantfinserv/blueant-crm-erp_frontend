@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadTs } = require('./loadTs.cjs');
 const page = (content, number = 0, total = content.length, size = 100) => ({ data: { content, pageNumber: number, pageSize: size, totalElements: total, totalPages: Math.ceil(total / size) } });
-function fixture({ fail = false, pending } = {}) {
+function fixture({ fail = false, pending, members } = {}) {
   let clear; const calls = []; let active = 0, peak = 0;
   const capture = async (name, args, result) => { calls.push({ name, args }); peak = Math.max(peak, ++active); await new Promise(resolve => setImmediate(resolve)); active--; return result; };
   const store = loadTs('src/screens/salesTeam/teamCreatedClientsStore.ts', {
@@ -11,7 +11,7 @@ function fixture({ fail = false, pending } = {}) {
       getWeeklyTrendRange: () => ({ fromDate: '2026-09-28', toDate: '2026-12-16' }),
     },
     'src/api/meeting.ts': { meetingApi: {
-      getSalesTeamMembers: (...args) => capture('members', args, { data: [{ employeeId: 10, employeeCode: 'SM10', roleCode: 'SALES_MANAGER' }, { employeeId: 20, employeeCode: 'SM20', roleCode: 'SALES_MANAGER' }, { employeeId: 99, roleCode: 'SM_TL' }] }),
+      getSalesTeamMembers: (...args) => capture('members', args, { data: members ?? [{ employeeId: 10, employeeCode: 'SM10', roleCode: 'SALES_MANAGER' }, { employeeId: 20, employeeCode: 'SM20', roleCode: 'SALES_MANAGER' }, { employeeId: 99, roleCode: 'SM_TL' }] }),
       getTeamConductedMeetings: (...args) => pending ? pending(...args) : capture('meetings', args, page([{ id: 1, leadId: 1, meetingCode: 'M1', meetingDate: '2026-12-16', meetingStatus: 'COMPLETED', meetingConducted: 'CONDUCTED' }, { id: 2, leadId: 2, meetingCode: 'M2', meetingDate: '2026-12-12', meetingStatus: 'COMPLETED', meetingConducted: 'CONDUCTED' }])),
       getTeamConversions: () => { throw new Error('Empty conversion aggregate must not be used'); },
       getMeeting: () => { throw new Error('No row details'); }, getHistory: () => { throw new Error('No row history'); },
@@ -38,6 +38,19 @@ test('Converted lead/meeting lists build one shared cached result with bounded p
 });
 test('Source failures show an error rather than fabricated zero counts', async () => {
   const store = fixture({ fail: true }); await store.loadTeamCreatedClients('A', '2026-12-16'); const value = store.getTeamCreatedClients('A'); assert.equal(value.records, null); assert.match(value.error, /Lead list failed/);
+});
+test('team meeting history is not filtered by the team leader ID and manager records are normalized', async () => {
+  const store = fixture({ members: [
+    { employeeId: '10', employeeCode: 'SM10', roleCode: 'ROLE_SALES_MANAGER' },
+    { employeeId: 20, employeeCode: 'SM20', roleCode: ' sales manager ' },
+  ] });
+  await store.loadTeamCreatedClients('mapped-scope', '2026-12-16');
+  const value = store.getTeamCreatedClients('mapped-scope');
+  const meetingCall = store.calls.find(call => call.name === 'meetings');
+
+  assert.deepEqual(meetingCall.args[0], { fromDate: '2026-09-28', toDate: '2026-12-16' });
+  assert.ok(!Object.hasOwn(meetingCall.args[0], 'smEmployeeId') && !Object.hasOwn(meetingCall.args[0], 'smTlEmployeeId'));
+  assert.deepEqual(value.members.map(member => member.employeeId), [10, 20]);
 });
 test('Lead searches start before the first meeting page finishes loading', async () => {
   let finishMeetings;

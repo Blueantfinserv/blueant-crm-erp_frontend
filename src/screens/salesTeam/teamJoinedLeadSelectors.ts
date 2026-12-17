@@ -3,6 +3,7 @@ import type { ConductedMeetingRecord } from '../../modules/salesManager/dashboar
 import { isConductedMeeting } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import { isHiddenCompletedLead, isRemovedLead } from '../../modules/salesManager/tasks/taskMeetingSelectors';
 import { SecureStorageService } from '../../services/SecureStorageService';
+import { selectSalesManagers } from './teamMemberSelectors';
 
 export type TeamJoinedLeadMetric = {
   employeeId: number;
@@ -35,10 +36,7 @@ export function buildTeamJoinedLeadDetails(
   prospects: readonly TeamProspect[],
   meetings: readonly ConductedMeetingRecord[],
 ): TeamJoinedLeadDetails[] {
-  const eligibleMembers = [...new Map(members
-    .filter(member => Number.isSafeInteger(member.employeeId) && member.employeeId! > 0
-      && ['SM', 'SALES_MANAGER'].includes(member.roleCode ?? ''))
-    .map(member => [member.employeeId!, member])).values()]
+  const eligibleMembers = selectSalesManagers(members)
     .sort((a, b) => (a.employeeName ?? '').localeCompare(b.employeeName ?? ''));
   const memberById = new Map(eligibleMembers.map(member => [member.employeeId!, member.employeeId!]));
   const memberByCode = new Map(eligibleMembers

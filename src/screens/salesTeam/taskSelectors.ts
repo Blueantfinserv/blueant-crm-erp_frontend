@@ -2,7 +2,7 @@ import type { TeamPendingTask, TeamProspect } from '../../api/meeting';
 import { isHiddenCompletedLead, isRemovedLead } from '../../modules/salesManager/tasks/taskMeetingSelectors';
 import { isOverdueTaskDate } from '../../modules/salesManager/tasks/overdueTasks';
 
-export type TeamTaskMode = 'all' | 'today' | 'pending' | 'overdue' | 'week';
+export type TeamTaskMode = 'all' | 'today' | 'pending' | 'overdue' | 'week' | 'metLastWeek' | 'notMet2' | 'notMet4';
 export const teamCalendarDate = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(now);
@@ -22,7 +22,7 @@ export function teamTaskBuckets(prospects: readonly TeamProspect[], now = new Da
   const lastWeek = previousTeamWeek(today);
   // Existing SM helper uses local calendar components. Anchor it to the IST day.
   const calendarNow = new Date(`${today}T12:00:00`);
-  const result: { all: TeamProspect[]; today: TeamPendingTask[]; pending: TeamPendingTask[]; overdue: TeamPendingTask[]; week: TeamProspect[] } = { all: [], today: [], pending: [], overdue: [], week: [] };
+  const result: { all: TeamProspect[]; today: TeamPendingTask[]; pending: TeamPendingTask[]; overdue: TeamPendingTask[]; week: TeamProspect[]; metLastWeek: TeamProspect[] } = { all: [], today: [], pending: [], overdue: [], week: [], metLastWeek: [] };
   const seen = new Set<string>();
   for (const prospect of prospects) {
     const key = teamProspectKey(prospect);
@@ -37,7 +37,8 @@ export function teamTaskBuckets(prospects: readonly TeamProspect[], now = new Da
     const conducted = typeof prospect.meetingConducted === 'string'
       ? prospect.meetingConducted.trim().toUpperCase() === 'CONDUCTED'
       : typeof prospect.completedMeetingsCount === 'number' && prospect.completedMeetingsCount > 0;
-    if (!(updated && updated >= lastWeek.start && updated <= lastWeek.end && conducted)) result.week.push(prospect);
+    if (updated && updated >= lastWeek.start && updated <= lastWeek.end && conducted) result.metLastWeek.push(prospect);
+    else result.week.push(prospect);
     // Match SM: only SCHEDULED, non-intro meetings replace the standalone lead task.
     const active = prospect.activeMeetingStatus === 'SCHEDULED'
       && Boolean(prospect.activeMeetingCode || prospect.activeMeetingId)

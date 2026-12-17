@@ -57,3 +57,23 @@ test('Clients Made count/list requests use conversion endpoint, hierarchy and da
  new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
  const filter={fromDate:'2026-12-14',toDate:'2026-12-16',keyword:'Client',smEmployeeId:12};await out.meetingApi.getTeamConversions(filter,2,50,controller.signal);assert.ok(calls[0].url.endsWith('/v1/meetings/dashboard/conversions?page=2&size=50'));assert.deepEqual(JSON.parse(calls[0].init.body),{...filter,smOnly:true});assert.equal(calls[0].init.signal,controller.signal);
 });
+
+test('initial SM_TL dashboard requests omit both individual manager and team-leader IDs',async()=>{
+ const out={},calls=[];const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,
+  async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalElements:0,totalPages:0}})};});
+ const range={fromDate:'2026-12-14',toDate:'2026-12-16'};
+ await out.meetingApi.getSalesTeamMembers();
+ await out.meetingApi.getTeamProspects({},0,100);
+ await out.meetingApi.getTeamConductedMeetings(range,0,100);
+ assert.deepEqual(JSON.parse(calls[0].init.body),{});
+ assert.deepEqual(JSON.parse(calls[1].init.body),{bucket:'ALL',smOnly:true});
+ assert.deepEqual(JSON.parse(calls[2].init.body),{
+  ...range,smOnly:true,meetingStatuses:['COMPLETED'],meetingConducted:['CONDUCTED'],meetingModes:['PHYSICAL','VIRTUAL/ONLINE','PHONE'],
+ });
+ for(const {init} of calls){
+  const body=JSON.parse(init.body);
+  assert.ok(!Object.hasOwn(body,'smEmployeeId'));
+  assert.ok(!Object.hasOwn(body,'smTlEmployeeId'));
+ }
+});

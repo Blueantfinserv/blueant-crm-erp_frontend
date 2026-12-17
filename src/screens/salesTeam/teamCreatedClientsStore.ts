@@ -5,6 +5,7 @@ import type { LeadResponse } from '../../types/lead';
 import type { PageResponse, MeetingSummary } from '../../types/meeting';
 import { getWeeklyTrendRange } from '../../modules/salesManager/dashboard/meetingTrends';
 import { buildTeamCreatedClients, teamClientStatuses } from './clientCreatedSelectors';
+import { selectSalesManagers } from './teamMemberSelectors';
 
 export type TeamCreatedClientsSnapshot = { identity: string; records: TeamConversion[] | null; members: SalesHierarchyMember[]; loading: boolean; error: string | null };
 const empty = (identity: string): TeamCreatedClientsSnapshot => ({ identity, records: null, members: [], loading: false, error: null });
@@ -40,8 +41,7 @@ export function loadTeamCreatedClients(identity: string, day: string, force = fa
       const memberResponse = await meetingApi.getSalesTeamMembers(controller.signal);
       if (!current()) return;
       if (!Array.isArray(memberResponse.data)) throw new Error('Team members could not load.');
-      const members = [...new Map(memberResponse.data.filter(member => Number.isSafeInteger(member.employeeId) && member.employeeId! > 0
-        && ['SM', 'SALES_MANAGER'].includes(member.roleCode ?? '')).map(member => [member.employeeId, member])).values()];
+      const members = selectSalesManagers(memberResponse.data);
       const leadsPromise = (async () => {
         const leads: LeadResponse[] = [], jobs: (() => Promise<void>)[] = [];
         for (const member of members) for (const leadStatus of teamClientStatuses) jobs.push(async () => {

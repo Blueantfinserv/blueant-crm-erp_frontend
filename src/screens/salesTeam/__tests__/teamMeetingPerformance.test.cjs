@@ -91,14 +91,15 @@ test('team scorecard loads every history page before publishing the cumulative c
   };
   const hook = createHookHarness(api);
   const prospects = [{ leadId: 1, assignmentDate: '2024-01-03' }];
-  assert.equal(hook.render(81, '2026-12-16', prospects).loading, true);
+  assert.equal(hook.render(701, '2026-12-16', prospects).loading, true);
   const cleanup = hook.effects[0]();
   await new Promise(resolve => setImmediate(resolve));
-  const result = hook.render(81, '2026-12-16', prospects);
+  const result = hook.render(701, '2026-12-16', prospects);
   assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(call => call.page), [0, 1]);
   assert.ok(calls.every(call => call.size === 100));
-  assert.ok(calls.every(call => call.filter.fromDate === '2024-01-03' && call.filter.toDate === '2026-12-16'));
+  assert.ok(calls.every(call => call.filter.fromDate === '2024-01-03' && call.filter.toDate === '2026-12-16'
+    && !Object.hasOwn(call.filter, 'smEmployeeId') && !Object.hasOwn(call.filter, 'smTlEmployeeId')));
   assert.deepEqual(result.meetingCounts, [2, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   assert.deepEqual(result.outsideMeetingCounts, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(result.totalMeetingCount, 101);
@@ -119,10 +120,10 @@ test('team scorecard does not publish partial counts when a history page fails',
   };
   const hook = createHookHarness(api);
   const prospects = [{ leadId: 1, assignmentDate: '2024-01-03' }];
-  hook.render(81, '2026-12-16', prospects);
+  hook.render(701, '2026-12-16', prospects);
   const cleanup = hook.effects[0]();
   await new Promise(resolve => setImmediate(resolve));
-  const result = hook.render(81, '2026-12-16', prospects);
+  const result = hook.render(701, '2026-12-16', prospects);
   assert.equal(result.loading, false);
   assert.match(result.error, /Second page unavailable/);
   assert.ok(result.meetingCounts.every(count => count === null));

@@ -1,3 +1,4 @@
+import { FilterActiveOutline } from '../../components/FilterActiveOutline';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LeadMeetingPerformanceSection } from '../../modules/salesManager/dashboard/components/LeadMeetingPerformanceSection';
@@ -6,6 +7,7 @@ import type { TeamProspect } from '../../api/meeting';
 import type { TeamMeetingPerformanceState } from './useTeamMeetingPerformance';
 
 type Props = {
+  filterActive?: boolean;
   performance: TeamMeetingPerformanceState;
   prospects: readonly TeamProspect[] | null;
   prospectError: string | null;
@@ -13,7 +15,7 @@ type Props = {
   onOpenMeetingCount: (meetingNumber: number) => void;
 };
 
-export function TeamProspectMeetingCount({ performance, prospects, prospectError, onRetryProspects, onOpenMeetingCount }: Props) {
+export function TeamProspectMeetingCount({ performance, prospects, prospectError, onRetryProspects, onOpenMeetingCount, filterActive = false }: Props) {
   const error = performance.error ?? (!prospects ? prospectError : null);
   const loading = performance.loading || (!prospects && !error);
   const showSkeleton = loading && !error;
@@ -58,6 +60,7 @@ export function TeamProspectMeetingCount({ performance, prospects, prospectError
     }} style={styles.retry}>
       <Text style={styles.retryText}>Retry</Text>
     </Pressable> : null}
+    {filterActive ? <FilterActiveOutline /> : null}
   </View>;
 }
 

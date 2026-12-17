@@ -1,0 +1,30 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {loadTs}=require('./loadTs.cjs');
+const {teamDashboardTargets}=loadTs('src/screens/salesTeam/dashboardTargets.ts');
+test('team and selected-SM targets apply the requested per-person formulas and fixed targets',()=>{
+ const team=teamDashboardTargets(5);
+ assert.equal(team.prospects,400);
+ assert.deepEqual(team.meetings,{today:40,thisWeek:200,last4Weeks:800});
+ assert.deepEqual(team.clients,{today:2,thisWeek:10,last4Weeks:40});
+ assert.equal(team.metLastWeek,200);assert.equal(team.week,200);
+ assert.equal(team.notMet2,400);assert.equal(team.notMet4,400);
+ const member=teamDashboardTargets(5,10);
+ assert.equal(member.prospects,80);
+ assert.deepEqual(member.meetings,{today:8,thisWeek:40,last4Weeks:160});
+ assert.equal(member.metLastWeek,40);assert.equal(member.week,40);
+ assert.equal(member.notMet2,80);assert.equal(member.notMet4,80);
+ assert.deepEqual(member.clients,team.clients);
+ const smallerTeam=teamDashboardTargets(3);
+ assert.equal(smallerTeam.metLastWeek,120);assert.equal(smallerTeam.week,120);
+ assert.equal(smallerTeam.notMet2,240);assert.equal(smallerTeam.notMet4,240);
+});
+test('unloaded roster does not masquerade as a zero-person team',()=>{
+ assert.equal(teamDashboardTargets(null).prospects,null);
+ assert.equal(teamDashboardTargets(null).meetings.today,null);
+ assert.equal(teamDashboardTargets(null).metLastWeek,null);
+ assert.equal(teamDashboardTargets(null).notMet2,null);
+ assert.equal(teamDashboardTargets(null).notMet4,null);
+ assert.equal(teamDashboardTargets(null).week,null);
+ assert.equal(teamDashboardTargets(0).prospects,0);
+});

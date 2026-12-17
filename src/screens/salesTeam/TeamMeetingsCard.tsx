@@ -1,3 +1,4 @@
+import { FilterActiveOutline } from '../../components/FilterActiveOutline';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
@@ -5,11 +6,13 @@ import { teamMeetingPeriods, type TeamMeetingPeriod } from './meetingPeriods';
 import { useTeamMeetingCounts, type TeamPeriodMetric } from './useTeamMeetingCounts';
 import type { TeamMeetingPeriodCounts } from './teamTrendSelectors';
 
-export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meetingCounts, onRetryMeetingCounts }: {
+export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meetingCounts, onRetryMeetingCounts, targets, filterActive = false }: {
+  filterActive?: boolean;
   userId: string | number;
   day: string;
   onOpen: (period: TeamMeetingPeriod) => void;
   kind?: TeamPeriodMetric;
+  targets?: Record<TeamMeetingPeriod, number | null>;
   meetingCounts?: TeamMeetingPeriodCounts;
   onRetryMeetingCounts?: () => void;
 }) {
@@ -23,13 +26,14 @@ export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meeti
     <View style={[styles.heading, compact && styles.mobileHeading]}><View style={[styles.icon, clients && styles.clientsIcon, compact && styles.mobileIcon]}><Icon source={clients ? 'account-plus-outline' : 'calendar-check-outline'} size={compact ? 16 : 18} color={accent} /></View><Text numberOfLines={1} style={[styles.title, compact && styles.mobileTitle]}>{clients ? 'Number of Clients Made' : 'Number of Meetings'}</Text></View>
     <View style={styles.periods}>{teamMeetingPeriods.map((period, index) => {
       const count = counts[period.id];
-      return <Pressable key={period.id} accessibilityRole="button" accessibilityLabel={`${period.label} ${clients ? 'clients made' : 'conducted meetings'}${count.value !== null ? `: ${count.value}` : ''}`} onPress={count.error && count.value === null ? retry : () => onOpen(period.id)} style={[styles.period, index < 2 && styles.divider, compact && styles.mobilePeriod]}>
+      return <Pressable key={period.id} accessibilityRole="button" accessibilityLabel={`${period.label} ${clients ? 'clients made' : 'conducted meetings'}${count.value !== null ? `: ${count.value}${targets ? `, target ${targets[period.id] ?? 'unavailable'}` : ''}` : ''}`} onPress={count.error && count.value === null ? retry : () => onOpen(period.id)} style={[styles.period, index < 2 && styles.divider, compact && styles.mobilePeriod]}>
         <Text numberOfLines={1} style={[styles.label, compact && styles.mobileLabel]}>{period.label}</Text>
-        {count.value !== null ? <Text style={[styles.value, compact && styles.mobileValue, { color: accent }]}>{count.value.toLocaleString('en-IN')}</Text>
+        {count.value !== null ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.value, compact && styles.mobileValue, { color: accent }]}>{targets ? <>{count.value.toLocaleString('en-IN')}<Text style={[styles.target, compact && styles.mobileTarget]}> / {targets[period.id] === null ? '-' : targets[period.id]!.toLocaleString('en-IN')}</Text></> : count.value.toLocaleString('en-IN')}</Text>
           : count.error ? <Text style={[styles.value, compact && styles.mobileValue, { color: accent }]}>Retry</Text>
             : <LoadingSkeleton accessibilityLabel={`Loading ${period.label.toLowerCase()} ${clients ? 'clients made' : 'conducted meetings'}`} style={[styles.valueSkeleton, compact && styles.mobileValueSkeleton]}><SkeletonBlock style={styles.valueSkeletonBlock} /></LoadingSkeleton>}
       </Pressable>;
     })}</View>
+    {filterActive ? <FilterActiveOutline /> : null}
   </View>;
 }
 const styles = StyleSheet.create({
@@ -43,6 +47,8 @@ const styles = StyleSheet.create({
   mobileValueSkeleton: { width: 32, height: 18, marginTop: 0 },
   heading: { marginBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 8 }, icon: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#DFF5E8', alignItems: 'center', justifyContent: 'center' }, title: { fontSize: 15, lineHeight: 18, fontWeight: '800', color: '#142039' },
   periods: { flexDirection: 'row' }, period: { flex: 1, alignItems: 'center', paddingVertical: 3, gap: 2 }, divider: { borderRightWidth: 1, borderRightColor: '#D8E8E1' }, label: { fontSize: 11, lineHeight: 14, color: '#526A80', fontWeight: '600' }, value: { color: '#0DAD45', fontWeight: '900', fontSize: 22, lineHeight: 26 },
+  target: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#64748B' },
+  mobileTarget: { fontSize: 9, lineHeight: 12 },
   valueSkeleton: { width: 42, height: 22, marginTop: 4 },
   valueSkeletonBlock: { width: '100%', height: '100%' },
 });

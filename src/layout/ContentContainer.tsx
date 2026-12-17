@@ -16,6 +16,8 @@ export function ContentContainer({ children, collapsed = false, paddingHorizonta
 const styles = StyleSheet.create({
   shell: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 0,
     padding: 20,
     backgroundColor: theme.colors.background,
   },

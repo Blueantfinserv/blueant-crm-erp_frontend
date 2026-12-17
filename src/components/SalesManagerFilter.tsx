@@ -3,12 +3,12 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensio
 import { Icon } from 'react-native-paper';
 import type { SalesHierarchyMember } from '../api/meeting';
 
-export function SalesManagerFilter({ members, value, onChange }: { members: SalesHierarchyMember[]; value: string; onChange: (value: string) => void }) {
+export function SalesManagerFilter({ members, value, onChange, allLabel = 'All Sales Managers' }: { allLabel?: string; members: SalesHierarchyMember[]; value: string; onChange: (value: string) => void }) {
   const anchor = useRef<View>(null);
   const { width, height } = useWindowDimensions();
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const selected = members.find(member => String(member.employeeId) === value);
-  const options = [{ id: '', label: 'All Sales Managers' }, ...members.map(member => ({ id: String(member.employeeId), label: member.employeeName || member.employeeCode || String(member.employeeId) }))];
+  const options = [{ id: '', label: allLabel }, ...members.map(member => ({ id: String(member.employeeId), label: member.employeeName || member.employeeCode || String(member.employeeId) }))];
   const close = () => setPosition(null);
   const open = () => anchor.current?.measureInWindow((x, y, w, h) => {
     const popupWidth = Math.min(Math.max(w, 250), width - 24);
@@ -16,7 +16,7 @@ export function SalesManagerFilter({ members, value, onChange }: { members: Sale
   });
   return <View ref={anchor} collapsable={false} style={styles.anchor}>
     <Pressable accessibilityRole="button" accessibilityLabel="Filter by sales manager" accessibilityState={{ expanded: !!position }} onPress={open} style={[styles.trigger, !!value && styles.activeTrigger]}>
-      <Icon source="account-filter-outline" size={18} color="#15944A" /><Text numberOfLines={1} style={styles.label}>{selected?.employeeName || selected?.employeeCode || 'All Sales Managers'}</Text><Icon source={position ? 'chevron-up' : 'chevron-down'} size={19} color="#58718D" />
+      <Icon source="account-filter-outline" size={18} color="#15944A" /><Text numberOfLines={1} style={styles.label}>{selected?.employeeName || selected?.employeeCode || allLabel}</Text><Icon source={position ? 'chevron-up' : 'chevron-down'} size={19} color="#58718D" />
     </Pressable>
     <Modal transparent visible={!!position} animationType="none" onRequestClose={close}>
       <View style={styles.overlay}>

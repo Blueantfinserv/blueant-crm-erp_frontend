@@ -7,7 +7,7 @@ let snapshot: TeamProspectSnapshot = { scope: '', prospects: null, loading: fals
 let request: { scope: string; controller: AbortController; promise: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 const publish = (value: TeamProspectSnapshot) => { snapshot = value; listeners.forEach(listener => listener()); };
-export const teamProspectScope = (userId: string | number | undefined) => `${SecureStorageService.getSessionScope()}:${userId}`;
+export const teamProspectScope = (userId: string | number | undefined) => `${SecureStorageService.getSessionScope()}:${userId}:team-scope`;
 export function getTeamProspects(scope: string): TeamProspectSnapshot {
   return snapshot.scope === scope ? snapshot : { scope, prospects: null, loading: false, error: null };
 }

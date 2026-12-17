@@ -32,6 +32,7 @@ const { TeamJoinedLeadsGraph } = loadTs('src/screens/salesTeam/TeamJoinedLeadsGr
     StyleSheet: { create: value => value },
     Text: 'Text',
     View: 'View',
+    ScrollView: 'ScrollView',
   },
   'react-native-paper': { Icon: 'Icon' },
   '../../components/LoadingSkeleton': { LoadingSkeleton: 'LoadingSkeleton', SkeletonBlock: 'SkeletonBlock' },
@@ -76,7 +77,7 @@ test('manager rows are colorful, show joined/active percentages, and open the se
   assert.equal(selected, members[1]);
 });
 
-test('mobile graph content sizes to its rows without flex overflow', () => {
+test('mobile graph keeps a bounded viewport with internal scrolling', () => {
   const tree = TeamJoinedLeadsGraph({
     data: [{ employeeId: 10, employeeName: 'SM A', activeLeadCount: 20, joinedLeadCount: 5 }],
     loading: false,
@@ -84,11 +85,13 @@ test('mobile graph content sizes to its rows without flex overflow', () => {
     mobile: true,
   });
   const all = nodes(tree);
-  assert.ok(tree.props.style.some(style => style?.flex === 0));
-  const rows = all.find(node => node.type === 'View' && Array.isArray(node.props.style)
-    && node.props.style.some(style => style?.justifyContent === 'flex-start'));
-  assert.ok(rows);
-  assert.ok(rows.props.style.some(style => style?.flex === 0));
+  assert.ok(tree.props.style.some(style => style?.maxHeight === 326));
+  const scroll = all.find(node => node.type === 'ScrollView');
+  assert.ok(scroll);
+  assert.equal(scroll.props.nestedScrollEnabled,true);
+  assert.ok(tree.props.children[0].props.style.some(style=>style?.flexShrink===0));
+  assert.equal(scroll.props.showsVerticalScrollIndicator,true);
+  assert.equal(all.filter(node=>node.type==='Pressable').length,1);
 });
 
 test('joined-lead progress bars animate in a staggered sequence', () => {

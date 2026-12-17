@@ -63,10 +63,14 @@ test('This Week excludes only last-week updated prospects with a conducted indic
     { leadId: 10, lastUpdatedDate: '2026-12-05', completedMeetingsCount: 1, nextFollowupDate: '2026-12-01' },
   ], now);
   assert.deepEqual(ids(result.week), [3, 4, 5, 6, 8, 9, 10]);
+  assert.deepEqual(ids(result.metLastWeek), [1, 2, 7]);
 });
 
 test('80 eligible leads minus 37 last-week updated conducted prospects gives 43 unique This Week tasks', () => {
   const prospects = Array.from({ length: 80 }, (_, index) => ({ leadId: index + 1, completedMeetingsCount: 1, lastUpdatedDate: index < 37 ? '2026-12-10' : '2026-12-05', nextFollowupDate: index % 2 ? '2026-12-20' : '2026-12-01' }));
   const result = teamTaskBuckets([...prospects, prospects[79]], now);
+  assert.equal(result.metLastWeek.length, 37);
+  assert.equal(result.metLastWeek.length + result.week.length, 80);
+  assert.ok(result.metLastWeek.every(record => !ids(result.week).includes(record.leadId)));
   assert.equal(result.all.length, 80); assert.equal(result.week.length, 43); assert.equal(new Set(ids(result.week)).size, 43);
 });

@@ -1,3 +1,6 @@
+import { scopeDashboardRecords } from './salesTeam/dashboardMemberScope';
+import { getTeamMeetingPerformance } from './salesTeam/teamMeetingPerformance';
+import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
@@ -29,7 +32,8 @@ const matchingProspect = (meeting: ConductedMeetingRecord, prospects: readonly T
   || Boolean(meeting.leadCode && prospect.leadCode === meeting.leadCode)
 ));
 
-export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onOpenDetails }: {
+export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onOpenDetails, employeeId }: {
+  employeeId?: number;
   userId?: string | number;
   meetingNumber: number;
   onBack: () => void;
@@ -39,16 +43,21 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
   const performance = useTeamMeetingPerformance(userId, source.day, source.prospects);
   const width = useWindowDimensions().width;
   const isMobile = width < 768;
-  const meetings = performance.meetingsByCount?.[meetingNumber - 1] ?? null;
-  const prospects = useMemo<LeadResponse[]>(() => (source.prospects ?? []).map(prospect => ({
+  const roster = useTeamCreatedClients(userId, source.day, employeeId !== undefined);
+  const scoped = useMemo(() => scopeDashboardRecords(source.prospects, performance.conductedMeetings, null, roster.members, employeeId), [source.prospects, performance.conductedMeetings, roster.members, employeeId]);
+  const scopedCounts = useMemo(() => employeeId === undefined ? performance.meetingsByCount
+    : scoped.meetings && scoped.prospects ? getTeamMeetingPerformance(scoped.meetings, scoped.prospects).meetingsByCount : null,
+    [employeeId, performance.meetingsByCount, scoped]);
+  const meetings = scopedCounts?.[meetingNumber - 1] ?? null;
+  const prospects = useMemo<LeadResponse[]>(() => (scoped.prospects ?? []).map(prospect => ({
     leadId: prospect.leadId,
     leadCode: prospect.leadCode,
     mobileNumber: prospect.mobileNumber,
     leadStatus: prospect.leadStatus,
-  })), [source.prospects]);
+  })), [scoped.prospects]);
   const highlightProspect = useMemo(
-    () => createMeetingProspectHighlighter(prospects, [], Boolean(source.prospects)),
-    [prospects, source.prospects],
+    () => createMeetingProspectHighlighter(prospects, [], Boolean(scoped.prospects)),
+    [prospects, scoped.prospects],
   );
   const rows = useMemo(() => (meetings ?? []).map(meeting => ({
     meeting,
@@ -56,8 +65,8 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
     prospect: source.prospects ? matchingProspect(meeting, source.prospects) : undefined,
   })), [highlightProspect, meetings, source.prospects]);
   const historicalCount = rows.filter(row => row.historyBadge).length;
-  const loading = !source.error && (performance.loading || (!meetings && !performance.error));
-  const error = performance.error ?? (!source.prospects ? source.error : null);
+  const error = (employeeId !== undefined ? roster.error : null) ?? performance.error ?? (!source.prospects ? source.error : null);
+  const loading = !error && (performance.loading || meetings === null);
 
   const openDetails = (meeting: ConductedMeetingRecord, prospect: TeamProspect | undefined, index: number) => {
     onOpenDetails(mapTeamProspectToSalesTask({
@@ -113,7 +122,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
           <Text style={styles.emptyTitle}>Records could not be loaded</Text>
           <Text style={styles.warning}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => {
-            performance.retry();
+            performance.retry(); if (employeeId !== undefined) void roster.reload();
             if (!source.prospects && source.error) void source.reload();
           }} style={styles.retry}><Text style={styles.retryText}>Retry</Text></Pressable>
         </View>

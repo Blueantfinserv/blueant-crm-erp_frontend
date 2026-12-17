@@ -26,6 +26,16 @@ test('397 prospects load in four requests, at most three concurrent, with atomic
   try { await store.loadTeamProspects('A'); } finally { Date.now = originalNow; }
   assert.equal(calls.length, 4);
 });
+test('team-wide prospect pages do not mistake the team leader user ID for an SM ID', async () => {
+  const calls = [];
+  const store = fixture(async (filter, page, size) => {
+    calls.push(filter);
+    return pageData(page, size, 101);
+  });
+  await store.loadTeamProspects('test-team-session');
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(filter => !Object.hasOwn(filter, 'smEmployeeId') && !Object.hasOwn(filter, 'smTlEmployeeId')));
+});
 test('Server page-size cap is respected and partial failure never publishes incomplete counts', async () => {
   const calls = [];
   const store = fixture(async (_, page, requested) => { calls.push(requested); return pageData(page, 50, 397); });

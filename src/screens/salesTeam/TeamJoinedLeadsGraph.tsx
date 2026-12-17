@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
 import type { TeamJoinedLeadMetric } from './teamJoinedLeadSelectors';
@@ -54,7 +54,7 @@ export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mob
           <SkeletonBlock style={styles.skeletonBar} />
         </View>
       )}</View>
-        : data?.length ? <View style={[styles.rows, mobile && styles.mobileRows]}>{data.map((member, index) => {
+        : data?.length ? <ScrollView nativeID="team-joined-leads-scroll" nestedScrollEnabled showsVerticalScrollIndicator style={styles.memberScroll} contentContainerStyle={[styles.rows, mobile && styles.mobileRows]}>{data.map((member, index) => {
           const colors = memberColors[index % memberColors.length];
           const ratio = member.activeLeadCount > 0
             ? Math.min(100, member.joinedLeadCount / member.activeLeadCount * 100)
@@ -87,21 +87,22 @@ export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mob
             </View>
             <View style={styles.track}><AnimatedLeadProgress ratio={ratio} color={colors.accent} delay={index * 75} /></View>
           </Pressable>;
-        })}</View>
+        })}</ScrollView>
           : <Text style={[styles.empty, mobile && styles.mobileEmpty]}>No Sales Managers found in this team.</Text>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, minWidth: 0 },
-  heading: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 7, borderBottomWidth: 1, borderBottomColor: '#E6ECF5' },
-  mobileContainer: { flex: 0 },
-  mobileHeading: { minHeight: 30, paddingBottom: 6 },
-  headingIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EFF6FF' },
+  container: { flex: 1, minWidth: 0, minHeight: 0, maxHeight: 326, overflow: 'hidden' },
+  heading: { flexShrink: 0, minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 7, borderBottomWidth: 1, borderBottomColor: '#E6ECF5' },
+  mobileContainer: { flex: 1, minHeight: 0 },
+  mobileHeading: { minHeight: 30, paddingBottom: 6, paddingTop: 0 },
+  headingIcon: { flexShrink: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EFF6FF' },
   headingCopy: { flex: 1, minWidth: 0, gap: 1 },
   title: { color: '#10172B', fontSize: 12, lineHeight: 15, fontWeight: '900' },
-  rows: { flex: 1, justifyContent: 'space-evenly', gap: 5, paddingTop: 7 },
-  mobileRows: { flex: 0, justifyContent: 'flex-start', gap: 6 },
+  memberScroll: { flex: 1, minHeight: 0 },
+  rows: { flexGrow: 1, justifyContent: 'space-between', gap: 5, paddingTop: 7, paddingBottom: 0 },
+  mobileRows: { flexGrow: 0, justifyContent: 'flex-start', gap: 6 },
   row: { gap: 5, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderRadius: 10 },
   rowPressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   rowHeading: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -12,6 +12,7 @@ export function matchesConductedMeetingDateRange(value: string | undefined, from
 }
 
 export type ConductedMeetingRecord = {
+  assignedEmployeeId?: number;
   id?: number;
   meetingCode?: string;
   meetingNumber?: number;
