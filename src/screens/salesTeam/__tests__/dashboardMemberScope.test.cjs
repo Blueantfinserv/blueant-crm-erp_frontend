@@ -18,8 +18,8 @@ test('dashboard selection scopes prospects, historical meetings and clients by I
  assert.deepEqual(scoped.meetings.map(x=>x.meetingCode),['A','HISTORY']);
  assert.deepEqual(scoped.clients.map(x=>x.leadId),[4]);
  const performance=getTeamMeetingPerformance(scoped.meetings,scoped.prospects);
- assert.equal(performance.totalMeetingCount,2);
- assert.equal(performance.meetingsByCount[0].length,2);
+ assert.equal(performance.totalMeetingCount,1);
+ assert.equal(performance.meetingsByCount[0].length,1);
  const trends=buildTeamWeeklyTrends(scoped.meetings,scoped.clients,new Date(2026,11,16,12));
  assert.equal(trends.meetings.points.reduce((n,x)=>n+x.count,0),2);
  assert.equal(trends.clients.points.reduce((n,x)=>n+x.count,0),1);

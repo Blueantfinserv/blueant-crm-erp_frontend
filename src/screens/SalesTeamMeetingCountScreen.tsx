@@ -7,7 +7,7 @@ import { Icon } from 'react-native-paper';
 import type { TeamProspect } from '../api/meeting';
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 import type { LeadResponse } from '../types/lead';
-import { createMeetingProspectHighlighter } from '../modules/salesManager/dashboard/components/meetingProspectHighlight';
+import { createMeetingProspectHighlighter, filterActiveProspectMeetings } from '../modules/salesManager/dashboard/components/meetingProspectHighlight';
 import type { ConductedMeetingRecord } from '../modules/salesManager/dashboard/components/conductedMeetingList';
 import { mapTeamProspectToSalesTask } from './salesTeam/taskMapper';
 import { useTeamProspects } from './salesTeam/useTeamProspects';
@@ -32,7 +32,8 @@ const matchingProspect = (meeting: ConductedMeetingRecord, prospects: readonly T
   || Boolean(meeting.leadCode && prospect.leadCode === meeting.leadCode)
 ));
 
-export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onOpenDetails, employeeId }: {
+export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onOpenDetails, employeeId, meetingCountMode = 'atLeast' }: {
+  meetingCountMode?: 'atLeast' | 'exact';
   employeeId?: number;
   userId?: string | number;
   meetingNumber: number;
@@ -45,16 +46,17 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
   const isMobile = width < 768;
   const roster = useTeamCreatedClients(userId, source.day, employeeId !== undefined);
   const scoped = useMemo(() => scopeDashboardRecords(source.prospects, performance.conductedMeetings, null, roster.members, employeeId), [source.prospects, performance.conductedMeetings, roster.members, employeeId]);
-  const scopedCounts = useMemo(() => employeeId === undefined ? performance.meetingsByCount
-    : scoped.meetings && scoped.prospects ? getTeamMeetingPerformance(scoped.meetings, scoped.prospects).meetingsByCount : null,
-    [employeeId, performance.meetingsByCount, scoped]);
-  const meetings = scopedCounts?.[meetingNumber - 1] ?? null;
+  const scopedCounts = useMemo(() => employeeId === undefined ? (meetingCountMode === 'exact' ? performance.exactMeetingsByCount : performance.meetingsByCount)
+    : scoped.meetings && scoped.prospects ? getTeamMeetingPerformance(scoped.meetings, scoped.prospects)[meetingCountMode === 'exact' ? 'exactMeetingsByCount' : 'meetingsByCount'] : null,
+    [employeeId, meetingCountMode, performance.exactMeetingsByCount, performance.meetingsByCount, scoped]);
+  const meetingCandidates = scopedCounts?.[meetingNumber - 1] ?? null;
   const prospects = useMemo<LeadResponse[]>(() => (scoped.prospects ?? []).map(prospect => ({
     leadId: prospect.leadId,
     leadCode: prospect.leadCode,
     mobileNumber: prospect.mobileNumber,
     leadStatus: prospect.leadStatus,
   })), [scoped.prospects]);
+  const meetings = useMemo(() => meetingCandidates && scoped.prospects ? filterActiveProspectMeetings(meetingCandidates, prospects) : null, [meetingCandidates, scoped.prospects, prospects]);
   const highlightProspect = useMemo(
     () => createMeetingProspectHighlighter(prospects, [], Boolean(scoped.prospects)),
     [prospects, scoped.prospects],
@@ -134,7 +136,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
             ListEmptyComponent={<View style={styles.emptyState}>
               <Icon source="clipboard-text-outline" size={30} color="#94A3B8" />
               <Text style={styles.emptyTitle}>No records found</Text>
-              <Text style={styles.muted}>No leads have at least {meetingNumber} verified, conducted meetings.</Text>
+              <Text style={styles.muted}>No leads have {meetingCountMode === 'exact' ? 'exactly' : 'at least'} {meetingNumber} verified, conducted meetings.</Text>
             </View>}
             renderItem={({ item, index }) => {
               const color = rowColors[index % rowColors.length];
@@ -153,7 +155,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
                     <Icon source="history" size={12} color="#A16207" />
                     <Text style={styles.historyBadgeText}>{item.historyBadge.label}</Text>
                   </View> : null}
-                  <Text style={styles.secondaryText}>At least {meetingNumber} meetings conducted</Text>
+                  <Text style={styles.secondaryText}>{meetingCountMode === 'exact' ? 'Exactly' : 'At least'} {meetingNumber} meetings conducted</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"

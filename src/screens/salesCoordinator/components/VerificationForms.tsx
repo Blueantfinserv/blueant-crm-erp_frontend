@@ -1,3 +1,4 @@
+import { NotVerifyButton } from './NotVerifyButton';
 import { ClientVerificationWorkspace } from './ClientVerificationWorkspace';
 import { MobileDetailSection } from './MobileDetailSection';
 import { Picker } from '@react-native-picker/picker';
@@ -56,9 +57,9 @@ export const verificationPopupCss = `
 #blueant-verification-fields input { min-width: 0; height: 40px !important; box-sizing: border-box; }
 `;
 
-export function LeadVerificationPopup({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose }: {
+export function LeadVerificationPopup({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject }: {
   meeting: MeetingResponse; form: VerificationForm; setForm: React.Dispatch<React.SetStateAction<VerificationForm>>;
-  submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void;
+  submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void; onReject?: (reason: string) => Promise<void>;
 }) {
   const { width, height } = useWindowDimensions();
   // Browser zoom viewport ko chhota karta hai. Isliye layout sirf real mobile width par stack hota hai.
@@ -76,7 +77,7 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
       <Details meeting={meeting} visitOnly={visitOnly} presentation="summary" hideMeetingDate />
       <View style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: 14, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</View>
     </ScrollView>
-    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View>
+    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
   </View>;
   return <Container nativeID="blueant-verification-popup" style={scrollable ? popupStyles.scroll : popupStyles.layout} {...(scrollable ? { contentContainerStyle: [popupStyles.layout, stacked && popupStyles.stacked], keyboardShouldPersistTaps: 'handled' as const } : {})}>
     {Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}
@@ -101,14 +102,14 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
           {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
         </View>
         <View style={popupStyles.footer}>
-          <View style={popupStyles.submitWrap}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View>
+          <View style={popupStyles.submitWrap}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
         </View>
       </View>
     </View>
   </Container>;
 }
 
-export function ClientVerificationFields({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose }: { onClose?: () => void; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void }) {
+export function ClientVerificationFields({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject }: { onClose?: () => void; onReject?: (reason: string) => Promise<void>; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void }) {
   const { isDark } = useAppTheme();
   const compact = useWindowDimensions().width < (onClose ? 1000 : POPUP_STACK_WIDTH);
   const notConducted = isNotConductedMeeting(meeting);
@@ -187,7 +188,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
       categories={!notConducted ? categories ?? <View style={verificationStyles.investmentPanel}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={styles.help}>Select Yes under Business/Service Request to add categories.</Text></View> : null}
       amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color="#4F46E5" /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
-      footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 3, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flex: compact ? undefined : 1.2, width: compact ? '100%' : undefined }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View></View>}
+      footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 3, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flex: compact ? undefined : 1.2, width: compact ? '100%' : undefined }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View></View></View></View>}
     /></>;
   }
   return <View style={[styles.formSection, verificationStyles.section]}>
@@ -205,7 +206,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
       </>}
     </View>
     {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
-    <SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" />
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View>
   </View>;
 }
 

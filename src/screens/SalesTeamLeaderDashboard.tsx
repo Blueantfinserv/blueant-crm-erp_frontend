@@ -27,7 +27,7 @@ import type { AuthUser } from '../types/auth';
 import { dashboardGreeting, nextGreetingDelay } from '../modules/salesManager/dashboard/greeting';
 import { theme } from '../theme/theme';
 
-export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, onOpenMeetings, onOpenClients, onOpenMeetingCount, onOpenJoinedLeads, initialEmployeeId, onSelectEmployee }: { initialEmployeeId?: number; onSelectEmployee?: (employeeId?: number) => void; user: AuthUser; onOpenProspects: (employeeId?: number) => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>, employeeId?: number) => void; onOpenMeetings: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenClients: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenMeetingCount: (meetingNumber: number, employeeId?: number) => void; onOpenJoinedLeads: (member: TeamJoinedLeadMetric) => void }) {
+export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, onOpenMeetings, onOpenClients, onOpenMeetingCount, onOpenJoinedLeads, initialEmployeeId, onSelectEmployee }: { initialEmployeeId?: number; onSelectEmployee?: (employeeId?: number) => void; user: AuthUser; onOpenProspects: (employeeId?: number) => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>, employeeId?: number) => void; onOpenMeetings: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenClients: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenMeetingCount: (meetingNumber: number, employeeId?: number, mode?: 'atLeast' | 'exact') => void; onOpenJoinedLeads: (member: TeamJoinedLeadMetric) => void }) {
   const source = useTeamProspects(user.id);
   const meetingPerformance = useTeamMeetingPerformance(user.id, source.day, source.prospects);
   const teamClients = useTeamCreatedClients(user.id, source.day);
@@ -40,7 +40,7 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
   const scopedPerformance = useMemo(() => employeeId === undefined ? meetingPerformance : {
     ...meetingPerformance,
     ...(scoped.meetings && scoped.prospects ? getTeamMeetingPerformance(scoped.meetings, scoped.prospects) : {
-      meetingCounts: Array<number | null>(10).fill(null), outsideMeetingCounts: Array<number | null>(10).fill(null), totalMeetingCount: null,
+      exactMeetingCounts: Array<number | null>(10).fill(null), exactMeetingsByCount: null, meetingCounts: Array<number | null>(10).fill(null), outsideMeetingCounts: Array<number | null>(10).fill(null), totalMeetingCount: null,
     }),
     conductedMeetings: scoped.meetings ? [...scoped.meetings] : null,
     error: meetingPerformance.error ?? scopeError,
@@ -155,7 +155,7 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
         <TeamMeetingsCard filterActive={employeeId !== undefined} userId={user.id} day={source.day} kind="clients" onOpen={period => onOpenClients(period, employeeId)} meetingCounts={clientPeriodCounts} targets={targets.clients} onRetryMeetingCounts={() => { void teamClients.reload(); }} />
       </View>
       <View style={[styles.chartFrame, compact && styles.mobileChartFrame, desktop && styles.desktopChartFrame]}>
-        <TeamProspectMeetingCount filterActive={employeeId !== undefined} performance={scopedPerformance} prospects={scoped.prospects} prospectError={source.error} onRetryProspects={() => { if (scopeError) void teamClients.reload(); else void source.reload(); }} onOpenMeetingCount={number => onOpenMeetingCount(number, employeeId)} />
+        <TeamProspectMeetingCount filterActive={employeeId !== undefined} performance={scopedPerformance} prospects={scoped.prospects} prospectError={source.error} onRetryProspects={() => { if (scopeError) void teamClients.reload(); else void source.reload(); }} onOpenMeetingCount={(number, mode) => onOpenMeetingCount(number, employeeId, mode)} />
       </View>
     </View>
   </View>

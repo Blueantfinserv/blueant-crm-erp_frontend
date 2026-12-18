@@ -1,10 +1,12 @@
 import type { TeamProspect } from '../../api/meeting';
 import type { LeadResponse } from '../../types/lead';
-import { getLeadsByCompletedMeetingCounts, mergeConductedMeetings, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
-import { getOutsideProspectMeetingCounts } from '../../modules/salesManager/dashboard/components/meetingProspectHighlight';
+import { getLeadsByCompletedMeetingCounts, getLeadsByExactCompletedMeetingCounts, mergeConductedMeetings, type ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
+import { filterActiveProspectMeetings } from '../../modules/salesManager/dashboard/components/meetingProspectHighlight';
 
 export type TeamMeetingPerformance = {
   meetingCounts: number[];
+  exactMeetingCounts: number[];
+  exactMeetingsByCount: ConductedMeetingRecord[][];
   outsideMeetingCounts: (number | null)[];
   totalMeetingCount: number;
   conductedMeetings: ConductedMeetingRecord[];
@@ -24,11 +26,15 @@ export function getTeamMeetingPerformance(meetings: readonly ConductedMeetingRec
     leadStatus: prospect.leadStatus,
   }));
   const conductedMeetings = mergeConductedMeetings(verifiedMeetings);
-  const meetingsByCount = getLeadsByCompletedMeetingCounts(verifiedMeetings);
+  const activeMeetings = filterActiveProspectMeetings(verifiedMeetings, leads);
+  const meetingsByCount = getLeadsByCompletedMeetingCounts(activeMeetings);
+  const exactMeetingsByCount = getLeadsByExactCompletedMeetingCounts(activeMeetings);
   return {
+    exactMeetingsByCount,
+    exactMeetingCounts: exactMeetingsByCount.map(rows => rows.length),
     meetingCounts: meetingsByCount.map(matches => matches.length),
-    outsideMeetingCounts: getOutsideProspectMeetingCounts(verifiedMeetings, leads, [], true),
-    totalMeetingCount: conductedMeetings.length,
+    outsideMeetingCounts: Array<number>(10).fill(0),
+    totalMeetingCount: mergeConductedMeetings(activeMeetings).length,
     conductedMeetings,
     meetingsByCount,
   };

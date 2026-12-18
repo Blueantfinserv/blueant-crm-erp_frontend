@@ -128,6 +128,8 @@ export function useTeamMeetingPerformance(userId: string | number | undefined, d
 
   const isCurrent = snapshot.identity === identity;
   return {
+    exactMeetingCounts: isCurrent ? snapshot.performance?.exactMeetingCounts ?? emptyCounts() : emptyCounts(),
+    exactMeetingsByCount: isCurrent ? snapshot.performance?.exactMeetingsByCount ?? null : null,
     meetingCounts: isCurrent ? snapshot.performance?.meetingCounts ?? emptyCounts() : emptyCounts(),
     outsideMeetingCounts: isCurrent ? snapshot.performance?.outsideMeetingCounts ?? emptyCounts() : emptyCounts(),
     totalMeetingCount: isCurrent ? snapshot.performance?.totalMeetingCount ?? null : null,

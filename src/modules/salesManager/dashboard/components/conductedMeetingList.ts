@@ -177,6 +177,14 @@ export const getCompletedMeetingCounts = (
   maxMeetingCount = 10,
 ) => getLeadsByCompletedMeetingCounts(verifiedMeetings, maxMeetingCount).map(meetings => meetings.length);
 
+export const getLeadsByExactCompletedMeetingCounts = (meetings: readonly ConductedMeetingRecord[], maxMeetingCount = 10) => {
+  const cumulative = getLeadsByCompletedMeetingCounts(meetings, maxMeetingCount + 1);
+  return cumulative.slice(0, maxMeetingCount).map((rows, index) => {
+    const next = new Set(cumulative[index + 1].map(leadIdentity));
+    return rows.filter(row => !next.has(leadIdentity(row)));
+  });
+};
+
 export const getClientsByConductedMeetingCount = (records: readonly ConductedMeetingRecord[], count: number) => {
   const groups = new Map<string, ConductedMeetingRecord[]>();
   mergeConductedMeetings([...records]).forEach(meeting => {

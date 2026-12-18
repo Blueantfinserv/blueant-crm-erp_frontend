@@ -38,3 +38,9 @@ export function getOutsideProspectMeetingCounts(verifiedMeetings: readonly Condu
   return Array.from({ length: maxMeetingCount }, (_, index) =>
     getLeadsByCompletedMeetingCount(verifiedMeetings, index + 1).filter(meeting => highlight(meeting)).length);
 }
+
+/** Graphs and their drilldowns include only leads still in the active prospect roster. */
+export function filterActiveProspectMeetings<T extends ConductedMeetingRecord>(meetings: readonly T[], leads: readonly LeadResponse[]): T[] {
+  const outside = createMeetingProspectHighlighter(leads, [], true);
+  return meetings.filter(meeting => !outside(meeting));
+}

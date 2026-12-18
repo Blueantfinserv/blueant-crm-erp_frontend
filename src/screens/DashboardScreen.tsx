@@ -36,8 +36,8 @@ import { ConversionPerformanceSection } from '../modules/salesManager/dashboard/
 import { conversionPerformanceData } from '../modules/salesManager/dashboard/mock/conversionPerformanceData';
 import { FrontendExperience, isSalesWorkspaceExperience } from '../navigation/roleExperience';
 import { meetingService } from '../services/MeetingService';
-import { getCompletedMeetingCounts, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
-import { getOutsideProspectMeetingCounts } from '../modules/salesManager/dashboard/components/meetingProspectHighlight';
+import { getCompletedMeetingCounts, getLeadsByExactCompletedMeetingCounts, isConductedMeeting, mergeConductedMeetings } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { filterActiveProspectMeetings } from '../modules/salesManager/dashboard/components/meetingProspectHighlight';
 import { getClientConversionDate } from '../modules/salesManager/dashboard/components/clientConversionDate';
 import { leadSearchService } from '../services/LeadSearchService';
 import { clientCreatedService } from '../services/ClientCreatedService';
@@ -308,6 +308,7 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
         { label: 'This Week', value: '-', period: 'thisWeek' as DashboardListPeriod },
         { label: 'Last Month', value: '-', period: 'lastMonth' as DashboardListPeriod },
       ],
+      exactMeetingCounts: Array<number | null>(10).fill(null),
       meetingCounts: Array<number | null>(10).fill(null),
       outsideMeetingCounts: Array<number | null>(10).fill(null),
       totalMeetingCount: null,
@@ -349,6 +350,8 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
       && clientCreatedState.leads.length === 0;
     const waitingForMeetings = (meetingState.isLoading || meetingState.error !== null)
       && !meetingState.timestamp && verifiedMeetings.length === 0;
+    const graphReady = !waitingForMeetings && Boolean(leadState.timestamp) && !leadState.isLoading && !leadState.error;
+    const activeGraphMeetings = graphReady ? filterActiveProspectMeetings(verifiedMeetings, leadState.leads) : [];
 
     return {
       clientMetrics: [
@@ -361,14 +364,12 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
         { label: 'This Week', value: waitingForMeetings ? '—' : meetings.week, target: 40, period: 'thisWeek' as DashboardListPeriod },
         { label: 'Last Month', value: waitingForMeetings ? '—' : meetings.lastMonth, target: 160, period: 'lastMonth' as DashboardListPeriod },
       ],
-      meetingCounts: waitingForMeetings ? Array<number | null>(10).fill(null)
-        : getCompletedMeetingCounts(verifiedMeetings),
-      outsideMeetingCounts: getOutsideProspectMeetingCounts(verifiedMeetings, leadState.leads, meetingState.meetings,
-        !waitingForMeetings && Boolean(leadState.timestamp) && !leadState.isLoading && !leadState.error),
-      totalMeetingCount: waitingForMeetings || (meetingState.isLoading && verifiedMeetings.length === 0)
-        ? null : mergeConductedMeetings(verifiedMeetings).length,
+      exactMeetingCounts: !graphReady ? Array<number | null>(10).fill(null) : getLeadsByExactCompletedMeetingCounts(activeGraphMeetings).map(rows => rows.length),
+      meetingCounts: !graphReady ? Array<number | null>(10).fill(null)
+        : getCompletedMeetingCounts(activeGraphMeetings),
+      totalMeetingCount: !graphReady ? null : mergeConductedMeetings(activeGraphMeetings).length,
       clientError: clientCreatedState.error,
-      meetingError: meetingState.error,
+      meetingError: meetingState.error ?? (!graphReady ? leadState.error : null),
     };
   }, [clientCreatedState, leadState, meetingState, isLayoutOnlyDashboard]);
 
@@ -418,8 +419,8 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
                     cycleError={isLayoutOnlyDashboard ? clientConducted.cycleError : null}
                     clientMetrics={isLayoutOnlyDashboard ? createdClients.metrics : leadMeetingPerformance.clientMetrics}
                     meetingMetrics={isLayoutOnlyDashboard ? clientConducted.metrics.map((metric, index) => ({ ...metric, target: meetingTargets(role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR')[index] })) : leadMeetingPerformance.meetingMetrics}
+                    exactMeetingCounts={isLayoutOnlyDashboard ? undefined : leadMeetingPerformance.exactMeetingCounts}
                     meetingCounts={isLayoutOnlyDashboard ? clientConducted.meetingCounts : leadMeetingPerformance.meetingCounts}
-                    outsideMeetingCounts={isLayoutOnlyDashboard ? undefined : leadMeetingPerformance.outsideMeetingCounts}
                     totalMeetingCount={isLayoutOnlyDashboard ? clientConducted.totalMeetingCount : leadMeetingPerformance.totalMeetingCount}
                     meetingEntityLabel={isLayoutOnlyDashboard ? 'clients' : 'leads'}
                     businessGeneratedLayout={isLayoutOnlyDashboard}

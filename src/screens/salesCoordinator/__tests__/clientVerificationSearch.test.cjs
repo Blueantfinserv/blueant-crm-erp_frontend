@@ -4,12 +4,12 @@ const fs = require('node:fs'), ts = require('typescript');
 const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const exported = {}; new Function('exports', output)(exported);
 
-function renderAssignedFilter(openFilter, query = '', { verified = true, records, filters = {} } = {}) {
+function renderAssignedFilter(openFilter, query = '', { verified = true, records, filters = {}, directoryNames = [] } = {}) {
   const constants = {};
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
   let stateIndex = 0;
   const imports = name => {
-    if (name === 'react') return { memo: value => value, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => [stateIndex++ === 0 ? openFilter : stateIndex === 3 ? query : value, () => {}] };
+    if (name === 'react') return { memo: value => value, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => { const index = stateIndex++; return [index === 0 ? openFilter : index === 2 ? query : index === 3 ? directoryNames : value, () => {}]; } };
     if (name === 'react/jsx-runtime') return require(name);
     if (name === 'react-native') return { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', TextInput: 'Input', View: 'View', useWindowDimensions: () => ({ width: 1400 }) };
     if (name.endsWith('/coordinatorConstants')) return constants;
@@ -26,7 +26,15 @@ function renderAssignedFilter(openFilter, query = '', { verified = true, records
 
 test('Verified Assigned To includes existing SC names even when the current page contains only SM records', () => {
   const text = renderAssignedFilter('employeeName');
-  assert.ok(text.includes('Divya Gupta')); assert.ok(text.includes('Monika Soni')); assert.ok(text.includes('Rajat'));
+  assert.ok(text.includes('Divya Gupta')); assert.ok(!text.includes('Monika Soni')); assert.ok(text.includes('Rajat'));
+});
+
+test('Verified Assigned To excludes Monika Soni from directory, record and typed options', () => {
+  const records = [{ clientName: 'Client', employeeName: 'Monika Soni', employeeRole: 'SC' }];
+  for (const query of ['', 'Monika', 'Monika Soni']) {
+    const text = renderAssignedFilter('employeeName', query, { records, directoryNames: ['Monika Soni'] });
+    assert.ok(!text.includes('Monika Soni'));
+  }
 });
 
 test('Today Assigned To only includes names present in pending meetings', () => {

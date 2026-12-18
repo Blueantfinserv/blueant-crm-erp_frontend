@@ -214,19 +214,19 @@ test('custom date retains older conducted records and filters without reloading 
   assert.match(source, /if \(period === 'custom'\) return matchesConductedMeetingDateRange\(item.dateValue, customRange.from, customRange.to\)/);
   assert.match(source, /setCustomRange\(draftRange\); setPeriod\('custom'\); setCalendarOpen\(false\)/);
   assert.match(source, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
-  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingStatusCategory, showRemovedLeads, userId\]\)/);
+  assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingCountMode, meetingStatusCategory, showRemovedLeads, userId\]\)/);
 });
 
-test('conducted rows and meeting-number lists use history instead of scheduled badges', () => {
+test('meeting-number graphs and lists use active-prospect history instead of scheduled badges', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.match(source, /\.\.\.meetingService.getPendingVerificationMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getVerifiedMeetings\(\)/);
   assert.match(source, /\.\.\.meetingService.getConductedMeetingSource\(\)/);
   assert.match(source, /mergeConductedMeetings\(prospectMeetings, clientMeetings\)/);
   assert.match(source, /filterConductedMeetingsForEmployee\([\s\S]*flatMap\(\(\{ history \}\) => history\)[\s\S]*employeeCode/);
-  assert.match(source, /list\.id === 'meeting-number-list'[\s\S]*?const verifiedMeetings = meetingService\.getVerifiedMeetings\(\)[\s\S]*?getLeadsByCompletedMeetingCount\(verifiedMeetings, meetingNumber\)/);
+  assert.match(source, /list\.id === 'meeting-number-list'[\s\S]*?const verifiedMeetings = meetingService\.getVerifiedMeetings\(\)[\s\S]*?getLeadsByCompletedMeetingCount\(filterActiveProspectMeetings\(verifiedMeetings, leads\), meetingNumber\)/);
   const dashboard = fs.readFileSync(path.resolve('src/screens/DashboardScreen.tsx'), 'utf8');
-  assert.match(dashboard, /getCompletedMeetingCounts\(verifiedMeetings\)/);
+  assert.match(dashboard, /getCompletedMeetingCounts\(activeGraphMeetings\)/);
   assert.doesNotMatch(dashboard, /getCompletedMeetingCountsFromScheduledMeetings/);
   assert.match(source, /loadClientTaskQueue\(/);
   assert.match(source, /clientHistoryService\.getSnapshot\(code\)\.history/);

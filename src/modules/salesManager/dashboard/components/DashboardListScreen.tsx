@@ -14,10 +14,10 @@ import { clientCreatedService } from '../../../../services/ClientCreatedService'
 import { clientHistoryService } from '../../../../services/ClientHistoryService';
 import type { ClientMeetingResponse,ClientWorkFollowResponse } from '../../../../types/crm';
 import { getCachedClientTaskClients,loadClientTaskQueue } from '../../tasks/clientTaskData';
-import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByCompletedMeetingCount } from './conductedMeetingList';
+import { filterConductedMeetingsForEmployee,getConductedMeetingPeriod,mergeConductedMeetings,toConductedMeetingListItem,matchesConductedMeetingDateRange,getLeadsByCompletedMeetingCount, getLeadsByExactCompletedMeetingCounts } from './conductedMeetingList';
 import { isRemovedLead } from '../../tasks/taskMeetingSelectors';
 import { getClientsByConductedMeetingCount } from './conductedMeetingList';
-import { createMeetingProspectHighlighter } from './meetingProspectHighlight';
+import { createMeetingProspectHighlighter, filterActiveProspectMeetings } from './meetingProspectHighlight';
 import { getClientConversionDate } from './clientConversionDate';
 import { buildMeetingStatusLeadGroups } from '../meetingTrends';
 import type { MeetingStatusCategory } from '../meetingTrends';
@@ -30,6 +30,7 @@ type Props = {
   includeClientMeetings?: boolean;
   initialPeriod?: DashboardListPeriod;
   meetingNumber?: number;
+  meetingCountMode?: 'atLeast' | 'exact';
   meetingStatusCategory?: MeetingStatusCategory;
   onBack: () => void;
   onOpenDetails?: (task: SalesTask) => void;
@@ -99,7 +100,7 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
+export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingCountMode = 'atLeast', meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
@@ -190,7 +191,9 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
         const verifiedMeetings = meetingService.getVerifiedMeetings();
         const completedMeetingCount = meetingNumber ?? 0;
         const matchingMeetings = meetingNumber
-          ? getLeadsByCompletedMeetingCount(verifiedMeetings, meetingNumber)
+          ? meetingCountMode === 'exact'
+            ? getLeadsByExactCompletedMeetingCounts(filterActiveProspectMeetings(verifiedMeetings, leads), meetingNumber)[meetingNumber - 1]
+            : getLeadsByCompletedMeetingCount(filterActiveProspectMeetings(verifiedMeetings, leads), meetingNumber)
           : [];
         setLiveLeadItems(matchingMeetings.map((meeting) => {
           const date = toCalendarDate(meeting.meetingDate);
@@ -205,7 +208,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             date ? dateFormatter.format(date) : 'Date unavailable',
             matchingLead?.clientName,
           );
-          return { ...item, historyBadge: highlightProspect(meeting), secondaryText: `At least ${completedMeetingCount} meetings conducted`, detailsTask: mapMeetingToSalesTask(meeting as MeetingResponse, 0, matchingLead) };
+          return { ...item, historyBadge: highlightProspect(meeting), secondaryText: `${meetingCountMode === 'exact' ? 'Exactly' : 'At least'} ${completedMeetingCount} meetings conducted`, detailsTask: mapMeetingToSalesTask(meeting as MeetingResponse, 0, matchingLead) };
         }));
         }
       } else {
@@ -341,7 +344,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
       unsubscribeCreatedClients();
       unsubscribeClientHistory();
     };
-  }, [employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingStatusCategory, showRemovedLeads, userId]);
+  }, [employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingCountMode, meetingStatusCategory, showRemovedLeads, userId]);
   const periodFilteredItems = useMemo(() => {
     if (!showPeriodSelector) return liveLeadItems;
     const today = new Date();

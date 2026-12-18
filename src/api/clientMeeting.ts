@@ -109,15 +109,15 @@ const get = <T>(path: string, signal?: AbortSignal, revision?: string, payload?:
   });
 };
 
-const post = async <T>(path: string, payload: unknown): Promise<T> => {
+const post = async <T>(path: string, payload?: unknown): Promise<T> => {
   const token = await SecureStorageService.getToken();
   if (!token) throw new Error('Authentication token is unavailable.');
   let response: Response;
   try {
     response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify(payload),
+      headers: { Accept: 'application/json', ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }), Authorization: `Bearer ${accessToken}` },
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     }));
   } catch {
     throw new Error('Network unavailable. Please check your internet connection.');
@@ -133,6 +133,13 @@ const meetingClients = new Map<string, string>();
 
 export const clientMeetingApi = {
   clearCoordinatorCache,
+  async reject(meetingCode: string, reason: string): Promise<ClientMeetingResponse> {
+    if (!meetingCode.trim() || !reason.trim()) throw new Error('Meeting code and reason are required.');
+    const meeting = await post<ClientMeetingResponse>(`/v1/client-meetings/verification/${encodeURIComponent(meetingCode.trim())}/reject?reason=${encodeURIComponent(reason.trim())}`);
+    clearCoordinatorCache();
+    publishClientMeetingChange(meeting.clientCode ?? meetingClients.get(meetingCode));
+    return meeting;
+  },
   searchVerifications(criteria: ClientVerificationSearchRequest, page = 0, size = 100, signal?: AbortSignal, sort: readonly string[] = []): Promise<ClientMeetingVerificationPage> {
     return get(`/v1/client-meetings/verification/search?page=${page}&size=${size}${sort.map(value => `&sort=${encodeURIComponent(value)}`).join('')}`, signal, undefined, criteria);
   },

@@ -104,11 +104,11 @@ test('meeting-count list uses the SM row layout and keeps cumulative leads', () 
   assert.equal(opened.leadId, 1);
 });
 
-test('meeting-count list highlights leads outside the active team prospects', () => {
+test('meeting-count list excludes leads outside the active team prospects', () => {
   const harnessed = harness({ records: [[meetings[0]]], prospects: [{ leadId: 2, leadCode: 'L2' }] });
   const tree = harnessed.render({ userId: 81, meetingNumber: 1, onBack: () => {}, onOpenDetails: () => {} });
-  assert.ok(containsText(tree, '1 record is outside active prospects. Highlighted below.'));
-  assert.ok(containsText(find(tree, 'FlatList').props.renderItem({ item: find(tree, 'FlatList').props.data[0], index: 0 }), 'Not in current prospect list'));
+  assert.equal(find(tree,'FlatList').props.data.length,0);
+  assert.equal(containsText(tree, '1 record is outside active prospects. Highlighted below.'),false);
 });
 
 test('prospect-load errors show a retry action instead of an endless loading state', () => {
@@ -136,9 +136,19 @@ test('selected manager meeting-count list uses the same scoped history as its gr
   {...meetings[0],assignedEmployeeId:10,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'},
   {...meetings[1],assignedEmployeeId:20,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'},
  ]];
- const h=harness({records,rosterMembers:[{employeeId:10,employeeCode:'A'},{employeeId:20,employeeCode:'B'}]});
+ const h=harness({records,prospects:[{leadId:1,leadCode:'L1',assignedSalesPersonId:10},{leadId:2,leadCode:'L2',assignedSalesPersonId:20}],rosterMembers:[{employeeId:10,employeeCode:'A'},{employeeId:20,employeeCode:'B'}]});
  const tree=h.render({employeeId:10,meetingNumber:1,userId:701,onBack:()=>{},onOpenDetails:()=>{}});
  const list=find(tree,'FlatList');
  assert.equal(list.props.data.length,1);
  assert.equal(list.props.data[0].meeting.meetingCode,'M1');
+});
+
+test('exact difference drilldown contains only leads with exactly N active verified meetings',()=>{
+ const first={...meetings[0],assignedEmployeeId:10,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'};
+ const second={...meetings[1],assignedEmployeeId:10,meetingStatus:'COMPLETED',verificationStatus:'VERIFIED'};
+ const h=harness({records:[[first,second,{...second,meetingCode:'M3'}]],prospects:[{leadId:1,assignedSalesPersonId:10},{leadId:2,assignedSalesPersonId:10}],rosterMembers:[{employeeId:10}]});
+ const tree=h.render({employeeId:10,meetingNumber:1,meetingCountMode:'exact',userId:701,onBack:()=>{},onOpenDetails:()=>{}});
+ const list=find(tree,'FlatList');
+ assert.deepEqual(list.props.data.map(row=>row.meeting.leadId),[1]);
+ assert.ok(containsText(list.props.renderItem({item:list.props.data[0],index:0}),'Exactly 1 meetings conducted'));
 });

@@ -56,12 +56,16 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
     throw new MeetingApiError('Network unavailable. Please check your internet connection.', 'NETWORK_ERROR');
   }
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new MeetingApiError(messageOf(payload) ?? `Meeting request failed (${response.status}).`, String(response.status));
+  if (!response.ok || (payload as ApiResponse<T> | null)?.success === false) throw new MeetingApiError(messageOf(payload) ?? `Meeting request failed (${response.status}).`, String(response.status));
   const wrapped = payload as ApiResponse<T> | null;
   return (wrapped?.success === true ? wrapped.data : payload) as T;
 };
 
 export const meetingApi = {
+  reject: (meetingCode: string, reason: string) => {
+    if (!meetingCode.trim() || !reason.trim()) return Promise.reject(new Error('Meeting code and reason are required.'));
+    return directCall<MeetingResponse>(`/v1/meetings/verification/${codePath(meetingCode.trim())}/reject?reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });
+  },
   getTeamConversions: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamConversion>>(`/v1/meetings/dashboard/conversions?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true }), signal }),
   getTeamConductedMeetings: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/dashboard/meetings?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true, meetingStatuses: ['COMPLETED'], meetingConducted: ['CONDUCTED'], meetingModes: ['PHYSICAL', 'VIRTUAL/ONLINE', 'PHONE'] }), signal }),
   getTeamThisWeekProspects: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamProspect>>(`/v1/meetings/dashboard/prospects?page=${page}&size=${size}`, { ...json({ bucket: 'FUTURE_7_DAYS', smOnly: true, ...filter }), signal }),

@@ -22,7 +22,7 @@ const makeMeeting = (meetingCode, leadId, extra = {}) => ({
   ...extra,
 });
 
-test('team scorecard counts verified distinct meetings cumulatively and marks converted leads outside active prospects', () => {
+test('team scorecard counts only active-prospect meetings in the graph while retaining full history for summaries', () => {
   const { getTeamMeetingPerformance } = performanceModule();
   const result = getTeamMeetingPerformance([
     makeMeeting('A1', 1),
@@ -35,12 +35,12 @@ test('team scorecard counts verified distinct meetings cumulatively and marks co
     { leadId: 1, leadStatus: 'ASSIGNED' },
     { leadId: 2, leadStatus: 'CONVERTED' },
   ]);
-  assert.deepEqual(result.meetingCounts, [2, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(result.meetingsByCount[0].map(meeting => meeting.leadId).sort(), [1, 2]);
+  assert.deepEqual(result.meetingCounts, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(result.meetingsByCount[0].map(meeting => meeting.leadId).sort(), [1]);
   assert.deepEqual(result.meetingsByCount[1].map(meeting => meeting.leadId), [1]);
   assert.equal(result.meetingsByCount[1][0].meetingCode, 'A2');
-  assert.deepEqual(result.outsideMeetingCounts, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.equal(result.totalMeetingCount, 3);
+  assert.deepEqual(result.outsideMeetingCounts, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(result.totalMeetingCount, 2);
   assert.equal(result.conductedMeetings.length, 3);
 });
 
@@ -100,9 +100,9 @@ test('team scorecard loads every history page before publishing the cumulative c
   assert.ok(calls.every(call => call.size === 100));
   assert.ok(calls.every(call => call.filter.fromDate === '2024-01-03' && call.filter.toDate === '2026-12-16'
     && !Object.hasOwn(call.filter, 'smEmployeeId') && !Object.hasOwn(call.filter, 'smTlEmployeeId')));
-  assert.deepEqual(result.meetingCounts, [2, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
-  assert.deepEqual(result.outsideMeetingCounts, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.equal(result.totalMeetingCount, 101);
+  assert.deepEqual(result.meetingCounts, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(result.outsideMeetingCounts, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(result.totalMeetingCount, 100);
   assert.equal(result.error, null);
   cleanup();
   assert.equal(calls[0].signal.aborted, true);
@@ -179,4 +179,16 @@ test('empty active-prospect lists still load team meetings for the weekly trend'
   assert.deepEqual(calls[0].filter, { fromDate: '2026-09-28', toDate: '2026-12-16' });
   assert.equal(result.conductedMeetings.length, 1);
   cleanup();
+});
+
+test('exact-frequency lists equal adjacent cumulative differences, including ten versus eleven meetings',()=>{
+ const {getTeamMeetingPerformance}=performanceModule();
+ const records=[makeMeeting('ONE',1),makeMeeting('TWO-A',2),makeMeeting('TWO-B',2),...Array.from({length:11},(_,i)=>makeMeeting(`MANY-${i}`,3)),makeMeeting('CONVERTED',4)];
+ const result=getTeamMeetingPerformance(records,[{leadId:1},{leadId:2},{leadId:3},{leadId:4,leadStatus:'CONVERTED'}]);
+ assert.deepEqual(result.meetingCounts.slice(0,3),[3,2,1]);
+ assert.deepEqual(result.exactMeetingCounts.slice(0,3),[1,1,0]);
+ assert.deepEqual(result.exactMeetingsByCount[0].map(row=>row.leadId),[1]);
+ assert.deepEqual(result.exactMeetingsByCount[1].map(row=>row.leadId),[2]);
+ assert.equal(result.exactMeetingCounts[9],0);
+ assert.equal(result.meetingCounts[9],1);
 });

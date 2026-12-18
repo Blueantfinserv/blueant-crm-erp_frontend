@@ -69,3 +69,10 @@ test('meeting list renders a visible historical badge and highlighted record cou
  assert.ok(nodes.some(node=>node.props?.children==='1 record is outside active prospects. Highlighted below.'));
  assert.ok(nodes.some(node=>Array.isArray(node.props?.style)&&node.props.style.some(style=>style?.borderLeftColor==='#D99A20')));
 });
+
+test('active graph filtering excludes converted, removed and unmatched history without scheduled-meeting fallback',()=>{
+ const leads=[{leadId:1,leadCode:'A',leadStatus:'NEW'},{leadId:2,leadStatus:'CONVERTED'},{leadId:3,leadStatus:'REMOVED'},{leadId:4,mobileNumber:'9876543210',leadStatus:'NEW'}];
+ const rows=[{meetingCode:'ACTIVE',leadCode:'A'},{meetingCode:'CONVERTED',leadId:2},{meetingCode:'REMOVED',leadId:3},{meetingCode:'HISTORY',leadId:99},{meetingCode:'PHONE',mobileNumber:'98765 43210'}];
+ assert.deepEqual(highlights.filterActiveProspectMeetings(rows,leads).map(x=>x.meetingCode),['ACTIVE','PHONE']);
+ assert.deepEqual(highlights.filterActiveProspectMeetings(rows,[]),[]);
+});

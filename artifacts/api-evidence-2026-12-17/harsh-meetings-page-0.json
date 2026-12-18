@@ -1,0 +1,44 @@
+{
+  "capturedAt": "2026-12-17T06:23:56.541052+00:00",
+  "account": "Harsh",
+  "request": {
+    "method": "POST",
+    "url": "https://api.blueantfinserv.com/api/v1/meetings/dashboard/meetings?page=0&size=100",
+    "body": {
+      "fromDate": "2026-09-28",
+      "toDate": "2026-12-17",
+      "smOnly": true,
+      "meetingStatuses": [
+        "COMPLETED"
+      ],
+      "meetingConducted": [
+        "CONDUCTED"
+      ],
+      "meetingModes": [
+        "PHYSICAL",
+        "VIRTUAL/ONLINE",
+        "PHONE"
+      ]
+    }
+  },
+  "httpStatus": 200,
+  "response": {
+    "success": true,
+    "status": 200,
+    "message": "Request processed successfully.",
+    "timestamp": "2026-12-17 11:53:55",
+    "data": {
+      "content": [],
+      "pageNumber": 0,
+      "pageSize": 100,
+      "totalElements": 0,
+      "totalPages": 0,
+      "first": true,
+      "last": true,
+      "hasNext": false,
+      "hasPrevious": false,
+      "empty": true,
+      "sort": "meetingDate: DESC,id: DESC"
+    }
+  }
+}

@@ -11,6 +11,11 @@ import { InlineCalendar } from './CoordinatorCalendars';
 import { State } from './CoordinatorControls';
 
 const isTestEmployeeName = (name: string) => ['test rm', 'test sc'].includes(name.trim().toLowerCase());
+const isRemovedVerifiedEmployeeName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase() === 'monika soni';
+const isRemovedVerifiedEmployeeQuery = (query: string) => {
+  const normalizedQuery = query.trim().replace(/\s+/g, ' ').toLowerCase();
+  return normalizedQuery.length >= 3 && 'monika soni'.startsWith(normalizedQuery);
+};
 const joinedOption = (value: string) => {
   const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, '_');
   if (normalized === 'SELF') return 'Self';
@@ -48,6 +53,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       )).map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(Boolean);
       const selectedValues = (filters[key] ?? '').split('|').map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(value => Boolean(value)
         && !(key === 'employeeName' && isTestEmployeeName(value))
+        && !(verified && key === 'employeeName' && isRemovedVerifiedEmployeeName(value))
         && !(key === 'employeeName' && !verified && !taskOnly));
       const knownValues = verified ? [
         ...(VERIFIED_FILTER_OPTIONS[key as keyof typeof VERIFIED_FILTER_OPTIONS] ?? []),
@@ -55,7 +61,8 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
         ...(key === 'employeeName' ? directoryNames : []),
       ] : [];
       const values = [...new Set([...knownValues, ...currentValues, ...selectedValues])]
-        .filter(value => key !== 'employeeName' || !isTestEmployeeName(value))
+        .filter(value => key !== 'employeeName' || (!isTestEmployeeName(value)
+          && !(verified && isRemovedVerifiedEmployeeName(value))))
         .sort((left, right) => {
           if (key !== 'meetingTitle') return left.localeCompare(right);
           const order = (value: string) => value === 'Intro Meeting' ? 0 : value === 'Client Meeting' ? Number.MAX_SAFE_INTEGER : Number(value.match(/^(\d+)/)?.[1] ?? Number.MAX_SAFE_INTEGER - 1);
@@ -76,7 +83,8 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     if (key === 'meetingDate' && verified) { const [from = '', to = ''] = (filters[key] ?? '').replace('range:', '').split(','); setDateRange({ from, to }); }
     else {
       const selected = (filters[key] ?? '').split('|').filter(Boolean);
-      const allowed = key === 'employeeName' ? selected.filter(name => !isTestEmployeeName(name)) : selected;
+      const allowed = key === 'employeeName' ? selected.filter(name => !isTestEmployeeName(name)
+        && !(verified && isRemovedVerifiedEmployeeName(name))) : selected;
       setDraftChoices(allowed);
       if (allowed.length !== selected.length) {
         onFiltersChange(current => ({ ...current, [key]: allowed.join('|') }));
@@ -109,6 +117,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     const matching = options.filter(option => option.toLowerCase().includes(query.toLowerCase()));
     // Role is an enum, unlike an employee-name search. Do not submit free text.
     if (openFilter === 'employeeRole' || openFilter === 'aloneWith') return matching;
+    if (verified && openFilter === 'employeeName' && isRemovedVerifiedEmployeeQuery(query)) return matching;
     return options.some(option => option.toLowerCase() === query.toLowerCase())
       || (openFilter === 'employeeName' && isTestEmployeeName(query))
       ? matching

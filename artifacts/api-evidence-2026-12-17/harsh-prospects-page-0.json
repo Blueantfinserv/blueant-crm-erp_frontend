@@ -1,0 +1,32 @@
+{
+  "capturedAt": "2026-12-17T06:23:55.874852+00:00",
+  "account": "Harsh",
+  "request": {
+    "method": "POST",
+    "url": "https://api.blueantfinserv.com/api/v1/meetings/dashboard/prospects?page=0&size=100",
+    "body": {
+      "bucket": "ALL",
+      "smOnly": true
+    }
+  },
+  "httpStatus": 200,
+  "response": {
+    "success": true,
+    "status": 200,
+    "message": "Request processed successfully.",
+    "timestamp": "2026-12-17 11:53:54",
+    "data": {
+      "content": [],
+      "pageNumber": 0,
+      "pageSize": 100,
+      "totalElements": 0,
+      "totalPages": 0,
+      "first": true,
+      "last": true,
+      "hasNext": false,
+      "hasPrevious": false,
+      "empty": true,
+      "sort": "lastUpdatedDate: ASC,id: DESC"
+    }
+  }
+}

@@ -74,6 +74,7 @@ export type DashboardListSelection = {
   contactCycle?: { periodIndex: number; year: number; metric: import('../../../../screens/dashboard/clientContactCycles').ContactCycleMetric };
   period?: DashboardListPeriod;
   meetingNumber?: number;
+  meetingCountMode?: 'atLeast' | 'exact';
   meetingStatusCategory?: 'twice' | 'once' | 'notMet' | 'visitedNotMet';
 };
 

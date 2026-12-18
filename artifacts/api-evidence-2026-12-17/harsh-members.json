@@ -1,0 +1,17 @@
+{
+  "capturedAt": "2026-12-17T06:23:55.315346+00:00",
+  "account": "Harsh",
+  "request": {
+    "method": "POST",
+    "url": "https://api.blueantfinserv.com/api/v1/meetings/dashboard/member-performance",
+    "body": {}
+  },
+  "httpStatus": 200,
+  "response": {
+    "success": true,
+    "status": 200,
+    "message": "Request processed successfully.",
+    "timestamp": "2026-12-17 11:53:54",
+    "data": []
+  }
+}

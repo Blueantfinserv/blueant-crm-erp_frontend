@@ -12,7 +12,7 @@ type Props = {
   prospects: readonly TeamProspect[] | null;
   prospectError: string | null;
   onRetryProspects: () => void;
-  onOpenMeetingCount: (meetingNumber: number) => void;
+  onOpenMeetingCount: (meetingNumber: number, mode?: 'atLeast' | 'exact') => void;
 };
 
 export function TeamProspectMeetingCount({ performance, prospects, prospectError, onRetryProspects, onOpenMeetingCount, filterActive = false }: Props) {
@@ -45,13 +45,13 @@ export function TeamProspectMeetingCount({ performance, prospects, prospectError
       chartTitle="Total Prospect Meeting Count"
       clientMetrics={[]}
       meetingMetrics={[]}
+      exactMeetingCounts={loading ? Array<number | null>(10).fill(null) : performance.exactMeetingCounts}
       meetingCounts={loading ? Array<number | null>(10).fill(null) : performance.meetingCounts}
-      outsideMeetingCounts={loading ? Array<number | null>(10).fill(null) : performance.outsideMeetingCounts}
       totalMeetingCount={loading ? null : performance.totalMeetingCount}
       meetingEntityLabel="leads"
       meetingError={error}
       onOpenList={(listId, selection) => {
-        if (listId === 'meeting-number-list' && selection?.meetingNumber) onOpenMeetingCount(selection.meetingNumber);
+        if (listId === 'meeting-number-list' && selection?.meetingNumber) onOpenMeetingCount(selection.meetingNumber, selection.meetingCountMode);
       }}
     />}
     {error ? <Pressable accessibilityRole="button" onPress={() => {

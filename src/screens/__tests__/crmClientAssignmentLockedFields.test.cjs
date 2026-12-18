@@ -4,15 +4,15 @@ const fs = require('node:fs');
 const ts = require('typescript');
 const source = fs.readFileSync('src/screens/CrmOnboardingScreen.tsx','utf8');
 const parsed = ts.createSourceFile('CrmOnboardingScreen.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-const wanted = new Set(['localToday','emptyForm','CLIENT_FORM_REQUIRED_FIELDS','sanitizeClientAssignmentForm','hasClientDraftData','DATE_FORM_FIELDS','CLIENT_SECTION_INTRO','CLIENT_LOCATIONS','CLIENT_PROFESSIONS','LEAD_REQUIRED_FIELDS']);
+const wanted = new Set(['localToday','emptyForm','CLIENT_FORM_REQUIRED_FIELDS','sanitizeClientAssignmentForm','hasClientDraftData','DATE_FORM_FIELDS','CLIENT_SECTION_INTRO','CLIENT_LOCATIONS','CLIENT_PROFESSIONS','LEAD_REQUIRED_FIELDS','CRM_ASSIGNMENT_TARGETS','CRM_LEGACY_ASSIGNMENT_TARGETS','CRM_KNOWN_ASSIGNMENT_TARGETS']);
 const snippets=parsed.statements.filter(node=>ts.isVariableStatement(node)&&node.declarationList.declarations.some(declaration=>wanted.has(declaration.name.getText(parsed)))||ts.isFunctionDeclaration(node)&&node.name?.text==='AssignForm').map(node=>node.getText(parsed));
-const compiled=ts.transpileModule(snippets.join('\n')+'\nexports.api={emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+const compiled=ts.transpileModule(snippets.join('\n')+'\nexports.api={emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS,CRM_ASSIGNMENT_TARGETS,CRM_LEGACY_ASSIGNMENT_TARGETS,CRM_KNOWN_ASSIGNMENT_TARGETS};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const element=(type,props)=>({type,props});
 const exportsObject={};
 new Function('exports','require','ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator','Picker','Field','Select','DateField','DocumentUploadField','styles','useCrmStyles',compiled)(
  exportsObject,()=>({jsx:element,jsxs:element,Fragment:'Fragment'}),'ScrollView','View','Text','TextInput','Icon','Pressable','ActivityIndicator',{Item:'PickerItem'},'Field','Select','DateField','DocumentUploadField',{},()=>({})
 );
-const {emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS}=exportsObject.api;
+const {emptyForm,sanitizeClientAssignmentForm,hasClientDraftData,AssignForm,CLIENT_FORM_REQUIRED_FIELDS,CRM_ASSIGNMENT_TARGETS,CRM_LEGACY_ASSIGNMENT_TARGETS,CRM_KNOWN_ASSIGNMENT_TARGETS}=exportsObject.api;
 const dirty=()=>({...emptyForm(),clientName:'Example Client',mobileNumber:'9876543210',clinicAddress:'Meeting address',panNumber:'ABCDE1234F',dateOfBirth:'1985-03-02',salesPersonEmployeeCode:'RM1',
  email:'STALE_EMAIL',alternateMobileNumber:'9876500000',familyDetails:'STALE_FAMILY',actualDateOfBirth:'1999-01-01',motherName:'STALE_MOTHER',nomineeName:'STALE_NOMINEE',panDocumentReference:'STALE_FILE',panDocumentName:'old.pdf',remarks:'STALE_REMARKS'});
 function nodes(tree){const result=[];function visit(node){if(Array.isArray(node))return node.forEach(visit);if(!node||typeof node!=='object')return;result.push(node);visit(node.props?.children);}visit(tree);return result;}
@@ -55,4 +55,10 @@ test('lead assignment remains editable and preserves its optional contact values
  const basic=render(dirty(),'Lead');
  const email=basic.find(node=>node.type==='Field'&&node.props.label==='Email').props.children;
  assert.equal(email.props.value,'STALE_EMAIL');assert.equal(email.props.editable,true);
+});
+test('MS0508 is no longer assignable, remains recognized in legacy records, and Shachi stays assignable',()=>{
+ assert.equal(CRM_ASSIGNMENT_TARGETS.some(target=>target.employeeCode==='MS0508'),false);
+ assert.deepEqual(CRM_LEGACY_ASSIGNMENT_TARGETS.map(target=>target.employeeCode),['MS0508']);
+ assert.ok(CRM_KNOWN_ASSIGNMENT_TARGETS.some(target=>target.employeeCode==='MS0508'));
+ assert.ok(CRM_ASSIGNMENT_TARGETS.some(target=>target.employeeCode==='ST3007'&&target.fullName==='Shachi Tomar'));
 });

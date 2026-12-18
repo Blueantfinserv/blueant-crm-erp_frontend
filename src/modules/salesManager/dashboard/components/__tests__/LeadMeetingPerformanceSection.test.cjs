@@ -213,14 +213,14 @@ test('total meeting badge shows the supplied conducted total, zero and loading a
   }
 });
 
-test('mobile bar labels shrink, including outside-prospect labels, without changing desktop labels', () => {
+test('mobile active-prospect bar labels shrink without changing desktop labels', () => {
   for (const [width, expectedBarSize, expectedOutsideSize] of [[360, 9, 7], [1440, 11, 8]]) {
     viewportWidth = width;
     const nodes = collectNodes(createTree(() => {}, Array(10).fill(10), 100, [2, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
     const activeCount = nodes.find(node => node.props?.testID === 'meeting-active-count-1');
     const outsideCount = nodes.find(node => node.props?.testID === 'meeting-outside-count-1');
     assert.ok(activeCount.props.style.some(style => style?.fontSize === expectedBarSize));
-    assert.ok(outsideCount.props.style.some(style => style?.fontSize === expectedOutsideSize));
+    assert.equal(outsideCount,undefined);
   }
 });
 
@@ -253,7 +253,7 @@ test('meeting chart uses twenty-count intervals through at least 100', () => {
     .map(node => node.props.children);
   const gridLines = nodes.filter(node => node.type === 'View'
     && Array.isArray(node.props.style)
-    && node.props.style.some(style => style && style.borderTopColor === '#E2EAF6'));
+    && node.props.style.some(style => style && style.borderTopColor === '#DBE6F6'));
 
   assert.deepEqual(labels, [100, 80, 60, 40, 20, 0]);
   const positions = nodes.filter(node => node.type === 'Text'
@@ -292,31 +292,13 @@ test('zero-count bars are disabled and the pressed nonzero bar glows only while 
   barPressables[8].props.onPress();
   assert.deepEqual(calls, [{ listId: 'meeting-number-list', selection: { meetingNumber: 9 } }]);
 });
-test('outside leads have a separate adjacent bar with a proportional height', () => {
-  const outsideCounts = [5, 3, 2, 1, 0, 0, 0, 0, 0, 0];
-  const calls = [];
-  for (viewportWidth of [320, 1440]) {
-    const nodes = collectNodes(components.LeadMeetingPerformanceSection({
-      clientMetrics: [], meetingMetrics: [], meetingCounts: [83,73,57,36,17,6,1,1,0,0],
-      outsideMeetingCounts: outsideCounts,
-      onOpenList: (id, selection) => calls.push({ id, selection }),
-    }));
-    const badges = nodes.filter(node => node.props.testID?.startsWith('meeting-outside-count-'));
-    assert.equal(badges.length, 4);
-    assert.deepEqual(badges.map(node => node.props.children), [5,3,2,1]);
-    const outsideBars=nodes.filter(node => node.props.testID?.startsWith('meeting-outside-bar-'));
-    assert.equal(outsideBars.length,4);
-    const firstHeight=outsideBars[0].props.style.find(style=>typeof style?.height==='number').height;
-    assert.equal(firstHeight, ((viewportWidth<768?100:120)-24)*5/100);
-    assert.equal(nodes.find(node=>node.props.testID==='meeting-active-count-1').props.children,78);
-    const activeBar=nodes.find(node=>node.props.testID==='meeting-active-bar-1');
-    assert.equal(activeBar.props.style.find(style=>typeof style?.height==='number').height,((viewportWidth<768?100:120)-24)*78/100);
-    assert.ok(nodes.some(node => node.props.children === 'Outside active prospects'));
-    const bars=nodes.filter(node => node.type==='Pressable' && node.props.accessibilityLabel?.includes(' meeting,'));
-    assert.equal(bars.length,10);
-    bars[0].props.onPress();
-    assert.deepEqual(calls.at(-1), {id:'meeting-number-list', selection:{meetingNumber:1}});
-  }
+test('graph renders only blue bars and never renders legacy outside-prospect indicators', () => {
+ for(viewportWidth of [320,1440]){
+  const nodes=collectNodes(components.LeadMeetingPerformanceSection({clientMetrics:[],meetingMetrics:[],meetingCounts:[78,70,55,35,17,6,1,1,0,0],outsideMeetingCounts:[5,3,2,1,0,0,0,0,0,0],onOpenList:()=>{}}));
+  assert.equal(nodes.filter(node=>node.props.testID?.startsWith('meeting-outside-')).length,0);
+  assert.equal(nodes.some(node=>node.props.children==='Outside active prospects'),false);
+  assert.equal(nodes.find(node=>node.props.testID==='meeting-active-count-1').props.children,78);
+ }
 });
 
 test('chart-only mode keeps the ten-bar scorecard without metric cards or drilldown handlers', () => {
@@ -381,4 +363,23 @@ test('team chart uses seventy-count y-axis intervals without changing the Sales 
     && node.props.style.some(style => style && style.right === 3))
     .map(node => node.props.children);
   assert.deepEqual(managerTicks, [440, 420, 400, 380, 360, 340, 320, 300, 280, 260, 240, 220, 200, 180, 160, 140, 120, 100, 80, 60, 40, 20, 0]);
+});
+
+test('half-width paired bars open cumulative and exact-frequency lists independently',()=>{
+ for(viewportWidth of [320,1440]){
+  const calls=[];
+  const nodes=collectNodes(components.LeadMeetingPerformanceSection({chartOnly:true,clientMetrics:[],meetingMetrics:[],meetingCounts:[393,370,285,0,0,0,0,0,0,0],exactMeetingCounts:[23,85,285,0,0,0,0,0,0,0],onOpenList:(id,selection)=>calls.push({id,selection})}));
+  const exact=nodes.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('Exactly 1 meetings'));
+  exact.props.onPress();assert.deepEqual(calls[0],{id:'meeting-number-list',selection:{meetingNumber:1,meetingCountMode:'exact'}});
+  const cumulative=nodes.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('1st meeting,'));
+  cumulative.props.onPress();assert.deepEqual(calls[1],{id:'meeting-number-list',selection:{meetingNumber:1}});
+  assert.equal(nodes.find(node=>node.props.testID==='meeting-exact-count-1').props.children,23);
+  assert.equal(nodes.find(node=>node.props.testID==='meeting-active-count-1').props.children,393);
+  assert.ok(nodes.find(node=>node.props.testID==='meeting-active-bar-1').props.style.some(style=>style?.maxWidth===27));
+  const primary=nodes.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('1st meeting,'));
+  const exactPressable=nodes.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('Exactly 1 meetings,'));
+  assert.ok(primary.props.style.some(style=>style?.transform?.[0]?.translateX===6));
+  assert.ok(exactPressable.props.style.some(style=>style?.transform?.[0]?.translateX===-6));
+  assert.ok(nodes.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('Exactly 4 meetings')).props.disabled);
+ }
 });

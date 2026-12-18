@@ -41,7 +41,7 @@ type Props = {
   clientMetrics: readonly Metric[];
   meetingMetrics: readonly Metric[];
   meetingCounts: readonly (number | null)[];
-  outsideMeetingCounts?: readonly (number | null)[];
+  exactMeetingCounts?: readonly (number | null)[];
   totalMeetingCount?: number | null;
   meetingEntityLabel?: string;
   businessGeneratedLayout?: boolean;
@@ -59,7 +59,7 @@ type Props = {
 };
 
 const meetingLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
-const barColors = ['#3B82F6', '#60A5FA', '#70ABF4', '#7DB5F7', '#8ABCF8', '#97C3F9', '#A4CAFA', '#B1D1FB', '#BDD8FC', '#C9DFFC'];
+const barColors = ['#1D4ED8', '#2563EB', '#3070EB', '#3778EC', '#4080ED', '#4887EE', '#508EEF', '#5995EF', '#629CF0', '#6BA3F1'];
 
 const MetricCard = memo(function MetricCard({
   height,
@@ -151,14 +151,22 @@ function AnimatedMeetingBar({ delay, height, colors, style, testID }: Omit<Meeti
   const barStyles = Array.isArray(style) ? style : [style];
   return <Animated.View style={[...barStyles, { height: animatedHeight }]}>
     <LinearGradient testID={testID} colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFillObject} />
+    <BarShine />
   </Animated.View>;
+}
+
+function BarShine() {
+  return <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+    <LinearGradient colors={['rgba(255,255,255,0.48)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.barShine} />
+    <View style={styles.barFoot} />
+  </View>;
 }
 
 function MeetingBar({ animate, delay, height, colors, style, testID }: MeetingBarProps) {
   const barStyles = Array.isArray(style) ? style : [style];
   return animate
     ? <AnimatedMeetingBar delay={delay} height={height} colors={colors} style={style} testID={testID} />
-    : <LinearGradient testID={testID} colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[...barStyles, { height }]} />;
+    : <LinearGradient testID={testID} colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[...barStyles, { height }]}><BarShine /></LinearGradient>;
 }
 
 export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanceSection({
@@ -171,7 +179,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   clientMetrics,
   meetingMetrics,
   meetingCounts,
-  outsideMeetingCounts,
+  exactMeetingCounts,
   totalMeetingCount = null,
   meetingEntityLabel = 'leads',
   businessGeneratedLayout = false,
@@ -234,8 +242,9 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
               <Icon source="account-group-outline" size={22} color="#2563EB" />
               <Text style={styles.chartTitle}>{chartTitle ?? (businessGeneratedLayout ? 'Client Contact Coverage' : 'Prospect Meeting Count')}</Text>
             </View>
-            {!businessGeneratedLayout && outsideMeetingCounts ? <View style={styles.outsideLegend}>
-              <View style={styles.outsideLegendDot} /><Text style={styles.outsideLegendText}>Outside active prospects</Text>
+            {exactMeetingCounts ? <View style={styles.frequencyLegend}>
+              <View style={styles.legendEntry}><View style={[styles.legendDot, { backgroundColor: '#2563EB' }]} /><Text style={styles.legendText}>N+ meetings</Text></View>
+              <View style={styles.legendEntry}><View style={[styles.legendDot, { backgroundColor: '#0D9488' }]} /><Text style={styles.legendText}>Exactly N</Text></View>
             </View> : null}
             {businessGeneratedLayout && contactCycles ? <View style={styles.totalBadge}><Text style={styles.totalBadgeLabel}>{new Date().getFullYear()}</Text></View> : <View testID="total-meeting-count" accessible accessibilityLabel={`${chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
               <Text style={styles.totalBadgeValue}>{totalMeetingCount === null ? '—' : totalMeetingCount.toLocaleString('en-IN')}</Text>
@@ -265,9 +274,10 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
               <View style={[
                 styles.plot,
                 isMobile && styles.mobilePlot,
-                isMobile && { width: Math.max(outsideMeetingCounts ? 520 : 0, width - 48), flexBasis: Math.max(outsideMeetingCounts ? 520 : 0, width - 48) },
+                isMobile && { width: Math.max(exactMeetingCounts ? 640 : 0, width - 48), flexBasis: Math.max(exactMeetingCounts ? 640 : 0, width - 48) },
               ]}>
                 <View style={[styles.plotGraph, { height: graphHeight }]}>
+                  <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#F1F6FF']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFillObject, styles.plotBackdrop]} />
                   {ticks.map((tick) => (
                     <View
                       key={tick}
@@ -280,56 +290,56 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                       const count = meetingCounts[index] ?? 0;
                       const isPending = meetingCounts[index] === null;
                       const isDisabled = isPending || count === 0 || !onOpenList;
-                      const outside = outsideMeetingCounts?.[index] ?? 0;
-                      const blueCount = Math.max(0, count - outside);
-                      const barHeight = (graphHeight - 24) * blueCount / maxCount;
-                      const outsideHeight = (graphHeight - 24) * outside / maxCount;
-                      return (
+                      const barHeight = (graphHeight - 24) * count / maxCount;
+                      const primaryBar = (
                         <Pressable
                           key={label}
                           accessibilityRole="button"
-                          accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} ${meetingEntityLabel}`}${outsideMeetingCounts?.[index] != null ? `, ${outsideMeetingCounts[index]} outside active prospects` : ''}${count === 0 ? `, no ${meetingEntityLabel} to open` : ''}`}
+                          accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} ${meetingEntityLabel}`}${count === 0 ? `, no ${meetingEntityLabel} to open` : ''}`}
                           accessibilityState={{ disabled: isDisabled }}
                           disabled={isDisabled}
                           onPress={isDisabled ? undefined : () => onOpenList?.('meeting-number-list', { meetingNumber: index + 1 })}
-                          style={styles.barColumn}
+                          style={[styles.barColumn, exactMeetingCounts && styles.frequencyPrimaryColumn]}
                         >
                           {({ pressed }) => (
                             <>
-                              {outside > 0 ? <View style={[styles.barBase, styles.pairedBars]}>
-                                <View style={styles.primaryBarSlot}>
-                                  <Text testID={`meeting-active-count-${index + 1}`} style={[styles.barCount, isMobile && styles.mobileBarCount, { bottom: barHeight + 5 }]}>{blueCount}</Text>
-                                  <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-active-bar-${index + 1}`}
-                                    colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
-                                    style={[styles.bar, styles.pairedBar, pressed && styles.barGlow]} height={barHeight} />
-                                </View>
-                                <View style={styles.outsideBarSlot}>
-                                  <Text testID={`meeting-outside-count-${index + 1}`} style={[styles.outsideCountBadge, isMobile && styles.mobileOutsideCountBadge, { bottom: outsideHeight + 5 }]}>{outside}</Text>
-                                  <MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-outside-bar-${index + 1}`}
-                                    colors={['#FDE68A', '#D99A20']} style={[styles.bar, styles.pairedBar]} height={outsideHeight} />
-                                </View>
-                              </View> : <>
-                              <Text style={[styles.barCount, isMobile && styles.mobileBarCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
+                              <Text testID={`meeting-active-count-${index + 1}`} style={[styles.barCount, index === 0 && styles.featuredBarCount, isMobile && styles.mobileBarCount, count === 0 && styles.emptyBarCount, { bottom: barHeight + 5 }]}>{isPending ? '—' : count}</Text>
                               <View style={styles.barBase}>
                                 <MeetingBar
                                   animate={animateBars}
                                   delay={index * 75}
                                   testID={`meeting-active-bar-${index + 1}`}
-                                  colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#C3DDFE', barColors[index]]}
+                                  colors={index === 0 ? ['#60A5FA', barColors[index]] : ['#9EC8FF', barColors[index]]}
                                   style={[
                                     styles.bar,
+                                    !!exactMeetingCounts && styles.thinBar,
                                     isMobile && styles.mobileBar,
+                                    isMobile && !!exactMeetingCounts && styles.mobileThinBar,
                                     pressed && !isDisabled && styles.barGlow,
                                     { backgroundColor: barColors[index] },
                                   ]}
                                   height={barHeight}
                                 />
                               </View>
-                              </>}
                             </>
                           )}
                         </Pressable>
                       );
+                      if (!exactMeetingCounts) return primaryBar;
+                      const exact = exactMeetingCounts[index] ?? 0;
+                      const exactPending = exactMeetingCounts[index] == null;
+                      const exactDisabled = exactPending || exact === 0 || !onOpenList;
+                      const exactHeight = (graphHeight - 24) * exact / maxCount;
+                      return <View key={label} style={styles.frequencyGroup}>
+                        {primaryBar}
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Exactly ${index + 1} meetings, ${exactPending ? 'loading' : `${exact} ${meetingEntityLabel}`}`} accessibilityState={{ disabled: exactDisabled }} disabled={exactDisabled}
+                          onPress={exactDisabled ? undefined : () => onOpenList?.('meeting-number-list', { meetingNumber: index + 1, meetingCountMode: 'exact' })} style={[styles.barColumn, styles.frequencyExactColumn]}>
+                          {({ pressed }) => <>
+                            <Text testID={`meeting-exact-count-${index + 1}`} style={[styles.barCount, styles.exactCount, isMobile && styles.mobileBarCount, exact === 0 && styles.emptyBarCount, { bottom: exactHeight + 5 }]}>{exactPending ? '\u2014' : exact}</Text>
+                            <View style={styles.barBase}><MeetingBar animate={animateBars} delay={index * 75} testID={`meeting-exact-bar-${index + 1}`} colors={['#5EEAD4', '#0D9488']} style={[styles.bar, styles.thinBar, isMobile && styles.mobileThinBar, pressed && !exactDisabled && styles.barGlow]} height={exactHeight} /></View>
+                          </>}
+                        </Pressable>
+                      </View>;
                     })}
                   </View>
                 </View>
@@ -561,11 +571,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   chartIdentity: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1, borderColor: '#D6E4FF', borderRadius: 16, backgroundColor: '#EFF5FF' },
+  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#BED3FC', borderRadius: 16, backgroundColor: '#EAF2FF', shadowColor: '#2563EB', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   totalBadgeLabel: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#365A91' },
   totalBadgeValue: { fontSize: 12, lineHeight: 16, fontWeight: '900', color: '#2563EB' },
   chartTitle: {
-    color: '#111827',
+    color: '#14284B',
     fontSize: 12,
     lineHeight: 15,
     fontWeight: '900',
@@ -616,13 +626,14 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'flex-end',
   },
+  plotBackdrop: { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   gridLine: {
     position: 'absolute',
     left: 0,
     right: 0,
     height: 0,
     borderTopWidth: 0.5,
-    borderTopColor: '#E2EAF6',
+    borderTopColor: '#DBE6F6',
     borderStyle: 'dashed',
   },
   barsRow: {
@@ -641,6 +652,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingHorizontal: 2,
   },
+  frequencyPrimaryColumn: { transform: [{ translateX: 6 }] },
+  frequencyExactColumn: { transform: [{ translateX: -6 }] },
   barGlow: {
     shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 0 },
@@ -651,16 +664,23 @@ const styles = StyleSheet.create({
   barCount: {
     position: 'absolute',
     color: '#1D4ED8',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 7,
     paddingVertical: 1,
-    borderRadius: 5,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#D5E4FC',
+    shadowColor: '#2563EB',
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 2 },
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '800',
     overflow: 'hidden',
   },
   mobileBarCount: { fontSize: 9, lineHeight: 12, paddingHorizontal: 5 },
+  featuredBarCount: { backgroundColor: '#2563EB', borderColor: '#2563EB', color: '#FFFFFF' },
   emptyBarCount: {
     color: '#94A3B8',
     backgroundColor: '#F8FAFC',
@@ -675,29 +695,30 @@ const styles = StyleSheet.create({
     width: '56%',
     maxWidth: 54,
     minHeight: 1,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     overflow: 'hidden',
   },
+  barShine: { position: 'absolute', left: 2, top: 1, bottom: 0, width: '32%', borderTopLeftRadius: 9 },
+  barFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, backgroundColor: 'rgba(29,78,216,0.16)' },
+  frequencyGroup: { flex: 1, minWidth: 0, flexDirection: 'row' },
+  thinBar: { maxWidth: 27 },
+  mobileThinBar: { width: '52%', maxWidth: 27 },
+  exactCount: { color: '#0F766E', backgroundColor: '#F0FDFA', borderColor: '#B5EAE0', paddingHorizontal: 4 },
+  frequencyLegend: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 5 },
+  legendEntry: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  legendDot: { width: 6, height: 6, borderRadius: 3 },
+  legendText: { color: '#64748B', fontSize: 9, lineHeight: 12 },
   mobileBar: {
     width: '52%',
   },
-  pairedBars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 0 },
-  primaryBarSlot: { width: '40%', maxWidth: 40, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
-  outsideBarSlot: { width: '24%', maxWidth: 24, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
-  pairedBar: { width: '100%' },
-  outsideCountBadge: { position: 'absolute', fontSize: 8, lineHeight: 11, fontWeight: '800', color: '#92400E', backgroundColor: '#FEF3C7', borderRadius: 4, paddingHorizontal: 3, paddingVertical: 1 },
-  mobileOutsideCountBadge: { fontSize: 7, lineHeight: 9 },
-  outsideLegend: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6 },
-  outsideLegendDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#D99A20' },
-  outsideLegendText: { fontSize: 9, color: '#926B26' },
   xAxis: {
     width: '100%',
     minHeight: 20,
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#CBD5E1',
+    borderTopColor: '#BDCEEA',
   },
   xAxisLabel: {
     minWidth: 0,
