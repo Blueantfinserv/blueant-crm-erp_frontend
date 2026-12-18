@@ -6,6 +6,13 @@ export type MeetingLeadStatus = 'ALREADY_CLIENT' | 'CONVERTED_CLIENT' | 'CLIENT_
 export type AloneWith = 'SELF' | 'SOMEONE';
 
 export type MeetingSummary = {
+  verification?: {
+    verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION';
+    rejectionReason?: string | null;
+    verifiedBy?: string;
+    verifiedAt?: string;
+  } | null;
+  rejectionReason?: string | null;
   id?: number; meetingCode?: string; meetingNumber?: number; meetingType?: MeetingType;
   meetingTitle?: string; meetingStatus?: MeetingStatus; meetingDate?: string; meetingTime?: LocalTime;
   nextMeetingDate?: string; nextMeetingTime?: LocalTime; aloneWith?: string; personName?: string;

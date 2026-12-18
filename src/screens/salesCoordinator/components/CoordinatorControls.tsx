@@ -7,8 +7,8 @@ import { popupStyles,styles } from '../../salesCoordinatorStyles';
 import { PAGE_SIZE } from '../coordinatorConstants';
 import type { Tab } from '../coordinatorTypes';
 
-export function SubmitButton({ submitting, onPress, label, blue = false }: { submitting: boolean; onPress: () => void; label: string; blue?: boolean }) {
-  return <VerificationActionButton kind="verify" label={label} disabled={submitting} onPress={onPress} style={[styles.submit, blue && popupStyles.submit, submitting && styles.disabled]}>{submitting ? <ActivityIndicator color="#fff" /> : <Icon source="check-decagram-outline" size={20} color="#fff" />}<Text style={styles.submitText}>{submitting ? 'Verifying...' : label}</Text></VerificationActionButton>;
+export function SubmitButton({ submitting, onPress, label, blue = false, compact = false }: { submitting: boolean; onPress: () => void; label: string; blue?: boolean; compact?: boolean }) {
+  return <VerificationActionButton kind="verify" label={label} disabled={submitting} onPress={onPress} style={[styles.submit, blue && popupStyles.submit, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }, submitting && styles.disabled]}>{submitting ? <ActivityIndicator color="#fff" /> : <Icon source="check-decagram-outline" size={20} color="#fff" />}<Text numberOfLines={1} style={[styles.submitText, compact && { fontSize: 13 }]}>{submitting ? 'Verifying...' : label}</Text></VerificationActionButton>;
 }
 
 export function AutoRefreshBadge({ tab, refreshing, submitting, nextRefreshAt, nextVerifiedRefreshAt, nextTaskRefreshAt, nextAssignedLeadsRefreshAt, compact = false, countOnly = false }: { countOnly?: boolean; compact?: boolean; tab: Tab; refreshing: boolean; submitting: boolean; nextRefreshAt: MutableRefObject<number>; nextVerifiedRefreshAt: MutableRefObject<number>; nextTaskRefreshAt: MutableRefObject<number>; nextAssignedLeadsRefreshAt: MutableRefObject<number> }) {

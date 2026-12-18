@@ -1,3 +1,4 @@
+import type { VerificationDraft } from '../types/verificationDraft';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
 import type { ActiveMeetingResponse, ApiResponse, CancelMeetingRequest, MeetingDetail, MeetingDropdown, MeetingResponse, MeetingSearchRequest, MeetingSummary, MeetingUpdate, PageResponse, RescheduleMeetingRequest, ScheduleMeetingRequest, MeetingWorkflowRequest, MeetingVerificationRequest } from '../types/meeting';
@@ -62,6 +63,8 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
 };
 
 export const meetingApi = {
+  getVerificationDraft: (code: string, signal?: AbortSignal) => directCall<VerificationDraft<MeetingVerificationRequest>>(`/v1/meetings/verification/${codePath(code)}/draft`, { signal }),
+  saveVerificationDraft: (code: string, data: MeetingVerificationRequest) => directCall<VerificationDraft<MeetingVerificationRequest>>(`/v1/meetings/verification/${codePath(code)}/draft`, json(data)),
   reject: (meetingCode: string, reason: string) => {
     if (!meetingCode.trim() || !reason.trim()) return Promise.reject(new Error('Meeting code and reason are required.'));
     return directCall<MeetingResponse>(`/v1/meetings/verification/${codePath(meetingCode.trim())}/reject?reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });

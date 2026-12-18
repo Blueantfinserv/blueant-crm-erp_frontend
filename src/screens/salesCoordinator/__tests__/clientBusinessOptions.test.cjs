@@ -101,7 +101,7 @@ test('workspace places categories, optional amounts and submit in separate regio
   assert.ok(h.text(workspace.props.amounts).includes('Business Amounts'));
   assert.ok(h.text(workspace.props.amounts).includes('Redeem'));
   assert.ok(!h.text(workspace.props.categories).includes('Amount (optional)'));
-  assert.ok(h.nodes(workspace.props.footer).some(node => node.props?.label === 'Verify Client Meeting'));
+  assert.ok(h.nodes(workspace.props.footer).some(node => node.props?.label === 'Verify'));
 });
 
 
@@ -149,4 +149,25 @@ test('only the eleven requested categories open amount inputs', async () => {
   assert.equal(h.nodes(workspace.props.amounts).filter(node => node.type === 'TextInput').length, 11);
   assert.ok(!h.text(workspace.props.amounts).includes('optional'));
   assert.equal(h.form().businessItems.length, 23);
+});
+
+
+test('custom client dropdowns retain hour formatting, companion cleanup and business reset', () => {
+  const h = harness(async () => ['Redeem'], 'YES', true);
+  const fields = () => h.nodes(h.nodes(h.render()).find(node => node.type === 'ClientVerificationWorkspace').props.fields);
+  const dropdown = label => fields().find(node => node.type === 'VerificationDropdown' && node.props.label === label);
+  assert.ok(dropdown('Meeting Time'));
+  assert.ok(dropdown('Along With'));
+  assert.ok(dropdown('Business/Service Request'));
+  assert.ok(dropdown('BlueAnt App Used'));
+  dropdown('Meeting Time').props.onChange('14');
+  assert.equal(h.form().meetingTime, '14:00:00');
+  h.form().personName = 'Someone'; h.form().position = 'SM';
+  dropdown('Along With').props.onChange('SELF');
+  assert.equal(h.form().personName, ''); assert.equal(h.form().position, '');
+  h.form().businessItems = [{ businessType: 'Redeem', amount: '100' }];
+  dropdown('Business/Service Request').props.onChange('NO');
+  assert.deepEqual(h.form().businessItems, []);
+  h.form().blueantAppLocked = true;
+  assert.equal(dropdown('BlueAnt App Used').props.disabled, true);
 });

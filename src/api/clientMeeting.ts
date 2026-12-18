@@ -1,3 +1,4 @@
+import type { VerificationDraft } from '../types/verificationDraft';
 import { publishClientMeetingChange,subscribeClientMeetingChanges } from '../utils/clientMeetingChanges';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
@@ -133,6 +134,8 @@ const meetingClients = new Map<string, string>();
 
 export const clientMeetingApi = {
   clearCoordinatorCache,
+  getVerificationDraft: (code: string, signal?: AbortSignal) => get<VerificationDraft<ClientMeetingVerificationRequest>>(`/v1/client-meetings/verification/${encodeURIComponent(code)}/draft`, signal),
+  saveVerificationDraft: (code: string, data: ClientMeetingVerificationRequest) => post<VerificationDraft<ClientMeetingVerificationRequest>>(`/v1/client-meetings/verification/${encodeURIComponent(code)}/draft`, data),
   async reject(meetingCode: string, reason: string): Promise<ClientMeetingResponse> {
     if (!meetingCode.trim() || !reason.trim()) throw new Error('Meeting code and reason are required.');
     const meeting = await post<ClientMeetingResponse>(`/v1/client-meetings/verification/${encodeURIComponent(meetingCode.trim())}/reject?reason=${encodeURIComponent(reason.trim())}`);

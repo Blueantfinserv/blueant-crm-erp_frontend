@@ -30,6 +30,7 @@ function harness(progress) {
     if (name.endsWith('/salesCoordinatorStyles')) return { styles, popupStyles: styles };
     if (name.endsWith('/coordinatorConstants')) return { PAGE_SIZE: 100 };
     if (name.endsWith('/VerificationDropdown')) return {};
+    if (name.endsWith('/VerificationActionButton')) return {};
     return require(name);
   };
   const file = path.join(__dirname, '../components/CoordinatorControls.tsx');

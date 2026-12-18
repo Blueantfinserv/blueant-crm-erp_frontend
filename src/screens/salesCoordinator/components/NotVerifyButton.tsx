@@ -2,7 +2,7 @@ import { VerificationActionButton } from './VerificationActionButton';
 import { useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 
-export function NotVerifyButton({ onReject, disabled }: { onReject?: (reason: string) => Promise<void>; disabled: boolean }) {
+export function NotVerifyButton({ onReject, disabled, compact = false }: { onReject?: (reason: string) => Promise<void>; disabled: boolean; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +19,7 @@ export function NotVerifyButton({ onReject, disabled }: { onReject?: (reason: st
   };
   const button = { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: '#FDA4AF', backgroundColor: '#FFF1F2' };
   return <>
-    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }]}><Text style={{ color: '#BE123C', fontWeight: '700' }}>Not Verify</Text></VerificationActionButton>
+    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }]}><Text numberOfLines={1} style={{ color: '#BE123C', fontWeight: '700', fontSize: compact ? 13 : undefined }}>Not Verify</Text></VerificationActionButton>
     <Modal transparent visible={open} animationType="fade" onRequestClose={close}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.5)' }}>
         <View style={{ width: '100%', maxWidth: 460, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', gap: 14 }}>

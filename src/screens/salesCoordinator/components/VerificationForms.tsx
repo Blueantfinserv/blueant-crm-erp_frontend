@@ -1,13 +1,11 @@
 import { NotVerifyButton } from './NotVerifyButton';
 import { ClientVerificationWorkspace } from './ClientVerificationWorkspace';
 import { MobileDetailSection } from './MobileDetailSection';
-import { Picker } from '@react-native-picker/picker';
 import { createElement,useEffect,useState } from 'react';
 import { clientMeetingApi } from '../../../api/clientMeeting';
 import { Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
-import { useAppTheme } from '../../../theme/ThemeProvider';
 import type { MeetingResponse } from '../../../types/meeting';
 import { popupStyles,styles,verificationStyles } from '../../salesCoordinatorStyles';
 import { AGE_GROUP_LABELS,AGE_GROUP_OPTIONS,BEST_TIME_OPTIONS,CLIENT_POSITION_OPTIONS,clientBusinessDefinition,FIELDS,HOURS,JOINED_PERSON_NAMES,MEETING_WITH_OPTIONS,NOT_CONDUCTED_FIELDS,POPUP_MIN_HEIGHT_FOR_NO_SCROLL,POPUP_STACK_WIDTH,POSITION_OPTIONS,PRIOR_INVESTMENT_OPTIONS,PROFESSION_LABELS,PROFESSION_OPTIONS } from '../coordinatorConstants';
@@ -27,6 +25,13 @@ function JoinedPersonDropdown({ value, onChange }: { value: string; onChange: (v
 
 export const verificationPopupCss = `
 #blueant-verification-popup { box-sizing: border-box; }
+#blueant-client-verification-body { scrollbar-width: thin; scrollbar-color: #BCC7DE transparent; }
+#blueant-client-verification-body::-webkit-scrollbar { width: 5px; }
+#blueant-client-verification-body::-webkit-scrollbar-thumb { border-radius: 99px; background: #BCC7DE; }
+#blueant-client-verification-body::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+#blueant-client-verification input:focus-visible, #blueant-client-verification textarea:focus-visible {
+  outline: none; border-color: #8EA9EA; box-shadow: 0 0 0 3px rgba(59, 100, 220, .08);
+}
 #blueant-business-category-list {
   scrollbar-width: thin;
   scrollbar-color: #BCC7DE transparent;
@@ -57,9 +62,9 @@ export const verificationPopupCss = `
 #blueant-verification-fields input { min-width: 0; height: 40px !important; box-sizing: border-box; }
 `;
 
-export function LeadVerificationPopup({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject }: {
+export function LeadVerificationPopup({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject, onHold }: {
   meeting: MeetingResponse; form: VerificationForm; setForm: React.Dispatch<React.SetStateAction<VerificationForm>>;
-  submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void; onReject?: (reason: string) => Promise<void>;
+  submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void; onClose: () => void; onReject?: (reason: string) => Promise<void>; onHold?: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   // Browser zoom viewport ko chhota karta hai. Isliye layout sirf real mobile width par stack hota hai.
@@ -77,7 +82,7 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
       <Details meeting={meeting} visitOnly={visitOnly} presentation="summary" hideMeetingDate />
       <View style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: 14, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</View>
     </ScrollView>
-    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
+    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: '#B45309', fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
   </View>;
   return <Container nativeID="blueant-verification-popup" style={scrollable ? popupStyles.scroll : popupStyles.layout} {...(scrollable ? { contentContainerStyle: [popupStyles.layout, stacked && popupStyles.stacked], keyboardShouldPersistTaps: 'handled' as const } : {})}>
     {Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}
@@ -102,15 +107,14 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
           {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
         </View>
         <View style={popupStyles.footer}>
-          <View style={popupStyles.submitWrap}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
+          <View style={popupStyles.submitWrap}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: '#B45309', fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
         </View>
       </View>
     </View>
   </Container>;
 }
 
-export function ClientVerificationFields({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject }: { onClose?: () => void; onReject?: (reason: string) => Promise<void>; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void }) {
-  const { isDark } = useAppTheme();
+export function ClientVerificationFields({ meeting, form, setForm, submitError, autofillWarning, submitting, onSubmit, onClose, onReject, onHold }: { onClose?: () => void; onReject?: (reason: string) => Promise<void>; onHold?: () => void; meeting: MeetingResponse; form: ClientVerificationForm; setForm: React.Dispatch<React.SetStateAction<ClientVerificationForm>>; submitError: string | null; autofillWarning?: string | null; submitting: boolean; onSubmit: () => void }) {
   const compact = useWindowDimensions().width < (onClose ? 1000 : POPUP_STACK_WIDTH);
   const notConducted = isNotConductedMeeting(meeting);
   const workspace = Boolean(onClose);
@@ -131,12 +135,22 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     }).finally(() => { if (!cancelled) setBusinessOptionsLoading(false); });
     return () => { cancelled = true; };
   }, [notConducted, form.businessGenerated, businessOptions.length, businessOptionsRetry]);
-  const pickerOptionColor = isDark ? '#FFFFFF' : '#000000';
   const amountError = Boolean(submitError?.startsWith('Enter a valid amount'));
   const update = <K extends keyof ClientVerificationForm>(key: K, value: ClientVerificationForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const dateField = (label: string, key: 'newMeetingDate' | 'meetingDate') => <DatePickerField key={key} label={label} value={form[key]} placeholder="Choose date" maxDate={localToday()} onSelect={(value) => update(key, value)} style={verificationStyles.field} controlStyle={workspace ? { height: 40 } : undefined} />;
-  const remarksField = <View style={[styles.field, verificationStyles.field, workspace && { width: '100%', minWidth: 0, flexGrow: 0 }]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor="#94A3B8" multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea]} /></View>;
-  const select = (label: string, key: 'aloneWith' | 'businessGenerated' | 'blueantAppUsed' | 'position', options: readonly string[]) => <View key={key} style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>{label}</Text><View style={[styles.pickerShell, verificationStyles.control, workspace && { height: 40 }]}><Picker enabled={!(key === 'blueantAppUsed' && form.blueantAppLocked)} selectedValue={form[key]} onValueChange={(value) => { const next = String(value); if (key === 'aloneWith' && next === 'SELF') setForm((current) => ({ ...current, aloneWith: next, personName: '', position: '' })); else if (key === 'businessGenerated' && next !== 'YES') setForm((current) => ({ ...current, businessGenerated: next, businessItems: [] })); else update(key, next); }} style={[styles.picker, verificationStyles.control, workspace && { height: 40 }]}><Picker.Item label={`Select ${label.toLowerCase()}`} value="" color={pickerOptionColor} />{options.map((option) => <Picker.Item key={option} label={option === 'SOMEONE' ? 'Someone' : option === 'SELF' ? 'Alone' : option === 'SUPER_ADMIN' ? 'Super Admin' : option === 'TL' ? 'Team Leader' : option === 'SM' ? 'Sales Manager' : option} value={option} color={pickerOptionColor} />)}</Picker></View></View>;
+  const remarksField = <View style={[styles.field, verificationStyles.field, workspace && { width: '100%', minWidth: 0, flexGrow: 0 }]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor="#94A3B8" multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea, workspace && { height: 40, minHeight: 40, borderColor: '#DFE6F2', backgroundColor: '#F8FAFF' }]} /></View>;
+  const select = (label: string, key: 'aloneWith' | 'businessGenerated' | 'blueantAppUsed' | 'position', options: readonly string[]) => <View key={key} style={[styles.field, verificationStyles.field]}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <VerificationDropdown hidePlaceholderOption label={label} value={form[key]} disabled={key === 'blueantAppUsed' && form.blueantAppLocked}
+      onChange={(next) => {
+        if (key === 'aloneWith' && next === 'SELF') setForm((current) => ({ ...current, aloneWith: next, personName: '', position: '' }));
+        else if (key === 'businessGenerated' && next !== 'YES') setForm((current) => ({ ...current, businessGenerated: next, businessItems: [] }));
+        else update(key, next);
+      }}
+      options={[{ label: key === 'blueantAppUsed' ? 'Select Yes / No' : `Select ${label.toLowerCase()}`, value: '' }, ...options.map(option => ({ value: option,
+        label: option === 'SOMEONE' ? 'Someone' : option === 'SELF' ? 'Alone' : option === 'SUPER_ADMIN' ? 'Super Admin' : option === 'TL' ? 'Team Leader' : option === 'SM' ? 'Sales Manager' : option,
+      }))]} />
+  </View>;
   const toggleBusinessItem = (businessType: ClientBusinessType) => setForm((current) => ({
     ...current,
     businessItems: current.businessItems.some((item) => item.businessType === businessType)
@@ -154,8 +168,11 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     return <View key={item.businessType} style={[verificationStyles.investmentDetailCard, workspace && { width: '15.8%' }, [verificationStyles.amountToneBlue, verificationStyles.amountToneTeal, verificationStyles.amountToneAmber][index % 3], compact && { minWidth: 0, width: '100%' }]}><View style={verificationStyles.investmentDetailHeading}><View style={verificationStyles.investmentDetailIcon}><Icon source={definition.icon} size={14} color="#3156C8" /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={verificationStyles.investmentDetailTitle}>{definition.label}</Text></View></View><View style={verificationStyles.investmentInputField}><TextInput value={item.amount} onChangeText={(amount) => updateBusinessAmount(item.businessType, amount)} accessibilityLabel={`${definition.label} amount (required)`} placeholder="Enter amount" placeholderTextColor="#94A3B8" keyboardType="numeric" style={[styles.input, verificationStyles.input, { height: 26, paddingVertical: 2 }, invalid && verificationStyles.investmentInputInvalid]} />{invalid ? <Text style={verificationStyles.investmentInputError}>Enter 0 or a positive number.</Text> : null}</View></View>;
   })}</View> : null;
   const [selectedHour = ''] = form.meetingTime.split(':');
-  const meetingTime = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Meeting Time</Text><View style={[styles.pickerShell, verificationStyles.control, workspace && { height: 40 }]}><Picker selectedValue={selectedHour} onValueChange={(hour) => update('meetingTime', hour ? `${hour}:00:00` : '')} style={[styles.picker, verificationStyles.control, workspace && { height: 40 }]}><Picker.Item label="Hour" value="" color={pickerOptionColor} />{HOURS.map((hour) => <Picker.Item key={hour} label={hour} value={hour} color={pickerOptionColor} />)}</Picker></View></View>;
-  const categories = form.businessGenerated === 'YES' ? <View style={[verificationStyles.investmentPanel, workspace && { flex: 1, minHeight: 0, backgroundColor: '#F5F4FF', borderColor: '#DCD8F6' }]}>
+  const meetingTime = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Meeting Time</Text>
+    <VerificationDropdown hidePlaceholderOption label="Meeting Time" value={selectedHour} onChange={(hour) => update('meetingTime', hour ? `${hour}:00:00` : '')}
+      options={[{ label: 'Select hour', value: '' }, ...HOURS.map(hour => ({ label: hour, value: hour }))]} />
+  </View>;
+  const categories = form.businessGenerated === 'YES' ? <View style={[verificationStyles.investmentPanel, workspace && { flex: 1, minHeight: 0, backgroundColor: '#F3F6FF', borderColor: '#DCE4F7', borderRadius: 14, padding: 12 }]}>
           <View style={verificationStyles.investmentPanelHeader}>
             <View style={verificationStyles.investmentPanelIcon}><Icon source="briefcase-outline" size={18} color="#4F46E5" /></View>
             <View style={verificationStyles.investmentPanelCopy}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text></View>
@@ -177,6 +194,11 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
           {!businessOptionsLoading && !businessOptionsError && businessOptions.length > 0 && !businessOptions.some(type => clientBusinessDefinition(type).label.toLowerCase().includes(businessSearch.trim().toLowerCase())) ? <Text style={styles.help}>No matching categories</Text> : null}
           {!workspace ? selectedBusinessDetails() : null}
         </View> : null;
+  const actions = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%', maxWidth: 420, alignSelf: 'flex-end' }}>
+    {onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, height: 40, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text numberOfLines={1} style={{ color: '#B45309', fontWeight: '800', fontSize: 13 }}>Hold</Text></Pressable> : null}
+    {onReject ? <View style={{ flex: 1, minWidth: 0, height: 40 }}><NotVerifyButton onReject={onReject} disabled={submitting} compact /></View> : null}
+    <View style={{ flex: 1, minWidth: 0 }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify" compact /></View>
+  </View>;
   if (onClose) {
     const fields = <>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View style={styles.formGrid}>
       {notConducted ? dateField('Meeting Date', 'meetingDate') : <>
@@ -188,7 +210,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
       categories={!notConducted ? categories ?? <View style={verificationStyles.investmentPanel}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={styles.help}>Select Yes under Business/Service Request to add categories.</Text></View> : null}
       amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color="#4F46E5" /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
-      footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 3, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flex: compact ? undefined : 1.2, width: compact ? '100%' : undefined }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View></View></View></View>}
+      footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 1, minWidth: 0, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flexShrink: 0, width: compact ? '100%' : 420, maxWidth: '100%' }}>{actions}</View></View></View>}
     /></>;
   }
   return <View style={[styles.formSection, verificationStyles.section]}>
@@ -206,7 +228,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
       </>}
     </View>
     {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
-    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify Client Meeting" /></View></View>
+    {actions}
   </View>;
 }
 

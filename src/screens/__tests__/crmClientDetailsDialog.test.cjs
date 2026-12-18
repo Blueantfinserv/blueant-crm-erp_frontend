@@ -133,3 +133,24 @@ test('shared screen uses supplied CRM data without starting RM/SC-only history o
  const button=find(rmTree,n=>n.props?.accessibilityLabel==='Update meeting for Amit');
  assert.ok(button);button.props.onPress();assert.equal(updated,1);
 });
+
+test('prospect detail shows nested backend rejection instead of Completed or verified answers',async()=>{
+ const record={meetingCode:'M-REJECTED',leadId:2042,meetingStatus:'COMPLETED',meetingDate:'2026-12-18',verificationStatus:'VERIFIED',verification:{verificationStatus:'REJECTED',rejectionReason:'Wrong meeting details'}};
+ const h=harness('src/modules/salesManager/tasks/SalesManagerLeadDetailScreen.tsx',{
+  '/AuthContext':{useAuth:()=>({user:{role:'SALES_MANAGER'}})},
+  '/useClientHistory':{useClientHistory:()=>({history:[],loading:false,error:null,stale:false})},
+  '/ClientHistoryService':{hasPendingClientVerification:()=>false},
+  '/MeetingService':{meetingService:{getVerificationMeetings:async()=>[record]}},
+  '/meeting':{meetingApi:{getHistory:async()=>({data:[record]}),getMeeting:async()=>({data:record})}},
+  '/lead':{leadApi:{getLeadDetails:async()=>({data:{}})}},
+  '/ClientDocumentService':{downloadClientDocument:()=>{}},
+  '/clientMeeting':{clientMeetingApi:{}},
+  '/theme':{theme:{shadow:{card:{}}}},
+ });
+ const props={lead:{id:'L1',leadId:2042,uniqueLeadId:'L1',taskKind:'PROSPECT',name:'Test prospect',phone:'',locationText:'',coordinates:{latitude:0,longitude:0},remarks:'',lastUpdated:''},onBack:()=>{}};
+ h.render('SalesManagerLeadDetailScreen',props);await tick();await tick();
+ const tree=h.render('SalesManagerLeadDetailScreen',props);
+ assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Not Verified'));
+ assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Meeting Not Verified: Wrong meeting details'));
+ assert.equal(find(tree,n=>n.type==='Text'&&n.props.children==='COMPLETED'),null);
+});

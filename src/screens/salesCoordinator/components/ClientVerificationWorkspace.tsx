@@ -30,7 +30,7 @@ export function ClientVerificationWorkspace({ meeting: m, fields, categories, am
     ['card-account-details-outline', 'Client Details', [m.speciality, m.clinicAddress].filter(Boolean).join(' \u00b7 ') || '\u2014'],
   ];
   const heading = (icon: string, title: string) => <View style={s.sectionHeading}><Icon source={icon} size={19} color={title === 'Client PC Verification' || title === 'Client Location' ? '#0F766E' : title === 'Remarks' ? '#B7791F' : '#3159AD'} /><Text style={s.sectionTitle}>{title}</Text></View>;
-  return <View style={[s.root, { maxHeight: Math.max(240, height - 36) }]}>
+  return <View nativeID="blueant-client-verification" style={[s.root, { maxHeight: Math.max(240, Math.floor((height - (width < 760 ? 20 : 32)) * 0.94)) }]}>
     <View style={[s.header, { marginHorizontal: horizontalInset }, contentWidth > 0 && { width: Math.max(0, contentWidth - horizontalInset * 2), alignSelf: 'flex-start', marginRight: 0 }]}>
       <View pointerEvents="none" style={s.patternCircle} /><View pointerEvents="none" style={s.patternRing} /><View pointerEvents="none" style={s.patternStripe} />
       <View style={s.avatar}><Icon source="account-outline" size={23} color="#FFFFFF" /></View>
@@ -40,7 +40,7 @@ export function ClientVerificationWorkspace({ meeting: m, fields, categories, am
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Close meeting verification" onPress={onClose} style={s.close}><Icon source="close" size={20} color="#FFFFFF" /></Pressable>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" onContentSizeChange={width => setContentWidth(current => current === width ? current : width)} contentContainerStyle={[s.body, narrow && { padding: 12 }]}>
+    <ScrollView nativeID="blueant-client-verification-body" style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} keyboardShouldPersistTaps="handled" onContentSizeChange={width => setContentWidth(current => current === width ? current : width)} contentContainerStyle={[s.body, narrow && { padding: 12 }]}>
       <View style={[s.columns, narrow && { flexDirection: 'column' }]}>
         <View style={s.main} onLayout={event => { const measured = Math.ceil(event.nativeEvent.layout.height); setMainHeight(current => current === measured ? current : measured); }}>
           <View style={s.summary}>{summary.map(([icon, value, label], index) => <View key={label} style={[s.summaryItem, narrow && { width: '48%', flexGrow: 0 }]}><View style={[s.summaryIcon, [s.iconBlue, s.iconTeal, s.iconAmber][index]]}><Icon source={icon!} size={21} color={['#3159AD', '#0F766E', '#A16207'][index]} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={s.summaryValue}>{show(value)}</Text><Text style={s.label}>{label}</Text></View></View>)}</View>
@@ -59,14 +59,15 @@ export function ClientVerificationWorkspace({ meeting: m, fields, categories, am
         {categories ? <View style={[s.aside, !narrow && mainHeight > 0 && { height: mainHeight }, narrow && { width: '100%' }]}>{categories}</View> : null}
       </View>
       {amounts}
-      {footer}
+      {narrow ? footer : null}
     </ScrollView>
+    {!narrow ? <View style={s.footer}>{footer}</View> : null}
   </View>;
 }
 
 const s = StyleSheet.create({
-  root: { flexShrink: 1, backgroundColor: '#F9FAFF' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginTop: 10, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#24366F', borderRadius: 14, overflow: 'hidden', shadowColor: '#182550', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.13, shadowRadius: 8, elevation: 4 },
+  root: { flexShrink: 1, minHeight: 0, backgroundColor: '#F7F9FD' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginTop: 10, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#24366F', borderRadius: 14, overflow: 'hidden', shadowColor: '#182550', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.13, shadowRadius: 8, elevation: 4 },
   patternCircle: { position: 'absolute', width: 180, height: 180, borderRadius: 90, right: 80, top: -120, backgroundColor: 'rgba(255,255,255,0.06)' },
   patternRing: { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 24, borderColor: 'rgba(255,255,255,0.04)', right: 145, bottom: -180 },
   patternStripe: { position: 'absolute', width: 70, height: 160, backgroundColor: 'rgba(255,255,255,0.04)', right: 30, top: -70, transform: [{ rotate: '-30deg' }] },
@@ -76,9 +77,10 @@ const s = StyleSheet.create({
   avatar: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   name: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
   close: { width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: 20, paddingBottom: 18, gap: 13, backgroundColor: '#F7F9FD' },
+  body: { paddingHorizontal: 20, paddingBottom: 8, gap: 10, backgroundColor: '#F7F9FD' },
+  footer: { flexShrink: 0, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, borderTopWidth: 1, borderTopColor: '#E3EAF6', backgroundColor: '#FFFFFF' },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  main: { flex: 1, minWidth: 0, gap: 13 },
+  main: { flex: 1, minWidth: 0, gap: 10 },
   aside: { width: '25%', minWidth: 0 },
   summary: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE5F5', borderRadius: 12 },
   summaryItem: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '30%', flexGrow: 1, padding: 3 },
@@ -89,20 +91,20 @@ const s = StyleSheet.create({
   tintBlue: { backgroundColor: '#F3F7FF', borderColor: '#DBE6FA' },
   tintTeal: { backgroundColor: '#EFFAF7', borderColor: '#CCEAE1' },
   tintAmber: { backgroundColor: '#FFFAF0', borderColor: '#F1E5CC' },
-  verificationCard: { backgroundColor: '#F3FBF8', borderColor: '#CBE7DD' },
+  verificationCard: { backgroundColor: '#F0FAF7', borderColor: '#CBE7DD', borderLeftWidth: 3, borderLeftColor: '#20A58C' },
   summaryValue: { fontSize: 12, fontWeight: '800', color: '#17264A' },
-  card: { gap: 7, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: '#DFE5F3', backgroundColor: '#FFFFFF' },
+  card: { gap: 7, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#DFE5F3', backgroundColor: '#FFFFFF', shadowColor: '#233B70', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.035, shadowRadius: 6 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: '#15254C' },
   subtitle: { fontSize: 10, color: '#64748B', marginTop: -4 },
-  label: { color: '#66738E', fontSize: 10, marginBottom: 4 },
+  label: { color: '#66738E', fontSize: 10, marginBottom: 3 },
   value: { color: '#182844', fontSize: 11, lineHeight: 16, fontWeight: '600' },
   infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   infoItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, width: '18%', flexGrow: 1, borderRadius: 9, borderWidth: 1, borderColor: '#E4E9F5', backgroundColor: '#FAFBFF', padding: 7, minHeight: 44 },
   addressRow: { flexDirection: 'row', gap: 8, alignItems: 'stretch' },
   clientLocation: { flex: 1.2, minWidth: 0, padding: 8, borderWidth: 1, borderColor: '#CCF0E7', borderRadius: 9, backgroundColor: '#F0FDFA', gap: 4 },
   context: { flexDirection: 'row', gap: 10 },
-  contextCard: { padding: 10, borderRadius: 12, borderWidth: 1, gap: 8, minHeight: 74 },
+  contextCard: { padding: 9, borderRadius: 12, borderWidth: 1, gap: 5, minHeight: 58 },
   more: { color: '#4F46E5', fontWeight: '700', fontSize: 10, marginTop: 4 },
   map: { width: 36, height: 36, flexShrink: 0, alignSelf: 'center', borderRadius: 9, backgroundColor: '#008575', alignItems: 'center', justifyContent: 'center' },
 });

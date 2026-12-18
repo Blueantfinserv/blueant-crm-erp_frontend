@@ -1,3 +1,4 @@
+import { meetingVerificationDisplay } from './meetingVerificationDisplay';
 import { sortedClientHistory } from '../../../utils/clientHistorySelectors';
 import { useAuth } from '../../../context/AuthContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -199,6 +200,8 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
   const meetingHistory = useMemo(() => isClient
     ? sortedClientHistory(clientHistory.history ?? []) as unknown as MeetingResponse[]
     : prospectHistory, [isClient, clientHistory.history, prospectHistory]);
+  const rejectedMeeting = meetingHistory.find(meeting => meetingVerificationDisplay(meeting).status === 'REJECTED');
+  const rejectedVerification = rejectedMeeting ? meetingVerificationDisplay(rejectedMeeting) : undefined;
   const historyLoading = isClient ? Boolean(lead.clientCode) && clientHistory.history === undefined && !clientHistory.error : prospectHistoryLoading;
   const historyError = isClient ? clientHistory.error : prospectHistoryError;
   useEffect(() => {
@@ -235,7 +238,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
         const meetings = await meetingService.getVerificationMeetings('VERIFIED');
         if (!active) return;
         const matching = meetings
-          .filter((meeting) => (
+          .filter((meeting) => (!meetingVerificationDisplay(meeting).status || meetingVerificationDisplay(meeting).status === 'VERIFIED') && (
             (lead.leadId !== undefined && meeting.leadId === lead.leadId)
             || (Boolean(lead.leadCode) && meeting.leadCode === lead.leadCode)
             || (Boolean(lead.meetingCode) && meeting.meetingCode === lead.meetingCode)
@@ -513,7 +516,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
               ) : (
                 <View style={styles.verificationState}>
                   <Icon source="clock-outline" size={18} color="#94A3B8" />
-                  <Text style={styles.verificationStateText}>This prospect does not have a verified meeting response yet.</Text>
+                  <Text style={styles.verificationStateText}>{rejectedVerification ? `Meeting Not Verified${rejectedVerification.reason ? `: ${rejectedVerification.reason}` : '.'}` : 'This prospect does not have a verified meeting response yet.'}</Text>
                 </View>
               )}
             </View> : null}
@@ -593,7 +596,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
           <SectionHeading compact={splitClientRemarks} icon="history" title="Meeting History" subtitle={historyLoading ? 'Loading meeting history...' : `${meetingHistory.length} meeting${meetingHistory.length === 1 ? '' : 's'} recorded`} />
           {isClient && clientHistory.history !== undefined && historyError ? <Text accessibilityRole="alert" style={[styles.historyStateText, styles.historyError]}>Refresh failed. Showing previously loaded history. {historyError}</Text> : null}
           {isClient && clientHistory.history !== undefined && clientHistory.loading ? <Text style={styles.historyStateText}>Refreshing meeting history...</Text> : null}
-          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color="#4F46E5" /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color="#DC2626" /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={styles.historyTop}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><Text style={styles.historyStatus}>{isClient ? clientMeeting.meetingConducted ?? clientMeeting.meetingStatus ?? 'SCHEDULED' : meeting.meetingStatus ?? 'SCHEDULED'}</Text></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color="#94A3B8" /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
+          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color="#4F46E5" /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color="#DC2626" /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const verification = meetingVerificationDisplay(meeting); const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={styles.historyTop}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><Text style={[styles.historyStatus, verification.status === 'REJECTED' && styles.historyRejected]}>{verification.label ?? (isClient ? clientMeeting.meetingConducted ?? clientMeeting.meetingStatus ?? 'SCHEDULED' : meeting.meetingStatus ?? 'SCHEDULED')}</Text></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{verification.reason ? <Text style={[styles.historyRemarks, { color: '#BE123C' }]}>Not verified reason: {verification.reason}</Text> : null}{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color="#94A3B8" /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
         </View> : null}
       </ScrollView>
     </View>
@@ -749,6 +752,7 @@ const styles = StyleSheet.create({
   historyCopy: { minWidth: 0, flex: 1 },
   historyTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   historyTitle: { minWidth: 0, flex: 1, color: '#1E1B4B', fontSize: 11, fontWeight: '900' },
+  historyRejected: { color: '#BE123C', backgroundColor: '#FFF1F2' },
   historyStatus: { maxWidth: '42%', overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 99, color: '#5B21B6', fontSize: 7, fontWeight: '900', backgroundColor: '#EDE9FE' },
   historyMeta: { marginTop: 4, color: '#64748B', fontSize: 9, fontWeight: '700' },
   historyRemarks: { marginTop: 5, color: '#475569', fontSize: 10, lineHeight: 15, fontWeight: '600' },

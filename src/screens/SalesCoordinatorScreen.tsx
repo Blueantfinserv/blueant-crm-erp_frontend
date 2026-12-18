@@ -1,3 +1,4 @@
+import { leadDraftPayload, clientDraftPayload, restoreLeadDraft, restoreClientDraft } from './salesCoordinator/verificationDraft';
 import { loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
 import { createServerVerifiedMeetingPager } from './salesCoordinator/serverVerifiedMeetingPager';
 import { buildCoordinatorTasks, coordinatorTaskStatus } from './salesCoordinator/coordinatorTasks';
@@ -654,7 +655,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           initialForm.blueantAppUsed = existing.blueantAppUsed;
           initialForm.blueantAppLocked = true;
         }
-        setClientForm(initialForm); setSelected(hydrated);
+        const draft = await clientMeetingApi.getVerificationDraft(hydrated.meetingCode!, controller.signal);
+        if (!current()) return;
+        const activeDraft = draft.hasDraft && draft.draftState === 'ACTIVE' ? draft.draftData : undefined;
+        setClientForm(activeDraft ? restoreClientDraft(initialForm, activeDraft) : initialForm); setSelected(hydrated);
         void loadClientVerificationAutofill(hydrated, controller.signal).then(records => {
           if (!current()) return;
           const prior = getPriorClientVerification(hydrated, records);
@@ -670,7 +674,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         });
       } else {
         const records = verifiedMeetingsRef.current;
-        setForm(createMeetingVerificationForm(hydrated, records)); setSelected(hydrated);
+        const draft = await meetingApi.getVerificationDraft(hydrated.meetingCode!, controller.signal);
+        if (!current()) return;
+        const activeDraft = draft.hasDraft && draft.draftState === 'ACTIVE' ? draft.draftData : undefined;
+        const initialForm = createMeetingVerificationForm(hydrated, records);
+        setForm(activeDraft ? restoreLeadDraft(initialForm, activeDraft) : initialForm); setSelected(hydrated);
         void loadLeadVerificationAutofill(hydrated, controller.signal).then(previousRecords => {
           if (!current() || !previousRecords.length) return;
           const autofilled = createMeetingVerificationForm(hydrated, mergeVerifiedMeetings(records, previousRecords));
@@ -787,6 +795,17 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       if (mounted.current && !hasLoaded.current) void refreshPendingMeetings(true);
       if (mounted.current && activeTabRef.current === 'responses' && !hasVerifiedData.current) void refreshVerifiedMeetings(true);
     }
+  };
+  const holdVerification = async () => {
+    if (!selected?.meetingCode || submittingRef.current) return;
+    submittingRef.current = true; setSubmitting(true); setSubmitError(null);
+    try {
+      if (selected.isClientMeeting) await clientMeetingApi.saveVerificationDraft(selected.meetingCode, clientDraftPayload(clientForm));
+      else await meetingApi.saveVerificationDraft(selected.meetingCode, leadDraftPayload(form));
+      closeVerification();
+      Alert.alert('On Hold', 'Verification answers saved. Reopen this pending meeting to continue.');
+    } catch (e) { setSubmitError(e instanceof Error ? e.message : 'Unable to save Hold. Please retry.'); }
+    finally { submittingRef.current = false; setSubmitting(false); }
   };
   const rejectVerification = async (reason: string) => {
     if (!selected?.meetingCode || submittingRef.current) throw new Error('Meeting is unavailable or a submission is in progress.');
@@ -974,8 +993,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={tab === 'responses' ? 100 : 25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : tab === 'responses' ? verifiedTotal : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
     </View>
     <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
-      {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color="#334155" /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
-        <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onClose={closeVerification} />
+      {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color="#334155" /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
+        <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} />
       ) : <>
       <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>
       <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>

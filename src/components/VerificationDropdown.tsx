@@ -6,7 +6,7 @@ import { Picker } from '@react-native-picker/picker';
 type Option = { value: string; label: string };
 type Props = {
   label: string; value: string; options: readonly Option[];
-  onChange: (value: string) => void; disabled?: boolean;
+  onChange: (value: string) => void; disabled?: boolean; hidePlaceholderOption?: boolean;
 };
 
 export function VerificationDropdown(props: Props) {
@@ -14,7 +14,9 @@ export function VerificationDropdown(props: Props) {
   return <View style={{ flex: 1, minWidth: 0 }}><Picker accessibilityLabel={props.label} enabled={!props.disabled} selectedValue={props.value} onValueChange={(value) => props.onChange(String(value))} style={{ height: 40, minWidth: 0 }}>{props.options.map((option) => <Picker.Item key={option.value} value={option.value} label={option.label} />)}</Picker></View>;
 }
 
-function WebVerificationDropdown({ label, value, options, onChange, disabled }: Props) {
+function WebVerificationDropdown({ label, value, options: allOptions, onChange, disabled, hidePlaceholderOption = false }: Props) {
+  const options = hidePlaceholderOption ? allOptions.filter(option => option.value !== '') : allOptions;
+  const placeholder = allOptions.find(option => option.value === '')?.label;
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -81,7 +83,7 @@ function WebVerificationDropdown({ label, value, options, onChange, disabled }: 
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open(); }
         if (event.key === 'Escape') close();
       }}>
-      <span>{options[selected]?.label ?? options[0]?.label ?? ''}</span>
+      <span>{options[selected]?.label ?? placeholder ?? options[0]?.label ?? ''}</span>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     {position ? createPortal(
@@ -109,7 +111,7 @@ function WebVerificationDropdown({ label, value, options, onChange, disabled }: 
           {options.map((option, index) => <div key={option.value} id={id + '-' + index} data-index={index} role="option" aria-selected={option.value === value}
             className={'ba-verification-select-option' + (index === active ? ' is-active' : '') + (option.value === value ? ' is-selected' : '')}
             onMouseEnter={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}>
-            <span>{option.label}</span>{option.value === value ? <span aria-hidden="true">?</span> : null}
+            <span>{option.label}</span>{option.value === value ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg> : null}
           </div>)}
         </div>
       </div>, trigger.current?.closest('[aria-modal="true"]') ?? document.body) : null}
