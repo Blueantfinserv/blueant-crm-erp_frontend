@@ -49,8 +49,8 @@ export function buildTeamCreatedClients(leads: readonly LeadResponse[], meetings
   return result;
 }
 
-export function filterTeamCreatedClients(records: readonly TeamConversion[], period: TeamMeetingPeriod, day: string, sm = '', keyword = '') {
-  const range = teamMeetingRange(period, day), query = keyword.trim().toLowerCase();
+export function filterTeamCreatedClients(records: readonly TeamConversion[], period: TeamMeetingPeriod, day: string, sm = '', keyword = '', customRange?: { fromDate: string; toDate: string }) {
+  const range = customRange ?? teamMeetingRange(period, day), query = keyword.trim().toLowerCase();
   return records.filter(record => {
     const date = (record.convertedAt ?? record.clientCreatedDate)?.slice(0, 10);
     return Boolean(date && date >= range.fromDate && date <= range.toDate)

@@ -1,3 +1,5 @@
+import { Surface } from '../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../theme/designTokens';
 import { meetingVerificationDisplay } from './meetingVerificationDisplay';
 import { sortedClientHistory } from '../../../utils/clientHistorySelectors';
 import { useAuth } from '../../../context/AuthContext';
@@ -6,7 +8,9 @@ import type { ReactNode } from 'react';
 import { useClientHistory } from './hooks/useClientHistory';
 import { hasPendingClientVerification } from '../../../services/ClientHistoryService';
 import type { ClientHistorySnapshot } from '../../../services/ClientHistoryService';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../theme/theme';
 import { meetingService } from '../../../services/MeetingService';
@@ -329,12 +333,12 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
           <View style={styles.heroGlowLarge} />
           <View style={styles.heroGlowSmall} />
           <View style={[styles.heroRow, isMobile && styles.mobileHeroRow]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={embedded ? 'Close client details' : 'Back to tasks'} onPress={onBack} style={styles.backButton}>
-              <Icon source={embedded ? 'close' : 'arrow-left'} size={19} color="#FFFFFF" />
+            <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={embedded ? 'Close client details' : 'Back to tasks'} onPress={onBack} style={styles.backButton}>
+              <Icon source={embedded ? 'close' : 'arrow-left'} size={19} color={palette.white} />
             </Pressable>
             <View style={[styles.heroIdentity, isMobile && styles.mobileHeroIdentity]}>
               <View style={styles.heroIcon}>
-                <Icon source="account-outline" size={22} color="#FFFFFF" />
+                <Icon source="account-outline" size={22} color={palette.white} />
               </View>
               <View style={styles.heroCopy}>
                 <Text style={styles.eyebrow}>{isClient ? 'CLIENT DETAILS' : 'PROSPECT DETAILS'}</Text>
@@ -349,15 +353,15 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
 
             <View style={[styles.heroActions, isMobile && styles.mobileHeroActions]}>
               {headerAction}
-              <Pressable onPress={() => void Linking.openURL(`tel:${phone}`)} style={[styles.heroAction, isMobile && styles.mobileHeroAction]}>
-                <Icon source="phone-outline" size={isMobile ? 12 : 15} color="#FFFFFF" />
+              <Pressable preserveLayout onPress={() => void Linking.openURL(`tel:${phone}`)} style={[styles.heroAction, isMobile && styles.mobileHeroAction]}>
+                <Icon source="phone-outline" size={isMobile ? 12 : 15} color={palette.white} />
                 <Text style={[styles.heroActionText, isMobile && styles.mobileHeroActionText]}>Call</Text>
               </Pressable>
-              <Pressable onPress={() => void Linking.openURL(`https://wa.me/${whatsapp}`)} style={[styles.heroAction, isMobile && styles.mobileHeroAction]}>
-                <Icon source="whatsapp" size={isMobile ? 12 : 15} color="#FFFFFF" />
+              <Pressable preserveLayout onPress={() => void Linking.openURL(`https://wa.me/${whatsapp}`)} style={[styles.heroAction, isMobile && styles.mobileHeroAction]}>
+                <Icon source="whatsapp" size={isMobile ? 12 : 15} color={palette.white} />
                 <Text style={[styles.heroActionText, isMobile && styles.mobileHeroActionText]}>WhatsApp</Text>
               </Pressable>
-              {onUpdateMeeting ? <Pressable
+              {onUpdateMeeting ? <Pressable preserveLayout
                 accessibilityRole="button"
                 accessibilityLabel={isVerificationPending ? 'Verification pending' : `Update meeting for ${lead.name}`}
                 accessibilityState={{ disabled: isVerificationPending }}
@@ -371,7 +375,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                   isVerificationPending && styles.updateActionDisabled,
                 ]}
               >
-                <Icon source={isVerificationPending ? 'clock-alert-outline' : 'calendar-edit'} size={isMobile ? 12 : 15} color={isVerificationPending ? '#94A3B8' : '#4C1D95'} />
+                <Icon source={isVerificationPending ? 'clock-alert-outline' : 'calendar-edit'} size={isMobile ? 12 : 15} color={isVerificationPending ? palette.subtle : '#4C1D95'} />
                 <Text style={[styles.updateActionText, isMobile && styles.mobileHeroActionText, isVerificationPending && styles.updateActionTextDisabled]}>{isVerificationPending ? 'Verification Pending' : 'Update Meeting'}</Text>
               </Pressable> : null}
             </View>
@@ -382,10 +386,10 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
 
       <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, splitClientRemarks && styles.compactContent]}>
         <View style={[styles.grid, splitClientRemarks && styles.compactGrid]}>
-          <View style={[styles.panel, styles.infoPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
+          <Surface preserveLayout style={[styles.panel, styles.infoPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
             <SectionHeading compact={splitClientRemarks} icon="account-details-outline" title={isClient ? 'Client Information' : 'Prospect Information'} subtitle={isClient ? 'Contact, clinic and account details' : 'Key contact and meeting details'} />
-            {clientProfileLoading ? <View style={styles.inlineState}><ActivityIndicator size="small" color="#4F46E5" /><Text style={styles.inlineStateText}>Loading client details...</Text></View> : null}
-            {clientProfileError ? <View style={styles.inlineState}><Icon source="alert-circle-outline" size={16} color="#DC2626" /><Text style={[styles.inlineStateText, styles.verificationError]}>{clientProfileError}</Text></View> : null}
+            {clientProfileLoading ? <View style={styles.inlineState}><ActivityIndicator size="small" color={palette.violet} /><Text style={styles.inlineStateText}>Loading client details...</Text></View> : null}
+            {clientProfileError ? <View style={styles.inlineState}><Icon source="alert-circle-outline" size={16} color={palette.danger} /><Text style={[styles.inlineStateText, styles.verificationError]}>{clientProfileError}</Text></View> : null}
             <View style={[styles.infoGrid, isMobile && styles.mobileInfoGrid]}>
               {displayedInfoFields.map((field) => (
                 <View
@@ -407,13 +411,13 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                   <View style={styles.infoCopy}>
                     <Text style={styles.infoLabel}>{field.label}</Text>
                     {crmEdit && crmEditKeyByLabel[field.label] ? (
-                      <TextInput
+                      <TextInput preserveLayout
                         value={crmEdit.draft[crmEditKeyByLabel[field.label]] ?? ''}
                         onChangeText={value => crmEdit.onChange(crmEditKeyByLabel[field.label], value)}
                         style={[styles.infoValue, styles.inlineEditInput]}
                         multiline={field.label === 'Clinic Address'}
                         placeholder={field.label}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={palette.subtle}
                       />
                     ) : (
                       <ExpandableDetailText
@@ -428,37 +432,37 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
             </View>
             {isClient && clientProfile ? <View style={[styles.clientProfileDetails, splitClientRemarks && styles.compactProfileDetails]}>
               {clientProfileSections(clientProfile).map((section) => <View key={section.title} style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
-                <View style={styles.clientProfileHeading}><Icon source={section.icon} size={15} color="#0F766E" /><Text style={styles.clientProfileTitle}>{section.title}</Text></View>
+                <View style={styles.clientProfileHeading}><Icon source={section.icon} size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>{section.title}</Text></View>
                 <View style={[styles.clientProfileGrid, splitClientRemarks && styles.compactProfileGrid]}>{section.fields.map((field, index) => {
                   const editKey = crmEditKeyByLabel[field.label];
                   return <View key={`${field.label}-${index}`} style={[styles.clientProfileItem, splitClientRemarks && styles.compactProfileItem, splitClientRemarks && !isMobile && styles.compactDesktopProfileItem]}>
                     <Text style={styles.clientProfileLabel}>{field.label}</Text>
                     {crmEdit && editKey ? (
-                      <TextInput
+                      <TextInput preserveLayout
                         value={crmEdit.draft[editKey] ?? ''}
                         onChangeText={value => crmEdit.onChange(editKey, value)}
                         style={[styles.clientProfileValue, styles.inlineProfileEditInput]}
                         multiline={field.label.includes('Address') || field.label === 'Family Details'}
                         placeholder={field.label}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={palette.subtle}
                       />
                     ) : <ExpandableDetailText value={field.value} lines={field.label.includes('Address') ? undefined : 2} style={styles.clientProfileValue} />}
                   </View>;
                 })}</View>
               </View>)}
               <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
-                <View style={styles.clientProfileHeading}><Icon source="account-heart-outline" size={15} color="#0F766E" /><Text style={styles.clientProfileTitle}>Nominee Details</Text></View>
+                <View style={styles.clientProfileHeading}><Icon source="account-heart-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Nominee Details</Text></View>
                 {clientProfile.nominees?.length ? <View style={[styles.clientProfileGrid, splitClientRemarks && styles.compactProfileGrid]}>{clientProfile.nominees.flatMap((nominee, nomineeIndex) => [
                     { label: `Nominee ${nomineeIndex + 1}`, key: `nominee_${nomineeIndex}_nomineeName`, value: displayProfileValue(nominee.nomineeName) }, { label: 'Relationship', key: `nominee_${nomineeIndex}_relationship`, value: displayProfileValue(nominee.relationship) },
                     { label: 'Date of Birth', key: `nominee_${nomineeIndex}_dateOfBirth`, value: displayProfileValue(nominee.dateOfBirth) }, { label: 'Contact Number', key: `nominee_${nomineeIndex}_contactNumber`, value: displayProfileValue(nominee.contactNumber) },
                     { label: 'Minor', key: `nominee_${nomineeIndex}_isMinor`, value: displayProfileValue(nominee.isMinor) }, { label: 'Guardian', key: `nominee_${nomineeIndex}_guardianName`, value: displayProfileValue(nominee.guardianName) },
                   ]).map((field, index) => <View key={`${field.label}-${index}`} style={[styles.clientProfileItem, splitClientRemarks && styles.compactProfileItem, splitClientRemarks && !isMobile && styles.compactDesktopProfileItem]}>
                     <Text style={styles.clientProfileLabel}>{field.label}</Text>
-                    {crmEdit ? <TextInput value={crmEdit.draft[field.key] ?? ''} onChangeText={value => crmEdit.onChange(field.key, value)} style={[styles.clientProfileValue, styles.inlineProfileEditInput]} placeholder={field.label} placeholderTextColor="#94A3B8" /> : <ExpandableDetailText value={field.value} lines={2} style={styles.clientProfileValue} />}
+                    {crmEdit ? <TextInput preserveLayout value={crmEdit.draft[field.key] ?? ''} onChangeText={value => crmEdit.onChange(field.key, value)} style={[styles.clientProfileValue, styles.inlineProfileEditInput]} placeholder={field.label} placeholderTextColor={palette.subtle} /> : <ExpandableDetailText value={field.value} lines={2} style={styles.clientProfileValue} />}
                   </View>)}</View> : <Text style={styles.clientProfileEmpty}>No nominee details recorded.</Text>}
               </View>
               <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
-                <View style={styles.clientProfileHeading}><Icon source="file-check-outline" size={15} color="#0F766E" /><Text style={styles.clientProfileTitle}>Documents</Text></View>
+                <View style={styles.clientProfileHeading}><Icon source="file-check-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Documents</Text></View>
                 {clientProfile.documents?.length ? <View style={[styles.clientProfileGrid, splitClientRemarks && styles.compactProfileGrid]}>{clientProfile.documents.flatMap((document, documentIndex) => [
                   { label: `Document ${documentIndex + 1}`, key: `document_${documentIndex}_documentName`, value: displayProfileValue(document.documentName) }, { label: 'Document Type', key: `document_${documentIndex}_documentType`, value: displayProfileValue(document.documentType) },
                   { label: 'Received', key: `document_${documentIndex}_received`, value: displayProfileValue(document.received) }, { label: 'Received Date', key: `document_${documentIndex}_receivedDate`, value: displayProfileValue(document.receivedDate) },
@@ -466,8 +470,8 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 ].map((field) => ({ ...field, document }))).map((field, index) => <View key={`${field.label}-${index}`} style={[styles.clientProfileItem, splitClientRemarks && styles.compactProfileItem, splitClientRemarks && !isMobile && styles.compactDesktopProfileItem]}>
                   <Text style={styles.clientProfileLabel}>{field.label}</Text>
                   {field.label === 'Reference' && field.document.documentReference ? (
-                    <Pressable accessibilityRole="link" accessibilityLabel={`Download ${field.document.documentName ?? 'client document'}`} disabled={downloadingDocument !== null} onPress={() => void openDocument(field.document)} style={styles.documentLink}>
-                      {downloadingDocument === field.document.documentReference ? <ActivityIndicator size="small" color="#0F766E" /> : <Icon source="download" size={15} color="#0F766E" />}
+                    <Pressable preserveLayout accessibilityRole="link" accessibilityLabel={`Download ${field.document.documentName ?? 'client document'}`} disabled={downloadingDocument !== null} onPress={() => void openDocument(field.document)} style={styles.documentLink}>
+                      {downloadingDocument === field.document.documentReference ? <ActivityIndicator size="small" color={palette.teal} /> : <Icon source="download" size={15} color={palette.teal} />}
                       <Text numberOfLines={2} style={[styles.clientProfileValue, styles.documentLinkText]}>{downloadingDocument === field.document.documentReference ? 'Downloading...' : 'Download document'}</Text>
                     </Pressable>
                   ) : <ExpandableDetailText value={field.value} lines={2} style={styles.clientProfileValue} />}
@@ -491,12 +495,12 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
 
               {verificationLoading ? (
                 <View style={styles.verificationState}>
-                  <ActivityIndicator size="small" color="#4F46E5" />
+                  <ActivityIndicator size="small" color={palette.violet} />
                   <Text style={styles.verificationStateText}>Loading verified meeting information...</Text>
                 </View>
               ) : verificationError ? (
                 <View style={styles.verificationState}>
-                  <Icon source="alert-circle-outline" size={18} color="#DC2626" />
+                  <Icon source="alert-circle-outline" size={18} color={palette.danger} />
                   <Text style={[styles.verificationStateText, styles.verificationError]}>{verificationError}</Text>
                 </View>
               ) : verifiedMeeting ? (
@@ -504,7 +508,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                   {verificationFields(verifiedMeeting).map((field) => (
                     <View key={field.label} style={[styles.verificationItem, isMobile && styles.mobileVerificationItem]}>
                       <View style={styles.verificationItemIcon}>
-                        <Icon source={field.icon} size={14} color="#4F46E5" />
+                        <Icon source={field.icon} size={14} color={palette.violet} />
                       </View>
                       <View style={styles.infoCopy}>
                         <Text style={styles.verificationLabel}>{field.label}</Text>
@@ -515,15 +519,15 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 </View>
               ) : (
                 <View style={styles.verificationState}>
-                  <Icon source="clock-outline" size={18} color="#94A3B8" />
+                  <Icon source="clock-outline" size={18} color={palette.subtle} />
                   <Text style={styles.verificationStateText}>{rejectedVerification ? `Meeting Not Verified${rejectedVerification.reason ? `: ${rejectedVerification.reason}` : '.'}` : 'This prospect does not have a verified meeting response yet.'}</Text>
                 </View>
               )}
             </View> : null}
-          </View>
+          </Surface>
 
           {!hideCrmClientExtras ? <View style={styles.rightColumn}>
-            <View style={[
+            <Surface preserveLayout style={[
               styles.panel,
               styles.locationPanel,
               isMobile && styles.mobilePanel,
@@ -531,7 +535,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
               splitClientRemarks && styles.compactLocationPanel,
             ]}>
               <SectionHeading compact={splitClientRemarks} icon="map-marker-radius-outline" title="Location" subtitle="Saved meeting location" />
-              <Pressable
+              <Pressable preserveLayout
                 accessibilityRole="link"
                 accessibilityLabel={`Open location for ${lead.name} in Google Maps`}
                 onPress={() => void Linking.openURL(mapUrl)}
@@ -556,13 +560,13 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 </View>
                 <Icon source="open-in-new" size={15} color="#F97316" />
               </Pressable>
-              <Pressable onPress={() => void Linking.openURL(mapUrl)} style={styles.mapButton}>
+              <Pressable preserveLayout onPress={() => void Linking.openURL(mapUrl)} style={styles.mapButton}>
                 <Icon source="map-outline" size={16} color="#EA580C" />
                 <Text style={styles.mapButtonText}>Open in Maps</Text>
               </Pressable>
-            </View>
+            </Surface>
             {splitClientRemarks ? <View style={styles.splitRemarksStack}>
-            <View style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
+            <Surface preserveLayout style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
               <SectionHeading compact={splitClientRemarks} icon="text-box-outline" title="Latest Remarks" subtitle={`Updated ${lead.lastUpdated}`} />
               <View style={[styles.remarksCard, splitClientRemarks && styles.compactRemarksCard]}>
                 <View style={styles.quoteMark}>
@@ -570,16 +574,16 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 </View>
                 <Text style={styles.remarksText}>{lead.remarks}</Text>
               </View>
-            </View>
-              <View style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
+            </Surface>
+              <Surface preserveLayout style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
                 <SectionHeading compact={splitClientRemarks} icon="history" title="Your Prior Remarks" subtitle="Client notes" />
                 <View style={[styles.remarksCard, styles.priorRemarksCard, styles.compactRemarksCard]}>
-                  <View style={[styles.quoteMark, styles.priorQuoteMark]}><Icon source="format-quote-open" size={20} color="#0F766E" /></View>
+                  <View style={[styles.quoteMark, styles.priorQuoteMark]}><Icon source="format-quote-open" size={20} color={palette.teal} /></View>
                   <Text selectable style={styles.remarksText}>{clientProfile?.remarks?.trim() || 'No prior remarks recorded.'}</Text>
                 </View>
-              </View>
+              </Surface>
             </View> : (
-            <View style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
+            <Surface preserveLayout style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
               <SectionHeading compact={splitClientRemarks} icon="text-box-outline" title="Latest Remarks" subtitle={`Updated ${lead.lastUpdated}`} />
               <View style={[styles.remarksCard, splitClientRemarks && styles.compactRemarksCard]}>
                 <View style={styles.quoteMark}>
@@ -587,17 +591,17 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 </View>
                 <Text style={styles.remarksText}>{lead.remarks}</Text>
               </View>
-            </View>
+            </Surface>
             )}
           </View> : null}
         </View>
 
-        {!hideCrmClientExtras ? <View style={[styles.panel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
+        {!hideCrmClientExtras ? <Surface preserveLayout style={[styles.panel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
           <SectionHeading compact={splitClientRemarks} icon="history" title="Meeting History" subtitle={historyLoading ? 'Loading meeting history...' : `${meetingHistory.length} meeting${meetingHistory.length === 1 ? '' : 's'} recorded`} />
           {isClient && clientHistory.history !== undefined && historyError ? <Text accessibilityRole="alert" style={[styles.historyStateText, styles.historyError]}>Refresh failed. Showing previously loaded history. {historyError}</Text> : null}
           {isClient && clientHistory.history !== undefined && clientHistory.loading ? <Text style={styles.historyStateText}>Refreshing meeting history...</Text> : null}
-          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color="#4F46E5" /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color="#DC2626" /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const verification = meetingVerificationDisplay(meeting); const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={styles.historyTop}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><Text style={[styles.historyStatus, verification.status === 'REJECTED' && styles.historyRejected]}>{verification.label ?? (isClient ? clientMeeting.meetingConducted ?? clientMeeting.meetingStatus ?? 'SCHEDULED' : meeting.meetingStatus ?? 'SCHEDULED')}</Text></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{verification.reason ? <Text style={[styles.historyRemarks, { color: '#BE123C' }]}>Not verified reason: {verification.reason}</Text> : null}{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color="#94A3B8" /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
-        </View> : null}
+          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color={palette.violet} /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color={palette.danger} /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const verification = meetingVerificationDisplay(meeting); const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={styles.historyTop}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><Text style={[styles.historyStatus, verification.status === 'REJECTED' && styles.historyRejected]}>{verification.label ?? (isClient ? clientMeeting.meetingConducted ?? clientMeeting.meetingStatus ?? 'SCHEDULED' : meeting.meetingStatus ?? 'SCHEDULED')}</Text></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{verification.reason ? <Text style={[styles.historyRemarks, { color: palette.dangerStrong }]}>Not verified reason: {verification.reason}</Text> : null}{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color={palette.subtle} /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
+        </Surface> : null}
       </ScrollView>
     </View>
   );
@@ -606,7 +610,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
 function ExpandableDetailText({ value, lines, style }: { value: string; lines?: number; style: React.ComponentProps<typeof Text>['style'] }) {
   const [expanded, setExpanded] = useState(false);
   if (lines === undefined) return <Text selectable style={style}>{value}</Text>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${expanded ? 'Collapse' : 'Show full value'}: ${value}`} accessibilityState={{ expanded }} onPress={() => setExpanded(current => !current)}>
+  return <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`${expanded ? 'Collapse' : 'Show full value'}: ${value}`} accessibilityState={{ expanded }} onPress={() => setExpanded(current => !current)}>
     <Text selectable={expanded} numberOfLines={expanded ? undefined : lines} style={style}>{value}</Text>
   </Pressable>;
 }
@@ -624,8 +628,8 @@ function SectionHeading({ icon, title, subtitle, compact = false }: { icon: stri
 }
 
 const styles = StyleSheet.create({
-  inlineEditInput: { minHeight: 34, width: '100%', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: '#F8FAFC', color: '#1E293B' },
-  inlineProfileEditInput: { minHeight: 32, width: '100%', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 7, paddingHorizontal: 7, paddingVertical: 5, backgroundColor: '#F8FAFC', color: '#334155' },
+  inlineEditInput: { minHeight: 34, width: '100%', borderWidth: 1, borderColor: palette.borderStrong, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: palette.background, color: '#1E293B' },
+  inlineProfileEditInput: { minHeight: 32, width: '100%', borderWidth: 1, borderColor: palette.borderStrong, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 5, backgroundColor: palette.background, color: palette.textBody },
   compactContent: { gap: 10 },
   compactGrid: { gap: 12 },
   compactPanel: { padding: 12, gap: 10 },
@@ -644,8 +648,8 @@ const styles = StyleSheet.create({
   compactHistoryRow: { padding: 8, gap: 7 },
 
   documentLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  documentLinkText: { color: '#0F766E', textDecorationLine: 'underline', flexShrink: 1 },
-  documentError: { color: '#B91C1C', fontSize: 12, marginTop: 8 },
+  documentLinkText: { color: palette.teal, textDecorationLine: 'underline', flexShrink: 1 },
+  documentError: { color: '#B91C1C', fontSize: fontTokens.bodySmall, marginTop: 8 },
   screen: { flex: 1, minHeight: 0, backgroundColor: '#F5F7FB' },
   fixedHeader: { width: '100%', maxWidth: 1120, alignSelf: 'center', flexShrink: 0, marginBottom: 14 },
   scrollArea: { flex: 1, minHeight: 0 },
@@ -660,13 +664,13 @@ const styles = StyleSheet.create({
   stagePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
   mobileStagePill: { paddingHorizontal: 8, paddingVertical: 5 },
   stageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#A7F3D0' },
-  stagePillText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' },
+  stagePillText: { color: palette.white, fontSize: 9, fontWeight: '900' },
   heroIdentity: { minWidth: 180, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
   mobileHeroIdentity: { minWidth: 130, gap: 7 },
   heroIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)' },
   heroCopy: { minWidth: 0, flex: 1 },
   eyebrow: { color: '#C4B5FD', fontSize: 8, fontWeight: '900', letterSpacing: 1.1 },
-  title: { marginTop: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '900', letterSpacing: -0.3 },
+  title: { marginTop: 1, color: palette.white, fontSize: fontTokens.heading, fontWeight: '900', letterSpacing: -0.3 },
   heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   mobileHeroActions: {
     flexBasis: '100%', flexGrow: 1, flexWrap: 'nowrap', gap: 2,
@@ -678,15 +682,15 @@ const styles = StyleSheet.create({
     minWidth: 0, minHeight: 26, flex: 1, gap: 4, paddingHorizontal: 4,
     borderWidth: 0, borderRadius: 7, backgroundColor: 'transparent',
   },
-  mobileUpdateAction: { backgroundColor: '#FFFFFF' },
-  heroActionText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  mobileUpdateAction: { backgroundColor: palette.white },
+  heroActionText: { color: palette.white, fontSize: fontTokens.caption, fontWeight: '900' },
   mobileHeroActionText: { fontSize: 8 },
-  updateAction: { borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
-  updateActionDisabled: { borderColor: '#E2E8F0', backgroundColor: '#F1F5F9', opacity: 0.8 },
-  updateActionText: { color: '#4C1D95', fontSize: 10, fontWeight: '900' },
-  updateActionTextDisabled: { color: '#94A3B8' },
+  updateAction: { borderColor: palette.white, backgroundColor: palette.white },
+  updateActionDisabled: { borderColor: palette.border, backgroundColor: '#F1F5F9', opacity: 0.8 },
+  updateActionText: { color: '#4C1D95', fontSize: fontTokens.caption, fontWeight: '900' },
+  updateActionTextDisabled: { color: palette.subtle },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  panel: { padding: 18, gap: 15, borderWidth: 1, borderColor: '#E4E8F0', borderRadius: 18, backgroundColor: '#FFFFFF', ...theme.shadow.card },
+  panel: { padding: 18, gap: 15, borderWidth: 1, borderColor: '#E4E8F0', borderRadius: 18, backgroundColor: palette.white, ...theme.shadow.card },
   mobilePanel: { padding: 11, gap: 10, borderRadius: 14 },
   infoPanel: { minWidth: 300, flex: 2 },
   rightColumn: { minWidth: 260, flex: 1, gap: 14 },
@@ -698,8 +702,8 @@ const styles = StyleSheet.create({
   priorQuoteMark: { backgroundColor: '#CCFBF1' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#EEF0F5' },
   sectionIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#F3F0FF' },
-  sectionTitle: { color: '#1E1B4B', fontSize: 13, fontWeight: '900' },
-  sectionSubtitle: { marginTop: 2, color: '#94A3B8', fontSize: 9, fontWeight: '600' },
+  sectionTitle: { color: '#1E1B4B', fontSize: fontTokens.body, fontWeight: '900' },
+  sectionSubtitle: { marginTop: 2, color: palette.subtle, fontSize: 9, fontWeight: '600' },
   infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   mobileInfoGrid: { gap: 7 },
   infoItem: { minWidth: 180, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11, borderRadius: 12, backgroundColor: '#F8F9FD' },
@@ -711,65 +715,65 @@ const styles = StyleSheet.create({
   clientProfileDetails: { gap: 12, marginTop: 4, paddingTop: 15, borderTopWidth: 1, borderTopColor: '#EEF0F5' },
   clientProfileSection: { gap: 9, padding: 11, borderWidth: 1, borderColor: '#D9F2EC', borderRadius: 12, backgroundColor: '#FAFFFD' },
   clientProfileHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  clientProfileTitle: { color: '#115E59', fontSize: 11, fontWeight: '900' },
+  clientProfileTitle: { color: '#115E59', fontSize: fontTokens.small, fontWeight: '900' },
   clientProfileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   clientProfileItem: { minWidth: 145, flexBasis: '30%', flexGrow: 1, padding: 8, borderRadius: 9, backgroundColor: '#F1FAF7' },
-  clientProfileLabel: { color: '#64748B', fontSize: 7, fontWeight: '900', textTransform: 'uppercase' },
-  clientProfileValue: { marginTop: 3, color: '#334155', fontSize: 9, lineHeight: 13, fontWeight: '800' },
-  clientProfileEmpty: { color: '#64748B', fontSize: 9, fontWeight: '700' },
+  clientProfileLabel: { color: palette.muted, fontSize: 7, fontWeight: '900', textTransform: 'uppercase' },
+  clientProfileValue: { marginTop: 3, color: palette.textBody, fontSize: 9, lineHeight: 13, fontWeight: '800' },
+  clientProfileEmpty: { color: palette.muted, fontSize: 9, fontWeight: '700' },
   infoIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EEEAFD' },
   mobileInfoIcon: { width: 25, height: 25, borderRadius: 8 },
   infoCopy: { minWidth: 0, flex: 1 },
-  infoLabel: { color: '#94A3B8', fontSize: 8, fontWeight: '800', textTransform: 'uppercase' },
-  infoValue: { marginTop: 2, color: '#334155', fontSize: 11, fontWeight: '900' },
+  infoLabel: { color: palette.subtle, fontSize: 8, fontWeight: '800', textTransform: 'uppercase' },
+  infoValue: { marginTop: 2, color: palette.textBody, fontSize: fontTokens.small, fontWeight: '900' },
   infoAddressValue: { lineHeight: 16 },
   verificationSection: { marginTop: 4, paddingTop: 15, borderTopWidth: 1, borderTopColor: '#EEF0F5' },
   verificationHeading: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 },
-  verificationHeadingIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#ECFDF5' },
+  verificationHeadingIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: palette.successSoft },
   verificationHeadingCopy: { minWidth: 0, flex: 1 },
   verificationTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
-  verificationTitle: { color: '#1E1B4B', fontSize: 13, fontWeight: '900' },
+  verificationTitle: { color: '#1E1B4B', fontSize: fontTokens.body, fontWeight: '900' },
   verifiedPill: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', color: '#047857', fontSize: 7, fontWeight: '900', letterSpacing: 0.6, backgroundColor: '#D1FAE5' },
-  verificationSubtitle: { marginTop: 2, color: '#94A3B8', fontSize: 9, fontWeight: '600' },
+  verificationSubtitle: { marginTop: 2, color: palette.subtle, fontSize: 9, fontWeight: '600' },
   verificationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   mobileVerificationGrid: { gap: 7 },
   verificationItem: { minWidth: 210, flexBasis: '31%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 58, padding: 10, borderWidth: 1, borderColor: '#E7E9F5', borderRadius: 12, backgroundColor: '#FAFAFF' },
   mobileVerificationItem: { minWidth: 0, flexBasis: '100%' },
-  verificationItemIcon: { width: 29, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EEF2FF' },
-  verificationLabel: { color: '#94A3B8', fontSize: 7, fontWeight: '900', letterSpacing: 0.35, textTransform: 'uppercase' },
-  verificationValue: { marginTop: 3, color: '#27324A', fontSize: 10, lineHeight: 14, fontWeight: '900' },
-  verificationState: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 12, backgroundColor: '#F8FAFC' },
-  inlineState: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 8, borderRadius: 9, backgroundColor: '#F8FAFC' },
-  inlineStateText: { color: '#64748B', fontSize: 9, fontWeight: '700' },
-  verificationStateText: { color: '#64748B', fontSize: 10, fontWeight: '700', textAlign: 'center' },
+  verificationItemIcon: { width: 29, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.violetSoft },
+  verificationLabel: { color: palette.subtle, fontSize: 7, fontWeight: '900', letterSpacing: 0.35, textTransform: 'uppercase' },
+  verificationValue: { marginTop: 3, color: '#27324A', fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '900' },
+  verificationState: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 12, backgroundColor: palette.background },
+  inlineState: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 8, borderRadius: 9, backgroundColor: palette.background },
+  inlineStateText: { color: palette.muted, fontSize: 9, fontWeight: '700' },
+  verificationStateText: { color: palette.muted, fontSize: fontTokens.caption, fontWeight: '700', textAlign: 'center' },
   verificationError: { color: '#B91C1C' },
-  historyState: { minHeight: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 12, backgroundColor: '#F8FAFC' },
-  historyStateText: { color: '#64748B', fontSize: 10, fontWeight: '700', textAlign: 'center' },
+  historyState: { minHeight: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 12, backgroundColor: palette.background },
+  historyStateText: { color: palette.muted, fontSize: fontTokens.caption, fontWeight: '700', textAlign: 'center' },
   historyError: { color: '#B91C1C' },
   historyList: { gap: 8 },
   historyRow: { flexDirection: 'row', gap: 9, padding: 10, borderWidth: 1, borderColor: '#E4E8F0', borderRadius: 12, backgroundColor: '#FAFBFF' },
   historyDot: { width: 9, height: 9, marginTop: 5, borderRadius: 5, backgroundColor: '#6D28D9' },
   historyCopy: { minWidth: 0, flex: 1 },
   historyTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  historyTitle: { minWidth: 0, flex: 1, color: '#1E1B4B', fontSize: 11, fontWeight: '900' },
-  historyRejected: { color: '#BE123C', backgroundColor: '#FFF1F2' },
+  historyTitle: { minWidth: 0, flex: 1, color: '#1E1B4B', fontSize: fontTokens.small, fontWeight: '900' },
+  historyRejected: { color: palette.dangerStrong, backgroundColor: palette.dangerSoft },
   historyStatus: { maxWidth: '42%', overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 99, color: '#5B21B6', fontSize: 7, fontWeight: '900', backgroundColor: '#EDE9FE' },
-  historyMeta: { marginTop: 4, color: '#64748B', fontSize: 9, fontWeight: '700' },
-  historyRemarks: { marginTop: 5, color: '#475569', fontSize: 10, lineHeight: 15, fontWeight: '600' },
-  historyNext: { marginTop: 3, color: '#2563EB', fontSize: 9, fontWeight: '800' },
+  historyMeta: { marginTop: 4, color: palette.muted, fontSize: 9, fontWeight: '700' },
+  historyRemarks: { marginTop: 5, color: '#475569', fontSize: fontTokens.caption, lineHeight: 15, fontWeight: '600' },
+  historyNext: { marginTop: 3, color: palette.primary, fontSize: 9, fontWeight: '800' },
   locationCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderColor: '#FFEDD5', borderRadius: 13, backgroundColor: '#FFF7ED' },
   locationCardPressed: { opacity: 0.72, transform: [{ scale: 0.995 }] },
   locationPin: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFEDD5' },
   locationCopy: { minWidth: 0, flex: 1 },
-  locationText: { color: '#7C2D12', fontSize: 11, lineHeight: 15, fontWeight: '900' },
+  locationText: { color: '#7C2D12', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '900' },
   coordinateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   coordinateItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   coordinateLabel: { color: '#FDBA74', fontSize: 7, fontWeight: '900', letterSpacing: 0.45 },
   coordinateDivider: { width: 1, height: 11, backgroundColor: '#FED7AA' },
   coordinates: { color: '#C2410C', fontSize: 8, fontWeight: '800' },
   mapButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: '#FED7AA', borderRadius: 10, backgroundColor: '#FFFBF5' },
-  mapButtonText: { color: '#EA580C', fontSize: 10, fontWeight: '900' },
+  mapButtonText: { color: '#EA580C', fontSize: fontTokens.caption, fontWeight: '900' },
   remarksCard: { flexDirection: 'row', gap: 10, padding: 15, borderLeftWidth: 3, borderLeftColor: '#8B5CF6', borderRadius: 12, backgroundColor: '#FAF8FF' },
   quoteMark: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EDE9FE' },
-  remarksText: { minWidth: 0, flex: 1, color: '#475569', fontSize: 11, lineHeight: 18, fontWeight: '600' },
+  remarksText: { minWidth: 0, flex: 1, color: '#475569', fontSize: fontTokens.small, lineHeight: 18, fontWeight: '600' },
 });

@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../../testUtils/uiTestModules.cjs');
 // Run: node --test src/modules/salesManager/tasks/__tests__/taskCard.test.cjs
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +16,7 @@ const imports = name => {
   if (name.endsWith('/theme/theme')) return { theme: { colors: {}, spacing: {}, radius: {}, shadow: {} } };
   return require(name);
 };
-new Function('require', 'exports', js)(imports, exportsObject);
+new Function('require', 'exports', js)(withUiModules(imports), exportsObject);
 const render = exportsObject.SalesTaskCard.type;
 const task = { name: 'Test', phone: '9876543210', taskKind: 'LEAD', taskLabel: 'PROSPECTS', schedule: 'Today', coordinates: { latitude: 0, longitude: 0 } };
 function walk(element, callback, ancestors = []) {

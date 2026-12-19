@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -36,10 +37,10 @@ const output = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 const exported = {};
-new Function('require', 'exports', output)((name) => {
+new Function('require', 'exports', output)(withUiModules((name) => {
   assert.ok(name in dependencies, name);
   return dependencies[name];
-}, exported);
+}), exported);
 
 function nodes(tree) {
   if (!tree || typeof tree !== 'object') return [];

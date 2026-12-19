@@ -1,3 +1,5 @@
+import { Surface } from '../ui/Surface';
+import { palette, fontTokens } from '../../theme/designTokens';
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { theme } from '../../theme/theme';
 import type { DashboardLeaderboardEntry } from '../../screens/dashboard/dashboardTypes';
@@ -14,7 +16,7 @@ type Props = {
 
 export function AnalyticsCard({ title, metricLabel, items, backgroundColor, accentColor, iconSource, fullWidth = false }: Props) {
   return (
-    <View style={[styles.card, fullWidth && styles.cardFullWidth, backgroundColor ? { backgroundColor } : null]}>
+    <Surface preserveLayout style={[styles.card, fullWidth && styles.cardFullWidth, backgroundColor ? { backgroundColor } : null]}>
       <View style={[styles.accentBar, accentColor ? { backgroundColor: accentColor } : null]} />
       <View style={styles.header}>
         <View style={styles.headerText}>
@@ -48,7 +50,7 @@ export function AnalyticsCard({ title, metricLabel, items, backgroundColor, acce
           </View>
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -67,7 +69,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.12)',
     overflow: 'hidden',
-    shadowColor: '#0F172A',
+    shadowColor: palette.text,
     shadowOpacity: 0.06,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
@@ -108,7 +110,7 @@ const styles = StyleSheet.create({
   },
   headerIconText: {
     color: theme.colors.primary,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
   },
   headerIconImage: {
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   },
   metric: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '700',
   },
   list: {
@@ -147,7 +149,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   rankGold: {
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   score: {

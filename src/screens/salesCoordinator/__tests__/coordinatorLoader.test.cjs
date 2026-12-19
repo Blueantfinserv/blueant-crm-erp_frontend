@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -36,7 +37,7 @@ function harness(progress) {
   const file = path.join(__dirname, '../components/CoordinatorControls.tsx');
   const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exported = {};
-  new Function('require', 'exports', 'setTimeout', 'clearTimeout', output)(imports, exported, callback => { timers.set(++id, callback); return id; }, timer => timers.delete(timer));
+  new Function('require', 'exports', 'setTimeout', 'clearTimeout', output)(withUiModules(imports), exported, callback => { timers.set(++id, callback); return id; }, timer => timers.delete(timer));
   function text(node) { if (node == null) return ''; if (typeof node !== 'object') return String(node); if (Array.isArray(node)) return node.map(text).join(''); return text(node.props?.children); }
   function render() { cursor = 0; effects = []; const tree = exported.LoadingProgressBar({ progress: currentProgress, onComplete: () => completions++ }); const label = text(tree); effects.forEach(effect => effect()); return label; }
   return {

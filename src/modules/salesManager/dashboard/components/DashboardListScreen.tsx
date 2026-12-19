@@ -1,7 +1,11 @@
+import { Badge } from '../../../../components/ui/Badge';
+import { Surface } from '../../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
-import { InlineCalendar } from '../../../../screens/salesCoordinator/components/CoordinatorCalendars';
+import { CustomDateRangeFilter } from '../../../../components/CustomDateRangeFilter';
 import { theme } from '../../../../theme/theme';
 import { DashboardListCard, DashboardListPeriod } from '../types/dashboard';
 import type { LeadResponse } from '../../../../types/lead';
@@ -83,30 +87,27 @@ const getClientCreatedDate = (lead: LeadResponse) => {
 };
 
 const meetingPeriods: readonly { key: DashboardListPeriod; label: string; color: string }[] = [
-  { key: 'today', label: 'Today', color: '#2563EB' },
+  { key: 'today', label: 'Today', color: palette.primary },
   { key: 'thisWeek', label: 'This Week', color: '#8B5CF6' },
   { key: 'lastMonth', label: 'Last Month', color: '#F97316' },
 ];
 
 const clientPeriods: readonly { key: DashboardListPeriod; label: string; color: string }[] = [
-  { key: 'today', label: 'Today', color: '#2563EB' },
+  { key: 'today', label: 'Today', color: palette.primary },
   { key: 'thisWeek', label: 'This Week', color: '#8B5CF6' },
   { key: 'thisMonth', label: 'This Month', color: '#F97316' },
 ];
 
 const rowColors = [
-  { accent: '#2563EB', background: '#F5F9FF', border: '#DBEAFE', soft: '#E8F0FF' },
+  { accent: palette.primary, background: '#F5F9FF', border: '#DBEAFE', soft: '#E8F0FF' },
   { accent: '#8B5CF6', background: '#FAF7FF', border: '#EDE9FE', soft: '#F1EAFF' },
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
-  { accent: '#16A34A', background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
+  { accent: palette.success, background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
 export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingCountMode = 'atLeast', meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
-  const [draftRange, setDraftRange] = useState({ from: '', to: '' });
-  const [dateTarget, setDateTarget] = useState<'from' | 'to'>('from');
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [liveLeadItems, setLiveLeadItems] = useState(list.items);
   const [showRemovedLeads, setShowRemovedLeads] = useState(false);
   const [statusPage, setStatusPage] = useState(0);
@@ -385,7 +386,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
 
             <View style={[styles.pageHeader, isCompactHeader && styles.compactPageHeader]}>
               <View style={styles.headerIdentity}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.backButton}>
+                <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.backButton}>
                   <Icon source="arrow-left" size={20} color={theme.colors.text} />
                 </Pressable>
                 <View style={[styles.pageIcon, { backgroundColor: `${list.accentColor}18` }]}>
@@ -400,7 +401,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                 {periods.map((option) => {
                   const isActive = option.key === period;
                   return (
-                    <Pressable
+                    <Pressable preserveLayout
                       key={option.key}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isActive }}
@@ -414,39 +415,23 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                         },
                       ]}
                     >
-                      <View style={[styles.periodDot, { backgroundColor: isActive ? '#FFFFFF' : option.color }]} />
-                      <Text style={[styles.periodText, isMobile && styles.mobilePeriodText, { color: isActive ? '#FFFFFF' : option.color }]}>
+                      <View style={[styles.periodDot, { backgroundColor: isActive ? palette.white : option.color }]} />
+                      <Text style={[styles.periodText, isMobile && styles.mobilePeriodText, { color: isActive ? palette.white : option.color }]}>
                         {option.label}
                       </Text>
                     </Pressable>
                   );
                 })}
-                {showPeriodSelector ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={period === 'custom' ? `Custom Date Range: ${customRange.from} to ${customRange.to}` : 'Choose custom date range'}
-                    accessibilityState={{ selected: period === 'custom' }}
-                    onPress={() => { setDraftRange(customRange); setDateTarget('from'); setCalendarOpen(true); }}
-                    style={[styles.periodButton, isMobile && styles.mobilePeriodButton, {
-                      backgroundColor: period === 'custom' ? '#0F766E' : '#F0FDFA',
-                      borderColor: '#0F766E',
-                    }]}
-                  >
-                    <Icon source="calendar-month-outline" size={16} color={period === 'custom' ? '#FFFFFF' : '#0F766E'} />
-                    <Text style={[styles.periodText, isMobile && styles.mobilePeriodText, { color: period === 'custom' ? '#FFFFFF' : '#0F766E' }]}>
-                      {isMobile ? 'Custom' : period === 'custom' ? `${customRange.from} – ${customRange.to}` : 'Custom Date Range'}
-                    </Text>
-                  </Pressable>
-                ) : null}
+                <CustomDateRangeFilter compact={isMobile} value={period === 'custom' ? customRange : null} onChange={range => { setCustomRange(range ?? { from: '', to: '' }); setPeriod(range ? 'custom' : initialPeriod); setStatusPage(0); }} />
               </View> : list.id === 'lead-collected-list' ? (
-                <Pressable
+                <Pressable preserveLayout
                   accessibilityRole="button"
                   accessibilityLabel={showRemovedLeads ? 'Show active assigned prospects' : 'Show removed prospects'}
                   onPress={() => setShowRemovedLeads((current) => !current)}
                   style={[styles.removedLeadsButton, isCompactHeader && styles.compactPeriodSelector]}
                 >
-                  <Icon source={showRemovedLeads ? 'account-check-outline' : 'account-remove-outline'} size={15} color={showRemovedLeads ? '#2563EB' : '#DC2626'} />
-                  <Text style={[styles.removedLeadsButtonText, { color: showRemovedLeads ? '#2563EB' : '#DC2626' }]}>
+                  <Icon source={showRemovedLeads ? 'account-check-outline' : 'account-remove-outline'} size={15} color={showRemovedLeads ? palette.primary : palette.danger} />
+                  <Text style={[styles.removedLeadsButtonText, { color: showRemovedLeads ? palette.primary : palette.danger }]}>
                     {showRemovedLeads ? 'Assigned Prospects' : 'Removed Prospects'}
                   </Text>
                 </Pressable>
@@ -455,16 +440,16 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
           </View>
         </View>
 
-        <View style={[styles.listPanel, { borderColor: `${list.accentColor}30` }]}>
+        <Surface preserveLayout style={[styles.listPanel, { borderColor: `${list.accentColor}30` }]}>
         <View style={[styles.listAccentBand, { backgroundColor: list.accentColor }]} />
         <View style={[styles.listHeader, { backgroundColor: `${list.accentColor}0D` }]}>
           <View style={styles.listHeadingGroup}>
             <View style={[styles.headingMarker, { backgroundColor: list.accentColor }]} />
             <Text style={styles.listHeading}>{list.metricLabel}</Text>
           </View>
-          <View style={[styles.recordCountBadge, { backgroundColor: `${list.accentColor}14` }]}>
+          <Badge preserveLayout style={[styles.recordCountBadge, { backgroundColor: `${list.accentColor}14` }]}>
             <Text style={[styles.listPeriod, { color: list.accentColor }]}>{isMeetingStatusList ? matchingStatusItems.length : visibleItems.length} records</Text>
-          </View>
+          </Badge>
         </View>
 
         {historicalCount > 0 ? <View style={styles.historyNotice}>
@@ -479,7 +464,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             </View>
           ) : loadError && !((list.id === 'meeting-done-list' || list.id === 'meeting-number-list' || isMeetingStatusList) && liveLeadItems.length) ? (
             <View style={styles.emptyState}>
-              <Icon source="alert-circle-outline" size={30} color="#DC2626" />
+              <Icon source="alert-circle-outline" size={30} color={palette.danger} />
               <Text style={styles.emptyTitle}>Records could not be loaded</Text>
               <Text style={styles.emptyDescription}>{loadError}</Text>
             </View>
@@ -502,15 +487,15 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                 </View>
                 <View style={[styles.recordCopy, isMobile && styles.mobileRecordCopy]}>
                   <Text style={styles.primaryText}>{item.primaryText}</Text>
-                  {item.historyBadge ? <View accessibilityLabel={`${item.historyBadge.label}. ${item.historyBadge.reason}`} style={styles.historyBadge}>
+                  {item.historyBadge ? <Badge preserveLayout accessibilityLabel={`${item.historyBadge.label}. ${item.historyBadge.reason}`} style={styles.historyBadge}>
                     <Icon source="history" size={12} color="#A16207" />
                     <Text style={styles.historyBadgeText}>{item.historyBadge.label}</Text>
-                  </View> : null}
+                  </Badge> : null}
                   <Text style={styles.secondaryText}>{item.secondaryText}</Text>
                   {isMeetingStatusList && item.mobileNumber ? <Text style={styles.remarksText}>{item.mobileNumber}</Text> : null}
                   {list.id === 'meeting-done-list' ? <Text numberOfLines={2} style={styles.remarksText}>Remarks: {item.remarks}</Text> : null}
                 </View>
-                {(list.id === 'meeting-number-list' || list.id === 'client-contact-cycle-list') && item.detailsTask && onOpenDetails ? <Pressable accessibilityRole="button" accessibilityLabel={`Details for ${item.primaryText}`} onPress={() => onOpenDetails(item.detailsTask!)} hitSlop={6} style={{ paddingVertical: 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 999, backgroundColor: rowColor.soft }}><Text style={{ color: rowColor.accent, fontWeight: '700', fontSize: 10 }}>Details</Text><Icon source="chevron-right" size={13} color={rowColor.accent} /></Pressable> : null}
+                {(list.id === 'meeting-number-list' || list.id === 'client-contact-cycle-list') && item.detailsTask && onOpenDetails ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Details for ${item.primaryText}`} onPress={() => onOpenDetails(item.detailsTask!)} hitSlop={6} style={{ paddingVertical: 4, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 999, backgroundColor: rowColor.soft }}><Text style={{ color: rowColor.accent, fontWeight: '700', fontSize: fontTokens.caption }}>Details</Text><Icon source="chevron-right" size={13} color={rowColor.accent} /></Pressable> : null}
                 <View style={[styles.dateBadge, isMobile && styles.mobileDateBadge, { backgroundColor: rowColor.soft }]}>
                   <Icon source="clock-outline" size={14} color={rowColor.accent} />
                   <Text style={[styles.dateText, { color: rowColor.accent }]}>{item.dateLabel}</Text>
@@ -532,7 +517,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
               Showing {safeStatusPage * 10 + 1}–{Math.min((safeStatusPage + 1) * 10, matchingStatusItems.length)} of {matchingStatusItems.length}
             </Text>
             <View style={styles.statusPaginationActions}>
-              <Pressable
+              <Pressable preserveLayout
                 accessibilityRole="button"
                 accessibilityLabel="Previous page"
                 accessibilityState={{ disabled: safeStatusPage === 0 }}
@@ -543,7 +528,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
                 <Text style={styles.statusPageButtonText}>Previous</Text>
               </Pressable>
               <Text style={styles.statusPaginationText}>{safeStatusPage + 1} / {statusPageCount}</Text>
-              <Pressable
+              <Pressable preserveLayout
                 accessibilityRole="button"
                 accessibilityLabel="Next page"
                 accessibilityState={{ disabled: safeStatusPage >= statusPageCount - 1 }}
@@ -556,52 +541,9 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             </View>
           </View>
         ) : null}
-        </View>
+        </Surface>
       </ScrollView>
-      <Modal transparent visible={calendarOpen} animationType="fade" onRequestClose={() => setCalendarOpen(false)}>
-        <Pressable style={styles.rangeBackdrop} onPress={() => setCalendarOpen(false)}>
-          <Pressable style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>
-            <ScrollView>
-              <Text style={styles.rangeTitle}>Custom Date Range</Text>
-              <View style={styles.rangeFields}>
-                {(['from', 'to'] as const).map((target) => (
-                  <Pressable key={target} accessibilityRole="button" onPress={() => setDateTarget(target)}
-                    style={[styles.rangeField, dateTarget === target && styles.rangeFieldActive]}>
-                    <Text style={styles.periodText}>{target === 'from' ? 'From date' : 'To date'}</Text>
-                    <Text>{draftRange[target] || 'Choose date'}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <InlineCalendar key={dateTarget} value={draftRange[dateTarget]} onSelect={(value) => {
-                setDraftRange((current) => ({ ...current, [dateTarget]: value }));
-                if (dateTarget === 'from') setDateTarget('to');
-              }} />
-              {draftRange.from && draftRange.to && draftRange.from > draftRange.to
-                ? <Text style={styles.rangeError}>To date must be on or after From date.</Text> : null}
-              <View style={styles.rangeActions}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Clear custom date range"
-                  onPress={() => {
-                    setCustomRange({ from: '', to: '' });
-                    setDraftRange({ from: '', to: '' });
-                    setDateTarget('from');
-                    setPeriod('today');
-                    setCalendarOpen(false);
-                  }} style={styles.periodButton}>
-                  <Text style={{ color: '#B91C1C', fontWeight: '700' }}>Clear</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setCalendarOpen(false)} style={styles.periodButton}>
-                  <Text>Cancel</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" disabled={!draftRange.from || !draftRange.to || draftRange.from > draftRange.to}
-                  onPress={() => { setCustomRange(draftRange); setPeriod('custom'); setCalendarOpen(false); }}
-                  style={[styles.rangeApply, (!draftRange.from || !draftRange.to || draftRange.from > draftRange.to) && { opacity: 0.4 }]}>
-                  <Text style={styles.rangeApplyText}>Apply</Text>
-                </Pressable>
-              </View>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+
     </View>
   );
 }
@@ -609,19 +551,9 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
 const styles = StyleSheet.create({
   historicalRow: { borderLeftWidth: 4, borderLeftColor: '#D99A20', borderColor: '#F0D497', backgroundColor: '#FFFBF0' },
   historyBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, paddingHorizontal: 7, paddingVertical: 3, marginVertical: 3, borderRadius: 7, backgroundColor: '#FEF3C7' },
-  historyBadgeText: { fontSize: 10, lineHeight: 14, fontWeight: '700', color: '#92400E', flexShrink: 1 },
-  historyNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#FFFBEB' },
-  historyNoticeText: { flex: 1, fontSize: 11, lineHeight: 16, color: '#92400E' },
-  rangeBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: 'rgba(15,23,42,0.4)' },
-  rangeCard: { width: '100%', maxWidth: 390, maxHeight: '90%', padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF' },
-  rangeTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A', marginBottom: 16 },
-  rangeFields: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  rangeField: { flex: 1, gap: 6, padding: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10 },
-  rangeFieldActive: { borderColor: '#0F766E', backgroundColor: '#F0FDFA' },
-  rangeError: { color: '#B91C1C', marginTop: 10 },
-  rangeActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
-  rangeApply: { paddingVertical: 10, paddingHorizontal: 24, borderRadius: 8, backgroundColor: '#0F766E' },
-  rangeApplyText: { color: '#FFFFFF', fontWeight: '700' },
+  historyBadgeText: { fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '700', color: '#92400E', flexShrink: 1 },
+  historyNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: palette.warningSoft },
+  historyNoticeText: { flex: 1, fontSize: fontTokens.small, lineHeight: 16, color: '#92400E' },
   screen: {
     flex: 1,
     minHeight: 0,
@@ -686,8 +618,8 @@ const styles = StyleSheet.create({
   },
   pageIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   headingCopy: { minWidth: 0, flex: 1 },
-  title: { color: theme.colors.text, fontSize: 20, lineHeight: 26, fontWeight: '900' },
-  compactTitle: { fontSize: 14, lineHeight: 18, letterSpacing: -0.2 },
+  title: { color: theme.colors.text, fontSize: fontTokens.headingLarge, lineHeight: 26, fontWeight: '900' },
+  compactTitle: { fontSize: fontTokens.bodyMedium, lineHeight: 18, letterSpacing: -0.2 },
   periodSelector: {
     flexShrink: 0, marginLeft: 'auto', flexDirection: 'row', padding: 4, gap: 4, borderRadius: theme.radius.md,
     backgroundColor: 'rgba(255,255,255,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
@@ -702,7 +634,7 @@ const styles = StyleSheet.create({
   },
   mobilePeriodButton: { minWidth: 0, flex: 1, flexBasis: 0, paddingHorizontal: 2, paddingVertical: 6, gap: 3 },
   periodDot: { width: 6, height: 6, borderRadius: 3 },
-  periodText: { color: theme.colors.muted, fontSize: 11, lineHeight: 15, fontWeight: '800' },
+  periodText: { color: theme.colors.muted, fontSize: fontTokens.small, lineHeight: 15, fontWeight: '800' },
   mobilePeriodText: { fontSize: 8, lineHeight: 10, flexShrink: 1 },
   removedLeadsButton: {
     flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -710,7 +642,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surface,
   },
-  removedLeadsButtonText: { fontSize: 10, lineHeight: 14, fontWeight: '900' },
+  removedLeadsButtonText: { fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '900' },
   listPanel: {
     position: 'relative',
     overflow: 'hidden', borderWidth: 1, borderRadius: theme.radius.lg,
@@ -724,9 +656,9 @@ const styles = StyleSheet.create({
   },
   listHeadingGroup: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   headingMarker: { width: 4, height: 20, borderRadius: 2 },
-  listHeading: { color: theme.colors.text, fontSize: 12, fontWeight: '900' },
+  listHeading: { color: theme.colors.text, fontSize: fontTokens.bodySmall, fontWeight: '900' },
   recordCountBadge: { paddingHorizontal: theme.spacing.md, paddingVertical: 6, borderRadius: 999 },
-  listPeriod: { color: theme.colors.muted, fontSize: 10, fontWeight: '800' },
+  listPeriod: { color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '800' },
   rows: { gap: theme.spacing.sm, padding: theme.spacing.md, backgroundColor: '#FBFCFE' },
   row: {
     minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md,
@@ -739,11 +671,11 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   recordNumber: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  recordNumberText: { fontSize: 11, fontWeight: '900' },
+  recordNumberText: { fontSize: fontTokens.small, fontWeight: '900' },
   recordCopy: { minWidth: 0, flex: 1 },
   mobileRecordCopy: { minWidth: 150 },
-  primaryText: { color: theme.colors.text, fontSize: 12, lineHeight: 17, fontWeight: '800' },
-  secondaryText: { color: theme.colors.muted, fontSize: 10, lineHeight: 14, fontWeight: '600' },
+  primaryText: { color: theme.colors.text, fontSize: fontTokens.bodySmall, lineHeight: 17, fontWeight: '800' },
+  secondaryText: { color: theme.colors.muted, fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '600' },
   remarksText: { marginTop: 3, color: '#475569', fontSize: 9, lineHeight: 13, fontWeight: '600' },
   dateBadge: {
     maxWidth: 160, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs,
@@ -755,8 +687,8 @@ const styles = StyleSheet.create({
   },
   dateText: { flexShrink: 1, color: theme.colors.muted, fontSize: 9, lineHeight: 12, fontWeight: '700' },
   emptyState: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs },
-  emptyTitle: { color: theme.colors.text, fontSize: 13, fontWeight: '800' },
-  emptyDescription: { color: theme.colors.muted, fontSize: 10, fontWeight: '600' },
+  emptyTitle: { color: theme.colors.text, fontSize: fontTokens.body, fontWeight: '800' },
+  emptyDescription: { color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '600' },
   statusPagination: {
     minHeight: 54,
     flexDirection: 'row',
@@ -771,7 +703,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
   },
   statusPaginationActions: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  statusPaginationText: { color: theme.colors.muted, fontSize: 11, fontWeight: '700' },
+  statusPaginationText: { color: theme.colors.muted, fontSize: fontTokens.small, fontWeight: '700' },
   statusPageButton: {
     minWidth: 74,
     alignItems: 'center',
@@ -783,5 +715,5 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
   },
   statusPageButtonDisabled: { opacity: 0.45 },
-  statusPageButtonText: { color: theme.colors.primary, fontSize: 10, fontWeight: '800' },
+  statusPageButtonText: { color: theme.colors.primary, fontSize: fontTokens.caption, fontWeight: '800' },
 });

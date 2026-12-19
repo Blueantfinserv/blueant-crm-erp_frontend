@@ -1,4 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../../../theme/designTokens';
+import { Surface } from '../../../components/ui/Surface';
+import { DropdownTrigger, DropdownOption } from '../../../components/ui/DropdownControls';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { theme } from '../../../theme/theme';
 import {
   DropdownKey,
@@ -23,7 +27,7 @@ function FilterDropdownCard({
   boxRef: (node: View | null) => void;
 }) {
   return (
-    <View style={[styles.card, toneStyles[tone].card]}>
+    <Surface preserveLayout style={[styles.card, toneStyles[tone].card]}>
       <View style={[styles.accentBar, toneStyles[tone].accentBar]} />
       <View style={styles.cardHeader}>
         <View style={[styles.iconWrap, toneStyles[tone].iconWrap]}>
@@ -36,13 +40,13 @@ function FilterDropdownCard({
         </View>
       </View>
 
-      <Pressable ref={boxRef} style={styles.filterDropdownBox} onPress={onPress}>
+      <DropdownTrigger preserveLayout ref={boxRef} style={styles.filterDropdownBox} onPress={onPress}>
         <Text style={styles.filterDropdownText} numberOfLines={1}>
           {value}
         </Text>
         <Text style={styles.previewSideChevron}>▼</Text>
-      </Pressable>
-    </View>
+      </DropdownTrigger>
+    </Surface>
   );
 }
 
@@ -76,10 +80,10 @@ export function ReportFiltersSection({
       ))}
 
       <View style={styles.actionColumn}>
-        <Pressable style={[styles.actionButton, styles.actionButtonPrimary]} onPress={onGenerateReport}>
+        <Pressable preserveLayout style={[styles.actionButton, styles.actionButtonPrimary]} onPress={onGenerateReport}>
           <Text style={styles.actionButtonTextPrimary}>Generate Report</Text>
         </Pressable>
-        <Pressable style={[styles.actionButton, styles.actionButtonSecondary]} onPress={onClearFilters}>
+        <Pressable preserveLayout style={[styles.actionButton, styles.actionButtonSecondary]} onPress={onClearFilters}>
           <Text style={styles.actionButtonTextSecondary}>Clear Filter</Text>
         </Pressable>
       </View>
@@ -192,12 +196,12 @@ const styles = StyleSheet.create({
   },
   actionButtonTextPrimary: {
     color: '#ffffff',
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     fontWeight: '800',
   },
   actionButtonTextSecondary: {
     color: '#ffffff',
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     fontWeight: '800',
   },
   cardHeader: {
@@ -232,7 +236,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(59, 130, 246, 0.16)',
   },
   icon: {
-    fontSize: 10,
+    fontSize: fontTokens.caption,
   },
   titleBlock: {
     flex: 1,
@@ -240,7 +244,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.text,
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     fontWeight: '800',
   },
   filterDropdownBox: {

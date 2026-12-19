@@ -1,4 +1,6 @@
-import { Linking,Pressable,Text,useWindowDimensions,View } from 'react-native';
+import { palette, fontTokens } from '../../../theme/designTokens';
+import { Linking, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { useState } from 'react';
 import { Icon } from 'react-native-paper';
 import type { MeetingResponse } from '../../../types/meeting';
@@ -12,8 +14,8 @@ function ExpandableRemarks({ text, summary = false }: { text: string; summary?: 
   const expandable = preview.length < text.length;
   return <View style={{ minWidth: 0 }}>
     <Text selectable style={summary ? popupStyles.bodyText : styles.contextValue}>{expanded || !expandable ? text : `${preview.trimEnd()}…`}</Text>
-    {expandable ? <Pressable accessibilityRole="button" accessibilityLabel={expanded ? 'Show less remarks' : 'Show full remarks'} accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
-      <Text style={{ color: '#3156C8', fontSize: 11, fontWeight: '700' }}>{expanded ? 'Show less' : 'Show more'}</Text>
+    {expandable ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={expanded ? 'Show less remarks' : 'Show full remarks'} accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ alignSelf: 'flex-start', paddingVertical: 5 }}>
+      <Text style={{ color: '#3156C8', fontSize: fontTokens.small, fontWeight: '700' }}>{expanded ? 'Show less' : 'Show more'}</Text>
     </Pressable> : null}
   </View>;
 }
@@ -46,16 +48,16 @@ export function Details({ meeting: m, visitOnly = false, presentation, hideMeeti
     contactFields.push(['Joined With', m.aloneWith]);
     if (clientDetails) contactFields.push(['Client Details', clientDetails]);
   }
-  if (presentation === 'summary') return <View style={popupStyles.sidebarCards}><View style={popupStyles.summaryGrid}>{overviewFields.map(([label, field], index) => <View key={label} style={[popupStyles.summaryCard, compact && { flexBasis: '46%', padding: 8, gap: 6 }, label === 'Lead Status' && popupStyles.summaryStatus]}><Icon source={label === 'Lead Status' ? 'chart-timeline-variant' : 'calendar-outline'} size={20} color="#2563EB" /><View style={popupStyles.summaryCopy}><Text style={popupStyles.label}>{label}</Text><Text numberOfLines={label === 'Lead Status' ? 1 : undefined} adjustsFontSizeToFit={label === 'Lead Status'} minimumFontScale={0.8} style={[popupStyles.value, label === 'Lead Status' && popupStyles.statusValue]}>{show(field)}</Text></View></View>)}</View>
+  if (presentation === 'summary') return <View style={popupStyles.sidebarCards}><View style={popupStyles.summaryGrid}>{overviewFields.map(([label, field], index) => <View key={label} style={[popupStyles.summaryCard, compact && { flexBasis: '46%', padding: 8, gap: 6 }, label === 'Lead Status' && popupStyles.summaryStatus]}><Icon source={label === 'Lead Status' ? 'chart-timeline-variant' : 'calendar-outline'} size={20} color={palette.primary} /><View style={popupStyles.summaryCopy}><Text style={popupStyles.label}>{label}</Text><Text numberOfLines={label === 'Lead Status' ? 1 : undefined} adjustsFontSizeToFit={label === 'Lead Status'} minimumFontScale={0.8} style={[popupStyles.value, label === 'Lead Status' && popupStyles.statusValue]}>{show(field)}</Text></View></View>)}</View>
     {(m.isClientMeeting ? m.meetingRemarks ?? m.remarks : m.remarks ?? m.meetingRemarks) ? <View style={popupStyles.remarks}><View style={popupStyles.formHeading}><Icon source="comment-text-outline" size={18} color="#A16207" /><Text style={popupStyles.cardTitle}>Remarks</Text></View><ExpandableRemarks key={m.meetingCode ?? m.id} summary text={show(m.isClientMeeting ? m.meetingRemarks ?? m.remarks : m.remarks ?? m.meetingRemarks)} /></View> : null}
   </View>;
   if (presentation === 'sidebar') return <View style={popupStyles.sidebarCards}>
-    <View style={popupStyles.infoCard}><View style={popupStyles.formHeading}><Icon source="account-box-outline" size={20} color="#2563EB" /><Text style={popupStyles.cardTitle}>Client Information</Text></View>
+    <View style={popupStyles.infoCard}><View style={popupStyles.formHeading}><Icon source="account-box-outline" size={20} color={palette.primary} /><Text style={popupStyles.cardTitle}>Client Information</Text></View>
       {contactFields.map(([label, field]) => <View key={label} style={popupStyles.contactRow}><Text style={popupStyles.contactLabel}>{label}</Text><Text style={popupStyles.contactValue}>{show(field)}</Text></View>)}
     </View>
     {meetingPlace || mapUrl ? <View style={popupStyles.locationCard}>
-      {meetingPlace ? <><View style={popupStyles.formHeading}><Icon source="map-marker-outline" size={20} color="#2563EB" /><Text style={popupStyles.cardTitle}>{m.isClientMeeting ? 'Client Location' : 'Meeting Location'}</Text></View><Text style={popupStyles.bodyText}>{show(meetingPlace)}</Text></> : null}
-      {mapUrl ? <Pressable onPress={() => void Linking.openURL(mapUrl)} style={popupStyles.mapButton}><Icon source="google-maps" size={18} color="#2563EB" /><Text style={popupStyles.mapText}>Open in Google Maps</Text></Pressable> : null}
+      {meetingPlace ? <><View style={popupStyles.formHeading}><Icon source="map-marker-outline" size={20} color={palette.primary} /><Text style={popupStyles.cardTitle}>{m.isClientMeeting ? 'Client Location' : 'Meeting Location'}</Text></View><Text style={popupStyles.bodyText}>{show(meetingPlace)}</Text></> : null}
+      {mapUrl ? <Pressable preserveLayout onPress={() => void Linking.openURL(mapUrl)} style={popupStyles.mapButton}><Icon source="google-maps" size={18} color={palette.primary} /><Text style={popupStyles.mapText}>Open in Google Maps</Text></Pressable> : null}
     </View> : null}
   </View>;
   return <View style={styles.detailsWrap}>
@@ -63,8 +65,8 @@ export function Details({ meeting: m, visitOnly = false, presentation, hideMeeti
     <View style={styles.contactGrid}>{contactFields.map(([label, field], index) => <View key={label} style={[styles.contactCard, label === 'Joined With' && styles.contactCardCompact, label === 'Client Details' && styles.clientDetailsContactCard, [styles.toneSlate, styles.toneBlue, styles.toneViolet, styles.toneTeal, styles.toneAmber][index % 5]]}><Text style={styles.label}>{label}</Text><Text numberOfLines={label === 'Client Details' || label === 'Residential Address' ? undefined : 1} style={styles.detailValue}>{show(field)}</Text></View>)}</View>
     <View style={styles.contextGrid}>
       {(m.isClientMeeting ? m.meetingRemarks ?? m.remarks : m.remarks ?? m.meetingRemarks) ? <View style={[styles.contextCard, styles.remarksCard, styles.remarksWide]}><View style={styles.contextHeading}><Icon source="comment-text-outline" size={15} color="#A16207" /><Text style={styles.contextLabel}>REMARKS</Text></View><ExpandableRemarks key={m.meetingCode ?? m.id} text={show(m.isClientMeeting ? m.meetingRemarks ?? m.remarks : m.remarks ?? m.meetingRemarks)} /></View> : null}
-      {meetingPlace ? <View style={[styles.contextCard, styles.locationCard, styles.locationNarrow]}><View style={styles.contextHeading}><Icon source="map-marker-outline" size={15} color="#0F766E" /><Text style={styles.contextLabel}>{m.isClientMeeting ? 'CLIENT LOCATION' : 'MEETING LOCATION'}</Text></View><Text numberOfLines={2} style={styles.contextValue}>{show(meetingPlace)}</Text></View> : null}
-      {mapUrl ? <Pressable onPress={() => void Linking.openURL(mapUrl)} style={[styles.mapButton, styles.mapButtonCompact]}><Icon source="map-marker-radius" size={17} color="#FFFFFF" /><Text style={styles.mapButtonText}>Open in Google Maps</Text></Pressable> : null}
+      {meetingPlace ? <View style={[styles.contextCard, styles.locationCard, styles.locationNarrow]}><View style={styles.contextHeading}><Icon source="map-marker-outline" size={15} color={palette.teal} /><Text style={styles.contextLabel}>{m.isClientMeeting ? 'CLIENT LOCATION' : 'MEETING LOCATION'}</Text></View><Text numberOfLines={2} style={styles.contextValue}>{show(meetingPlace)}</Text></View> : null}
+      {mapUrl ? <Pressable preserveLayout onPress={() => void Linking.openURL(mapUrl)} style={[styles.mapButton, styles.mapButtonCompact]}><Icon source="map-marker-radius" size={17} color={palette.white} /><Text style={styles.mapButtonText}>Open in Google Maps</Text></Pressable> : null}
     </View>
   </View>;
 }

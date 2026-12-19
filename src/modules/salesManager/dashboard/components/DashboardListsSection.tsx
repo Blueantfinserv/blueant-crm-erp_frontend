@@ -1,5 +1,7 @@
+import { fontTokens } from '../../../../theme/designTokens';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../../theme/theme';
 import { DashboardListCard } from '../types/dashboard';
@@ -19,7 +21,7 @@ export const DashboardListsSection = memo(function DashboardListsSection({ cards
 
       <View style={styles.cardsGrid}>
         {cards.map((card) => (
-            <Pressable
+            <Pressable preserveLayout
               key={card.id}
               accessibilityRole="button"
               accessibilityLabel={`${card.title}, ${card.items.length} records`}
@@ -57,7 +59,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     lineHeight: 18,
     fontWeight: '900',
     letterSpacing: -0.1,
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: theme.colors.text,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     lineHeight: 15,
     fontWeight: '800',
   },

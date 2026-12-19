@@ -1,5 +1,8 @@
+import { fontTokens } from '../theme/designTokens';
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from './ui/Button';
+import { Input as TextInput } from './ui/Input';
 import { AuthInput } from './AuthInput';
 import { theme } from '../theme/theme';
 
@@ -10,7 +13,7 @@ export const PasswordInput = forwardRef<TextInput, Props>(function PasswordInput
   return (
     <View style={styles.wrap}>
       <AuthInput {...props} ref={ref} labelBadge={'\u{1F512}'} secureTextEntry={!show} />
-      <Pressable
+      <Pressable preserveLayout
         onPress={() => setShow((value) => !value)}
         hitSlop={10}
         accessibilityRole="button"
@@ -29,5 +32,5 @@ const styles = StyleSheet.create({
   wrap: { position: 'relative' },
   toggle: { position: 'absolute', right: 16, top: 42 },
   compactToggle: { top: 29 },
-  toggleText: { fontSize: 12, fontWeight: '800', color: theme.colors.primary },
+  toggleText: { fontSize: fontTokens.bodySmall, fontWeight: '800', color: theme.colors.primary },
 });

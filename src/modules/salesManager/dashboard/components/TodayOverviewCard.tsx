@@ -1,5 +1,7 @@
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { Path, Svg } from 'react-native-svg';
 import { theme } from '../../../../theme/theme';
@@ -80,7 +82,7 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
             <Icon
               source={dashboardLayout && pointsChange === null ? 'minus' : (pointsChange ?? 0) >= 0 ? 'trending-up' : 'trending-down'}
               size={13}
-              color={(pointsChange ?? 0) >= 0 ? '#15803D' : '#DC2626'}
+              color={(pointsChange ?? 0) >= 0 ? '#15803D' : palette.danger}
             />
             <View>
               <Text style={styles.badgeLabel}>Last Week</Text>
@@ -97,7 +99,7 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
   }
 
   return (
-    <Pressable
+    <Pressable preserveLayout
       disabled={!onPress}
       onPress={onPress}
       accessible
@@ -180,7 +182,7 @@ export function RankBlock({ rank, compact = false, label = 'Your Rank', emptyVal
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 280 90" preserveAspectRatio="none">
           <Path d="M90 90 C190 94 252 76 280 43 L280 90 Z" fill="#F5B92F" />
-          <Path d="M0 0 H280 V33 C190 4 90 50 0 30 Z" fill="#FFFFFF" opacity="0.035" />
+          <Path d="M0 0 H280 V33 C190 4 90 50 0 30 Z" fill={palette.white} opacity="0.035" />
         </Svg>
       </View>
       <View style={styles.rankTrophy}><Icon source="trophy" size={compact ? 22 : 38} color="#FBBF24" /></View>
@@ -221,7 +223,7 @@ export function RankingCircle({ rank, compact = false, prominent = false }: { ra
   return (
     <View accessible accessibilityLabel={`Rank: ${rank ?? 'unavailable'}`} style={[styles.rankCircle, compact && styles.rankCircleCompact, prominent && styles.smRank, prominent && compact && styles.smRankCompact]}>
       <View pointerEvents="none" style={[styles.rankCircleGlow, compact && styles.rankCircleGlowCompact]} />
-      <Icon source="trophy-outline" size={prominent ? 30 : compact ? 20 : 24} color="#FFFFFF" />
+      <Icon source="trophy-outline" size={prominent ? 30 : compact ? 20 : 24} color={palette.white} />
       <Text style={[styles.rankCircleLabel, compact && styles.rankCircleLabelCompact, prominent && styles.smRankLabel]}>RANK</Text>
       <Text style={[styles.rankCircleValue, compact && styles.rankCircleValueCompact, prominent && styles.smRankValue]}>{rank == null ? (prominent ? '—' : '-') : `#${rank}`}</Text>
     </View>
@@ -236,25 +238,25 @@ const styles = StyleSheet.create({
   smIconPhone: { top: 7, left: 4, width: 17, height: 18 },
   smContent: { alignItems: 'center', gap: 5 },
   smContentPhone: { gap: 1 },
-  smCardTitle: { width: '100%', paddingLeft: 22, minHeight: 26, color: theme.colors.text, fontSize: 10, lineHeight: 13, fontWeight: '700' },
+  smCardTitle: { width: '100%', paddingLeft: 22, minHeight: 26, color: theme.colors.text, fontSize: fontTokens.caption, lineHeight: 13, fontWeight: '700' },
   smCardTitlePhone: { paddingLeft: 18, minHeight: 14, fontSize: 8, lineHeight: 9 },
   smValue: { fontSize: 26, lineHeight: 32, fontWeight: '800' },
-  smValuePhone: { fontSize: 16, lineHeight: 19 },
-  rankBlock: { flex: 1, width: '100%', minWidth: 0, minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#112041', overflow: 'hidden', shadowColor: '#0F172A', shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  smValuePhone: { fontSize: fontTokens.bodyLarge, lineHeight: 19 },
+  rankBlock: { flex: 1, width: '100%', minWidth: 0, minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#112041', overflow: 'hidden', shadowColor: palette.text, shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   rankBlockPhone: { minHeight: 46, gap: 4, padding: 3, borderRadius: 10 },
   rankTrophy: { flexShrink: 1 },
   rankBlockCopy: { minWidth: 0, flexShrink: 1 },
-  rankBlockLabel: { color: '#F1F5FF', fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  rankBlockLabel: { color: '#F1F5FF', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '600' },
   rankBlockLabelPhone: { fontSize: 8, lineHeight: 10 },
   rankBlockValue: { color: '#FBBF24', fontSize: 32, lineHeight: 36, fontWeight: '800' },
-  rankBlockValuePhone: { fontSize: 20, lineHeight: 22 },
+  rankBlockValuePhone: { fontSize: fontTokens.headingLarge, lineHeight: 22 },
   smScoreCard: { minHeight: 112, paddingHorizontal: 14, borderRadius: 18, shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  smScoreTitle: { fontSize: 10, lineHeight: 14 },
+  smScoreTitle: { fontSize: fontTokens.caption, lineHeight: 14 },
   smNeutralBadge: { borderColor: '#DCE7E0', backgroundColor: '#F8FAF9' },
   smRank: { width: 128, height: 128, borderRadius: 64 },
   smRankCompact: { width: 112, height: 112, borderRadius: 56 },
-  smRankLabel: { fontSize: 10, lineHeight: 14 },
-  smRankValue: { fontSize: 28, lineHeight: 32 },
+  smRankLabel: { fontSize: fontTokens.caption, lineHeight: 14 },
+  smRankValue: { fontSize: fontTokens.display, lineHeight: 32 },
   card: {
     minWidth: 0,
     minHeight: 60,
@@ -306,8 +308,8 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: '#BBF7D0',
     borderRadius: 54,
-    backgroundColor: '#16A34A',
-    shadowColor: '#16A34A',
+    backgroundColor: palette.success,
+    shadowColor: palette.success,
     shadowOpacity: 0.38,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
@@ -331,7 +333,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   rankCircleValue: {
-    color: '#FFFFFF',
+    color: palette.white,
     fontSize: 23,
     lineHeight: 26,
     fontWeight: '900',
@@ -384,11 +386,11 @@ const styles = StyleSheet.create({
     borderRadius: 13,
   },
   notchedTitle: {
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 12,
   },
   notchedValue: {
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     lineHeight: 21,
   },
   iconContainer: {
@@ -429,7 +431,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.45,
   },
   scoreValue: {
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     lineHeight: 22,
     fontWeight: '900',
   },
@@ -461,24 +463,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2',
   },
   changeValue: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 15,
     fontWeight: '900',
   },
   positiveChange: {
-    color: '#16A34A',
+    color: palette.success,
   },
   negativeChange: {
-    color: '#DC2626',
+    color: palette.danger,
   },
   title: {
     color: theme.colors.muted,
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 12,
     fontWeight: '700',
   },
   featuredTitle: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 18,
   },
   value: {
@@ -490,7 +492,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 16,
     fontWeight: '600',
   },

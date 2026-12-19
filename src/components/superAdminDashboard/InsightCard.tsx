@@ -1,3 +1,5 @@
+import { fontTokens } from '../../theme/designTokens';
+import { Surface } from '../ui/Surface';
 import { StyleSheet, Text, View } from 'react-native';
 import { theme } from '../../theme/theme';
 
@@ -8,10 +10,10 @@ type Props = {
 
 export function InsightCard({ title, description }: Props) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
-    </View>
+    </Surface>
   );
 }
 
@@ -29,12 +31,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.text,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '800',
   },
   description: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
     lineHeight: 20,
   },

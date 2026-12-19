@@ -1,3 +1,5 @@
+import { fontTokens } from '../../theme/designTokens';
+import { Surface } from '../ui/Surface';
 import { useMemo, useState } from 'react';
 import { buildAdditionalFooterSummary, CARD_HORIZONTAL_PADDING, columnSpecs, DEFAULT_SUMMARY_BOX_WIDTH, getMemberTotal, getMeetingBreakup, MOCK_MEETING_BREAKUPS, tableWidth, type MeetingBreakupEntry, type MeetingBreakupMap } from './additionalPerformanceHelpers';
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -47,7 +49,7 @@ export function AdditionalPerformanceSection({ title, groups, meetingBreakups = 
   }, [containerWidth]);
 
   return (
-    <View style={styles.card} onLayout={handleCardLayout}>
+    <Surface preserveLayout style={styles.card} onLayout={handleCardLayout}>
       <View style={styles.header}>
         <View style={styles.headerTitleRow}>
           <View style={styles.icon}>
@@ -205,7 +207,7 @@ export function AdditionalPerformanceSection({ title, groups, meetingBreakups = 
 
         </View>
       </ScrollView>
-    </View>
+    </Surface>
   );
 }
 
@@ -388,12 +390,12 @@ const styles = StyleSheet.create({
   },
   iconText: {
     color: theme.colors.primary,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '900',
   },
   title: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   scrollView: {
@@ -435,7 +437,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     color: '#2459D5',
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '600',
     letterSpacing: 0.3,
     lineHeight: 11,
@@ -465,15 +467,15 @@ const styles = StyleSheet.create({
   },
   rankText: {
     color: theme.colors.text,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
   },
   name: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   metricValue: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
     lineHeight: 13,
     includeFontPadding: false,
@@ -487,20 +489,20 @@ const styles = StyleSheet.create({
   },
   metricDivider: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   metricTarget: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   pointsText: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '900',
     lineHeight: 13,
   },
@@ -522,7 +524,7 @@ const styles = StyleSheet.create({
   },
   summaryHeaderText: {
     color: '#2459D5',
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
     letterSpacing: 0.3,
     textAlign: 'center',
@@ -545,13 +547,13 @@ const styles = StyleSheet.create({
   },
   footerLabel: {
     color: '#D98200',
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
     letterSpacing: 0.8,
   },
   footerValue: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
     includeFontPadding: false,
     textAlignVertical: 'center',
@@ -579,14 +581,14 @@ const styles = StyleSheet.create({
   },
   footerDivider: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   footerSubValue: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     includeFontPadding: false,
     textAlignVertical: 'center',
@@ -655,7 +657,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   summaryAlokText: {
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 12,
     fontWeight: '600',
     flexShrink: 1,
@@ -666,7 +668,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   summaryAlokCount: {
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 12,
     fontWeight: '600',
   },

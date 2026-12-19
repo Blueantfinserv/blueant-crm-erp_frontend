@@ -13,6 +13,7 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  const effects=[],states=[],meetingCalls=[],clientCalls=[],joinedMetricCalls=[],joinedMetricCache=new Map();let cursor=0;const node=(type,props)=>({type,props});
  const meetingPerformance={meetingCounts:Array(10).fill(1),outsideMeetingCounts:Array(10).fill(0),totalMeetingCount:4,conductedMeetings:[{meetingCode:'TEAM-M1',meetingDate:'2026-11-15'}],meetingsByCount:Array.from({length:10},()=>[]),loading:false,error:null,retry:()=>{}};
  const deps={react:{useState:initial=>{const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect:effect=>effects.push(effect),useMemo:fn=>fn()},'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':Object.assign(Object.fromEntries(['View','Text','Pressable','TextInput','FlatList','ActivityIndicator'].map(x=>[x,x])),{StyleSheet:{create:x=>x},useWindowDimensions:()=>({width})}),'react-native-paper':{Icon:'Icon'},
+ 'src/components/CustomDateRangeFilter.tsx': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
  'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>clientSnapshot},
  'src/screens/salesTeam/useTeamProspects.ts':{useTeamProspects:()=>source},
  'src/screens/salesTeam/useTeamMeetingPerformance.ts':{useTeamMeetingPerformance:()=>meetingPerformance},
@@ -325,5 +326,41 @@ test('selected meeting drilldown waits for roster and never requests all manager
  h.render(p);h.effects.slice(count).forEach(fn=>cleanups.push(fn()));
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.meetingCalls.length,1);assert.equal(h.meetingCalls[0][0].smEmployeeId,10);
+ cleanups.forEach(fn=>fn?.());
+});
+
+
+test('Total Prospects custom range uses last meeting date, includes both boundaries, and clears without losing missing-date leads',()=>{
+ const source={prospects:[
+  {leadId:1,lastMeetingDate:'2026-12-01',assignmentDate:'2026-11-01'},
+  {leadId:2,lastMeetingDate:'2026-12-05T10:00:00',assignmentDate:'2026-11-02'},
+  {leadId:3,lastMeetingDate:'2026-12-06',assignmentDate:'2026-12-02'},
+  {leadId:4,assignmentDate:'2026-12-02'},
+ ],day:'2026-12-16',loading:false,error:null,reload:()=>{}};
+ const h=harness('src/screens/SalesTeamProspectsScreen.tsx',source),p={mode:'all',onBack(){},onOpenDetails(){}};
+ find(h.render(p),'CustomDateRangeFilter').props.onChange({from:'2026-12-01',to:'2026-12-05'});
+ assert.deepEqual(find(h.render(p),'FlatList').props.data.map(row=>row.leadId),[1,2]);
+ find(h.render(p),'CustomDateRangeFilter').props.onChange(null);
+ assert.equal(find(h.render(p),'FlatList').props.data.length,4);
+});
+
+test('client list custom range overrides the dashboard period and preserves manager/search filters',()=>{
+ const clients={records:[
+  {leadId:1,clientName:'Old',clientCreatedDate:'2026-11-02',assignedSalesPersonId:10},
+  {leadId:2,clientName:'Today',clientCreatedDate:'2026-12-16',assignedSalesPersonId:10},
+ ],members:[],loading:false,error:null,reload(){}};
+ const h=harness('src/screens/SalesTeamMeetingsScreen.tsx',undefined,clients),p={kind:'clients',period:'today',onBack(){},onOpenDetails(){}};
+ assert.equal(find(h.render(p),'FlatList').props.data[0].record.leadId,2);
+ find(h.render(p),'CustomDateRangeFilter').props.onChange({from:'2026-11-01',to:'2026-11-30'});
+ assert.deepEqual(find(h.render(p),'FlatList').props.data.map(row=>row.record.leadId),[1]);
+ find(h.render(p),'CustomDateRangeFilter').props.onChange(null);
+ assert.equal(find(h.render(p),'FlatList').props.data[0].record.leadId,2);
+});
+
+test('conducted meeting custom range is sent to the server rather than filtering only a fetched page',async()=>{
+ const h=harness('src/screens/SalesTeamMeetingsScreen.tsx'),p={kind:'meetings',period:'today',onBack(){},onOpenDetails(){}};
+ find(h.render(p),'CustomDateRangeFilter').props.onChange({from:'2026-11-01',to:'2026-11-30'});
+ h.render(p);const cleanups=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.meetingCalls.some(([filter])=>filter.fromDate==='2026-11-01'&&filter.toDate==='2026-11-30'));
  cleanups.forEach(fn=>fn?.());
 });

@@ -1,5 +1,8 @@
+import { fontTokens } from '../../../../theme/designTokens';
+import { Surface } from '../../../../components/ui/Surface';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../../theme/theme';
 import { SalesActivityCard as SalesActivityCardData } from '../types/dashboard';
@@ -27,7 +30,7 @@ export const SalesActivityCard = memo(function SalesActivityCard({ card, layout,
   const isFeatured = card.type === 'quick-actions';
 
   return (
-    <View
+    <Surface preserveLayout
       style={[
         styles.card,
         {
@@ -63,7 +66,7 @@ export const SalesActivityCard = memo(function SalesActivityCard({ card, layout,
       {card.type === 'quick-actions' ? (
         <View style={styles.actionsGrid}>
           {card.actions.map((action) => (
-            <Pressable
+            <Pressable preserveLayout
               key={action.id}
               accessibilityRole="button"
               accessibilityLabel={action.label || 'Future action'}
@@ -81,7 +84,7 @@ export const SalesActivityCard = memo(function SalesActivityCard({ card, layout,
           ))}
         </View>
       ) : null}
-    </View>
+    </Surface>
   );
 });
 
@@ -116,7 +119,7 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 16,
     fontWeight: '900',
   },
@@ -144,13 +147,13 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(148, 163, 184, 0.20)',
   },
   metricValue: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     lineHeight: 17,
     fontWeight: '900',
   },
   metricLabel: {
     color: theme.colors.muted,
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 14,
     fontWeight: '700',
   },
@@ -186,7 +189,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
 });

@@ -1,11 +1,12 @@
+const { withUiModules } = require('../../../../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript');
 const compile=file=>ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 const tasks={},highlights={},conducted={};
-new Function('exports','require',compile('src/modules/salesManager/tasks/taskMeetingSelectors.ts'))(tasks,()=>({}));
-new Function('exports','require',compile('src/modules/salesManager/dashboard/components/meetingProspectHighlight.ts'))(highlights,name=>name==='./conductedMeetingList'?conducted:tasks);
-new Function('exports','require',compile('src/modules/salesManager/dashboard/components/conductedMeetingList.ts'))(conducted,()=>({meetingTitleOrder:()=>1}));
+new Function('exports','require',compile('src/modules/salesManager/tasks/taskMeetingSelectors.ts'))(tasks,withUiModules(()=>({})));
+new Function('exports','require',compile('src/modules/salesManager/dashboard/components/meetingProspectHighlight.ts'))(highlights,withUiModules(name=>name==='./conductedMeetingList'?conducted:tasks));
+new Function('exports','require',compile('src/modules/salesManager/dashboard/components/conductedMeetingList.ts'))(conducted,withUiModules(()=>({meetingTitleOrder:()=>1})));
 
 test('active prospects are unmarked; converted, removed and missing prospects have specific badges',()=>{
  const leads=[{leadId:1,leadCode:'A',leadStatus:'NEW'},{leadId:2,leadStatus:'CONVERTED'},
@@ -59,7 +60,7 @@ test('meeting list renders a visible historical badge and highlighted record cou
   '../meetingStatusListUtils':{paginateMeetingStatusListItems:items=>({items,currentPage:0,totalPages:1})},
  };
  const screen={};
- new Function('exports','require',output)(screen,name=>mocks[name]??{});
+ new Function('exports','require',output)(screen,withUiModules(name=>mocks[name]??{}));
  const item={id:'lead-82',primaryText:'Historical lead',secondaryText:'At least 1 meetings conducted',dateLabel:'01 Dec 2026',period:'lastMonth',historyBadge:{label:'Not in current prospect list',reason:'Only in history'}};
  const tree=screen.DashboardListScreen({list:{id:'meeting-number-list',title:'Meetings',items:[item],accentColor:'#2563EB'},externalState:{loading:false,error:null},onBack(){}});
  const nodes=[];

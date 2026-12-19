@@ -1,5 +1,9 @@
+import { Surface } from '../../../components/ui/Surface';
+import { palette } from '../../../theme/designTokens';
 import { VirtualizedTaskList } from './components/VirtualizedTaskList';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../theme/theme';
 import { useAppTheme } from '../../../theme/ThemeProvider';
@@ -21,13 +25,13 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
   const { hasCompleteData, taskDataComplete, clientLoading, clientError, clientProgress, search, setSearch, taskType, setTaskType, taskStage, setTaskStage, leadFilter, setLeadFilter, meetingFilter, setMeetingFilter, allTaskFilter, setAllTaskFilter, futureDayFilter, setFutureDayFilter, openDropdown, setOpenDropdown, searchFocused, setSearchFocused, isRefreshing, leadState, meetingState, meetingFilterOptions, allTaskFilterOptions, refreshTasks, getLeadFilterCount, getMeetingFilterCount, filteredTasks } = useSalesManagerTasks({ active, historyCycle, includeClientTasks, initialTaskType, allTaskMode, taskToDoMode, todaysTaskMode, pendingTaskMode, overdueTaskMode, future3DaysTaskMode, allLeadsMode });
 
   const header = (<View style={styles.stickyHeader}>
-          <View style={styles.headerCard}>
+          <Surface preserveLayout style={styles.headerCard}>
             <View style={[styles.heading, isMobile && styles.mobileHeading]}>
               <View style={[styles.headingCopy, isMobile && styles.mobileHeadingCopy]}>
                 <Text style={styles.title}>{overdueTaskMode ? 'Overdue Task' : allTaskMode ? (includeClientTasks ? 'All Task' : 'All Prospect') : allLeadsMode ? 'All Prospects' : taskToDoMode ? 'Total Task Due' : todaysTaskMode ? "Today's Task" : pendingTaskMode ? 'Pending Task' : future3DaysTaskMode ? 'Upcoming Meetings' : 'Your Tasks'}</Text>
               </View>
               <View style={[styles.headingActions, isMobile && styles.mobileHeadingActions]}>
-                <Pressable
+                <Pressable preserveLayout
                   accessibilityRole="button"
                   accessibilityLabel="Refresh tasks"
                   accessibilityState={{ disabled: isRefreshing }}
@@ -39,7 +43,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                   <Text style={[styles.refreshActionText, isDark && styles.darkModeWhiteSource]}>{isRefreshing ? 'Refreshing' : 'Refresh'}</Text>
                 </Pressable>
                 {SHOW_NEW_LEAD_ACTION ? (
-                  <Pressable
+                  <Pressable preserveLayout
                     accessibilityRole="button"
                     accessibilityLabel="Create new prospect"
                     onPress={onCreateNewLead}
@@ -48,7 +52,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                     <Text style={styles.secondaryActionText}>New Prospect</Text>
                   </Pressable>
                 ) : null}
-                <Pressable
+                <Pressable preserveLayout
                   accessibilityRole="button"
                   accessibilityLabel="Create service request"
                   onPress={() => void Linking.openURL(SERVICE_REQUEST_FORM_URL)}
@@ -64,7 +68,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                 <View style={styles.searchIcon}>
                   <Icon source="magnify" size={18} color={theme.colors.primary} />
                 </View>
-                <TextInput
+                <TextInput preserveLayout
                   value={search}
                   onChangeText={setSearch}
                   onFocus={() => setSearchFocused(true)}
@@ -75,7 +79,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                   style={styles.searchInput}
                 />
                 {search ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
+                  <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
                     <Icon source="close-circle" size={18} color={theme.colors.subtle} />
                   </Pressable>
                 ) : null}
@@ -127,7 +131,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                 />
                 <View style={[styles.stageTabs, isMobile && styles.mobileStageTabs]}>
                   <View style={[styles.meetingStageRoot, isMobile && styles.mobileStageRoot]}>
-                    <Pressable
+                    <Pressable preserveLayout
                       accessibilityRole="button"
                       accessibilityLabel="Filter prospects by status"
                       accessibilityState={{
@@ -155,7 +159,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                       <Icon
                         source={openDropdown === 'lead' ? 'chevron-up' : 'chevron-down'}
                         size={16}
-                        color={taskStage === 'Leads' ? '#FFFFFF' : theme.colors.muted}
+                        color={taskStage === 'Leads' ? palette.white : theme.colors.muted}
                       />
                     </Pressable>
 
@@ -164,7 +168,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                         {LEAD_FILTER_OPTIONS.map((option) => {
                           const selected = leadFilter === option;
                           return (
-                            <Pressable
+                            <Pressable preserveLayout
                               key={option}
                               accessibilityRole="button"
                               accessibilityState={{ selected }}
@@ -191,7 +195,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                   </View>
 
                   <View style={[styles.meetingStageRoot, isMobile && styles.mobileStageRoot]}>
-                    <Pressable
+                    <Pressable preserveLayout
                       accessibilityRole="button"
                       accessibilityLabel="Filter meetings by backend title"
                       accessibilityState={{
@@ -219,7 +223,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                       <Icon
                         source={openDropdown === 'meeting' ? 'chevron-up' : 'chevron-down'}
                         size={16}
-                        color={taskStage === 'Meetings' ? '#FFFFFF' : theme.colors.muted}
+                        color={taskStage === 'Meetings' ? palette.white : theme.colors.muted}
                       />
                     </Pressable>
 
@@ -233,7 +237,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                         {meetingFilterOptions.map((option) => {
                           const selected = meetingFilter === option;
                           return (
-                            <Pressable
+                            <Pressable preserveLayout
                               key={option}
                               accessibilityRole="button"
                               accessibilityState={{ selected }}
@@ -262,7 +266,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
               </View>
               )}
             </View>
-          </View>
+          </Surface>
         </View>);
   if (includeClientTasks) {
     const loading = leadState.isLoading || meetingState.isLoading || clientLoading || clientProgress.historyPending > 0;
@@ -284,7 +288,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
               <ActivityIndicator size="small" color={theme.colors.primary} />
               <Text style={styles.emptyTitle}>Loading task data</Text>
             </View> : error && !hasCompleteData ? <View style={styles.emptyState}>
-              <Icon source="alert-circle-outline" size={30} color="#DC2626" />
+              <Icon source="alert-circle-outline" size={30} color={palette.danger} />
               <Text style={styles.emptyTitle}>Tasks could not be loaded</Text>
               <Text style={styles.emptyText}>{error}</Text>
             </View> : loading && !filteredTasks.length ? <View style={styles.emptyState}>
@@ -323,7 +327,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
             </View>
           ) : (leadState.error || meetingState.error || clientError) && !filteredTasks.length ? (
             <View style={styles.emptyState}>
-              <Icon source="alert-circle-outline" size={30} color="#DC2626" />
+              <Icon source="alert-circle-outline" size={30} color={palette.danger} />
               <Text style={styles.emptyTitle}>Tasks could not be loaded</Text>
               <Text style={styles.emptyText}>{leadState.error ?? meetingState.error ?? clientError}</Text>
             </View>

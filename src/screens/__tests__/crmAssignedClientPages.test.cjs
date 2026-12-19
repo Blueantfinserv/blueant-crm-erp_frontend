@@ -54,7 +54,7 @@ test('failed pages preserve earlier results and retry only the missing page',asy
 
 test('Assigned Clients uses 100-row pages and hides its date picker without altering lead filters',()=>{
  const screen=fs.readFileSync(path.join(__dirname,'../CrmOnboardingScreen.tsx'),'utf8');
- assert.ok(screen.includes("{label !== 'clients' ? <Pressable onPress={() => { setDateTarget("));
+ assert.ok(screen.replaceAll(' preserveLayout', '').includes("{label !== 'clients' ? <Pressable onPress={() => { setDateTarget("));
  assert.ok(screen.includes('data={pageClients}'));
  assert.ok(screen.includes('accessibilityLabel="Next 100 clients"'));
  assert.ok(screen.includes('loadAssignedClients(false, true)'));

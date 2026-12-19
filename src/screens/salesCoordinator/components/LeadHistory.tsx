@@ -1,6 +1,8 @@
+import { palette } from '../../../theme/designTokens';
 import { historyMeetingTitles } from '../historyMeetingTitles';
 import { MobileDetailSection } from './MobileDetailSection';
-import { Linking,Platform,Pressable,Text,useWindowDimensions,View } from 'react-native';
+import { Linking, Platform, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { useAppTheme } from '../../../theme/ThemeProvider';
 import type { LeadResponse } from '../../../types/lead';
@@ -18,7 +20,7 @@ export function MeetingHistoryRow({ meeting, alternate, displayTitle }: { meetin
   const remark = completed ? meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion : null;
   const tags = [
     meeting.meetingTiming ? { key: 'time', icon: 'clock-outline', label: `Time: ${meeting.meetingTiming}`, style: historyStyles.tagTime, color: '#1D4ED8' } : null,
-    meeting.meetingWith ? { key: 'join', icon: 'account-multiple-outline', label: `Joined: ${meeting.meetingWith.replace(/_/g, ' ')}`, style: historyStyles.tagJoin, color: '#0F766E' } : null,
+    meeting.meetingWith ? { key: 'join', icon: 'account-multiple-outline', label: `Joined: ${meeting.meetingWith.replace(/_/g, ' ')}`, style: historyStyles.tagJoin, color: palette.teal } : null,
     meeting.personName ? { key: 'person', icon: 'account-outline', label: `Person: ${meeting.personName}`, style: historyStyles.tagPerson, color: '#7C3AED' } : null,
     meeting.position ? { key: 'position', icon: 'briefcase-outline', label: `Position: ${meeting.position}`, style: historyStyles.tagPosition, color: '#9A3412' } : null,
   ].filter(Boolean) as { key: string; icon: string; label: string; style: object; color: string }[];
@@ -34,8 +36,8 @@ export function MeetingHistoryRow({ meeting, alternate, displayTitle }: { meetin
 
 export function LiveLocationButton({ url }: { url: string | null | undefined }) {
   const { isDark } = useAppTheme();
-  const sourceColor = isDark && Platform.OS === 'web' ? '#000000' : '#FFFFFF';
-  return <Pressable disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={[historyStyles.liveLocationButton, !url && historyStyles.liveLocationDisabled]}><Icon source="map-marker-radius" size={16} color={sourceColor} /><Text style={[historyStyles.liveLocationText, isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>Live location</Text></Pressable>;
+  const sourceColor = isDark && Platform.OS === 'web' ? '#000000' : palette.white;
+  return <Pressable preserveLayout disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={[historyStyles.liveLocationButton, !url && historyStyles.liveLocationDisabled]}><Icon source="map-marker-radius" size={16} color={sourceColor} /><Text style={[historyStyles.liveLocationText, isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>Live location</Text></Pressable>;
 }
 
 export function LeadHistoryContent({ lead, meetings, loading, progress, error, onProgressComplete }: { lead: LeadResponse; meetings: MeetingResponse[]; loading: boolean; progress: number; error: string | null; onProgressComplete?: () => void }) {

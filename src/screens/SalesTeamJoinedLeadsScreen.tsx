@@ -1,5 +1,11 @@
-import { useMemo } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Surface } from '../components/ui/Surface';
+import { Badge } from '../components/ui/Badge';
+import { palette, fontTokens } from '../theme/designTokens';
+import { CustomDateRangeFilter, type CustomDateRange } from '../components/CustomDateRangeFilter';
+import { matchesConductedMeetingDateRange } from '../modules/salesManager/dashboard/components/conductedMeetingList';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
@@ -16,6 +22,7 @@ export function SalesTeamJoinedLeadsScreen({ userId, employeeId, employeeName, o
   onBack: () => void;
   onOpenDetails: (lead: SalesTask) => void;
 }) {
+  const [customRange, setCustomRange] = useState<CustomDateRange | null>(null);
   const source = useTeamProspects(userId);
   const meetingPerformance = useTeamMeetingPerformance(userId, source.day, source.prospects);
   const teamClients = useTeamCreatedClients(userId, source.day);
@@ -24,9 +31,9 @@ export function SalesTeamJoinedLeadsScreen({ userId, employeeId, employeeName, o
   const columns = width >= 1100 ? 3 : width >= 650 ? 2 : 1;
   const joinedLeads = useMemo(() => {
     if (!source.prospects || !meetingPerformance.conductedMeetings) return null;
-    return buildTeamJoinedLeadDetails(teamClients.members, source.prospects, meetingPerformance.conductedMeetings)
+    return buildTeamJoinedLeadDetails(teamClients.members, source.prospects, customRange ? meetingPerformance.conductedMeetings.filter(meeting => matchesConductedMeetingDateRange(meeting.meetingDate, customRange.from, customRange.to)) : meetingPerformance.conductedMeetings)
       .find(member => member.employeeId === employeeId)?.joinedLeads ?? [];
-  }, [employeeId, meetingPerformance.conductedMeetings, source.prospects, teamClients.members]);
+  }, [employeeId, meetingPerformance.conductedMeetings, source.prospects, teamClients.members, customRange]);
   const error = teamClients.error ?? meetingPerformance.error ?? (source.prospects ? null : source.error);
   const loading = !error && (source.prospects === null || teamClients.loading || meetingPerformance.loading);
 
@@ -38,30 +45,31 @@ export function SalesTeamJoinedLeadsScreen({ userId, employeeId, employeeName, o
 
   return <View style={[styles.page, mobile && styles.mobilePage]}>
     <View style={[styles.header, mobile && styles.mobileHeader]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.backButton}>
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.backButton}>
         <Icon source="arrow-left" size={20} color="#142039" />
       </Pressable>
       <View style={[styles.headerIcon, mobile && styles.mobileHeaderIcon]}>
-        <Icon source="account-group-outline" size={20} color="#2563EB" />
+        <Icon source="account-group-outline" size={20} color={palette.primary} />
       </View>
       <View style={styles.headerCopy}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{employeeName}</Text>
         <Text style={styles.subtitle}>Leads met with TL</Text>
       </View>
-      <View style={styles.countBadge}>
+      <Badge preserveLayout style={styles.countBadge}>
         <Text style={styles.countText}>{loading ? '…' : error ? '—' : `${joinedLeads?.length ?? 0} leads`}</Text>
-      </View>
+      </Badge>
     </View>
 
-    <View style={[styles.panel, mobile && styles.mobilePanel]}>
+    <CustomDateRangeFilter value={customRange} onChange={setCustomRange} />
+    <Surface preserveLayout style={[styles.panel, mobile && styles.mobilePanel]}>
       {loading ? <View style={styles.state}>
-        <ActivityIndicator color="#2563EB" />
+        <ActivityIndicator color={palette.primary} />
         <Text style={styles.stateText}>Loading joined leads…</Text>
       </View> : error ? <View style={styles.state}>
-        <Icon source="alert-circle-outline" size={28} color="#DC2626" />
+        <Icon source="alert-circle-outline" size={28} color={palette.danger} />
         <Text style={styles.errorTitle}>Leads could not be loaded</Text>
         <Text style={styles.errorText}>{error}</Text>
-        <Pressable accessibilityRole="button" onPress={retry} style={styles.retryButton}><Text style={styles.retryText}>Retry</Text></Pressable>
+        <Pressable preserveLayout accessibilityRole="button" onPress={retry} style={styles.retryButton}><Text style={styles.retryText}>Retry</Text></Pressable>
       </View> : <FlatList
         key={`joined-leads:${columns}`}
         data={joinedLeads ?? []}
@@ -71,7 +79,7 @@ export function SalesTeamJoinedLeadsScreen({ userId, employeeId, employeeName, o
         contentContainerStyle={styles.listContent}
         keyExtractor={(item, index) => String(item.leadId ?? item.leadCode ?? item.uniqueLeadId ?? index)}
         ListEmptyComponent={<View style={styles.state}>
-          <Icon source="account-search-outline" size={28} color="#94A3B8" />
+          <Icon source="account-search-outline" size={28} color={palette.subtle} />
           <Text style={styles.emptyTitle}>No TL-joined leads found</Text>
           <Text style={styles.stateText}>This Sales Manager has no active leads with a verified meeting joined by the TL.</Text>
         </View>}
@@ -85,7 +93,7 @@ export function SalesTeamJoinedLeadsScreen({ userId, employeeId, employeeName, o
           />
         </View>}
       />}
-    </View>
+    </Surface>
   </View>;
 }
 
@@ -94,25 +102,25 @@ const styles = StyleSheet.create({
   mobilePage: { paddingHorizontal: 2, paddingTop: 2 },
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: '#DCE7FA', borderRadius: 16, backgroundColor: '#F6FAFF' },
   mobileHeader: { minHeight: 42, paddingHorizontal: 18, paddingVertical: 4, borderWidth: 0, borderBottomWidth: 1, borderColor: '#DCE5F1', borderRadius: 0, backgroundColor: 'transparent' },
-  backButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 17, backgroundColor: '#FFFFFF' },
+  backButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 17, backgroundColor: palette.white },
   headerIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#E5EEFF' },
   mobileHeaderIcon: { width: 28, height: 28, borderRadius: 9 },
   headerCopy: { flex: 1, minWidth: 0, gap: 2 },
   title: { color: '#142039', fontSize: 15, fontWeight: '900' },
-  subtitle: { color: '#64748B', fontSize: 10, fontWeight: '700' },
+  subtitle: { color: palette.muted, fontSize: fontTokens.caption, fontWeight: '700' },
   countBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: '#E5EEFF' },
-  countText: { color: '#2563EB', fontSize: 10, fontWeight: '900' },
-  panel: { flex: 1, minHeight: 0, overflow: 'hidden', borderWidth: 1, borderColor: '#DCE7FA', borderRadius: 16, backgroundColor: '#FFFFFF' },
+  countText: { color: palette.primary, fontSize: fontTokens.caption, fontWeight: '900' },
+  panel: { flex: 1, minHeight: 0, overflow: 'hidden', borderWidth: 1, borderColor: '#DCE7FA', borderRadius: 16, backgroundColor: palette.white },
   mobilePanel: { overflow: 'visible', borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
   list: { flex: 1 },
   listContent: { gap: 10, padding: 10 },
   cardCell: { flex: 1, minWidth: 0, flexDirection: 'row' },
   gridRow: { gap: 10 },
   state: { flex: 1, minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
-  stateText: { color: '#64748B', fontSize: 12, textAlign: 'center' },
-  errorTitle: { color: '#991B1B', fontSize: 14, fontWeight: '800' },
-  errorText: { color: '#B91C1C', fontSize: 12, textAlign: 'center' },
-  emptyTitle: { color: '#334155', fontSize: 14, fontWeight: '800' },
+  stateText: { color: palette.muted, fontSize: fontTokens.bodySmall, textAlign: 'center' },
+  errorTitle: { color: '#991B1B', fontSize: fontTokens.bodyMedium, fontWeight: '800' },
+  errorText: { color: '#B91C1C', fontSize: fontTokens.bodySmall, textAlign: 'center' },
+  emptyTitle: { color: palette.textBody, fontSize: fontTokens.bodyMedium, fontWeight: '800' },
   retryButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: '#ECF2FF' },
-  retryText: { color: '#2563EB', fontSize: 12, fontWeight: '800' },
+  retryText: { color: palette.primary, fontSize: fontTokens.bodySmall, fontWeight: '800' },
 });

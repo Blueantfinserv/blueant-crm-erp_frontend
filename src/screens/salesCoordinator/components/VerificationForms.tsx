@@ -1,9 +1,14 @@
+import { Badge } from '../../../components/ui/Badge';
+import { Surface } from '../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../theme/designTokens';
 import { NotVerifyButton } from './NotVerifyButton';
 import { ClientVerificationWorkspace } from './ClientVerificationWorkspace';
 import { MobileDetailSection } from './MobileDetailSection';
 import { createElement,useEffect,useState } from 'react';
 import { clientMeetingApi } from '../../../api/clientMeeting';
-import { Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
+import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 import { Icon } from 'react-native-paper';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import type { MeetingResponse } from '../../../types/meeting';
@@ -75,14 +80,14 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
   const Container = scrollable ? ScrollView : View;
   const visitOnly = isNotConductedMeeting(meeting);
   if (stacked) return <View style={{ maxHeight: Math.max(240, height - 40), flexShrink: 1, backgroundColor: '#F7FAFF' }}>
-    <View style={{ padding: 12, paddingRight: 54, borderBottomWidth: 1, borderBottomColor: '#DFE7F4', backgroundColor: '#EEF3FF' }}><Text style={{ fontSize: 10, color: '#6366F1', fontWeight: '800' }}>PENDING VERIFICATION</Text><Text numberOfLines={2} style={{ fontSize: 17, lineHeight: 22, marginTop: 4, fontWeight: '800', color: '#172B50' }}>{meeting.clientName ?? meeting.meetingCode}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close meeting verification" onPress={onClose} style={[popupStyles.close, { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>
+    <View style={{ padding: 12, paddingRight: 54, borderBottomWidth: 1, borderBottomColor: '#DFE7F4', backgroundColor: '#EEF3FF' }}><Text style={{ fontSize: fontTokens.caption, color: '#6366F1', fontWeight: '800' }}>PENDING VERIFICATION</Text><Text numberOfLines={2} style={{ fontSize: 17, lineHeight: 22, marginTop: 4, fontWeight: '800', color: '#172B50' }}>{meeting.clientName ?? meeting.meetingCode}</Text><Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close meeting verification" onPress={onClose} style={[popupStyles.close, { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 10, gap: 10 }}>
       {Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}
       <MobileDetailSection title="Client information and location"><Details meeting={meeting} visitOnly={visitOnly} presentation="sidebar" /></MobileDetailSection>
       <Details meeting={meeting} visitOnly={visitOnly} presentation="summary" hideMeetingDate />
-      <View style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: 14, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</View>
+      <Surface preserveLayout style={[popupStyles.formCard, { padding: 10 }]}><Text style={{ fontSize: fontTokens.bodyMedium, fontWeight: '800', color: '#172B50' }}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text>{autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}<View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map(field => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}</Surface>
     </ScrollView>
-    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: '#FFFFFF' }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: '#B45309', fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
+    <View style={{ padding: 10, borderTopWidth: 1, borderTopColor: '#DFE7F4', backgroundColor: palette.white }}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable preserveLayout accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: palette.warningSoft, alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: palette.warning, fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
   </View>;
   return <Container nativeID="blueant-verification-popup" style={scrollable ? popupStyles.scroll : popupStyles.layout} {...(scrollable ? { contentContainerStyle: [popupStyles.layout, stacked && popupStyles.stacked], keyboardShouldPersistTaps: 'handled' as const } : {})}>
     {Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}
@@ -93,21 +98,21 @@ export function LeadVerificationPopup({ meeting, form, setForm, submitError, aut
     </View>
     <View style={popupStyles.main}>
       <View style={popupStyles.heading}>
-        <View style={popupStyles.headingIcon}><Icon source="calendar-check-outline" size={28} color="#2563EB" /></View>
+        <View style={popupStyles.headingIcon}><Icon source="calendar-check-outline" size={28} color={palette.primary} /></View>
         <View style={popupStyles.headingCopy}><Text style={popupStyles.title}>Meeting Details</Text></View>
-        <Pressable accessibilityLabel="Close meeting verification" onPress={onClose} style={popupStyles.close}><Icon source="close" size={23} color="#23416A" /></Pressable>
+        <Pressable preserveLayout accessibilityLabel="Close meeting verification" onPress={onClose} style={popupStyles.close}><Icon source="close" size={23} color="#23416A" /></Pressable>
       </View>
       <View style={popupStyles.mainBody}>
         <Details meeting={meeting} visitOnly={visitOnly} presentation="summary" hideMeetingDate />
-        <View style={popupStyles.formCard}>
-          <View style={popupStyles.formHeading}><Icon source="file-document-outline" size={20} color="#2563EB" /><Text style={popupStyles.formTitle}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text></View>
+        <Surface preserveLayout style={popupStyles.formCard}>
+          <View style={popupStyles.formHeading}><Icon source="file-document-outline" size={20} color={palette.primary} /><Text style={popupStyles.formTitle}>{visitOnly ? 'Verify Location Visit' : 'PC Additional Information'}</Text></View>
           {visitOnly ? <Text style={styles.help}>Confirm only the date and time of this visited-but-not-met record.</Text> : null}
           {autofillWarning ? <Text style={styles.help}>{autofillWarning}</Text> : null}
           <View nativeID="blueant-verification-fields" style={[styles.formGrid, popupStyles.formGrid]}>{(visitOnly ? NOT_CONDUCTED_FIELDS : FIELDS).map((field) => <VerificationFormField key={field.key} field={field} form={form} setForm={setForm} />)}</View>
           {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
-        </View>
+        </Surface>
         <View style={popupStyles.footer}>
-          <View style={popupStyles.submitWrap}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: '#B45309', fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
+          <View style={popupStyles.submitWrap}><View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 10 }}>{onHold ? <Pressable preserveLayout accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: palette.warningSoft, alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text style={{ color: palette.warning, fontWeight: '800' }}>Hold</Text></Pressable> : null}{onReject ? <View style={{ flex: 1, minWidth: 0 }}><NotVerifyButton onReject={onReject} disabled={submitting} /></View> : null}<View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><SubmitButton submitting={submitting} onPress={onSubmit} label={visitOnly ? 'Verify Visit' : 'Verify Meeting'} blue /></View></View></View>
         </View>
       </View>
     </View>
@@ -138,7 +143,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
   const amountError = Boolean(submitError?.startsWith('Enter a valid amount'));
   const update = <K extends keyof ClientVerificationForm>(key: K, value: ClientVerificationForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const dateField = (label: string, key: 'newMeetingDate' | 'meetingDate') => <DatePickerField key={key} label={label} value={form[key]} placeholder="Choose date" maxDate={localToday()} onSelect={(value) => update(key, value)} style={verificationStyles.field} controlStyle={workspace ? { height: 40 } : undefined} />;
-  const remarksField = <View style={[styles.field, verificationStyles.field, workspace && { width: '100%', minWidth: 0, flexGrow: 0 }]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor="#94A3B8" multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea, workspace && { height: 40, minHeight: 40, borderColor: '#DFE6F2', backgroundColor: '#F8FAFF' }]} /></View>;
+  const remarksField = <View style={[styles.field, verificationStyles.field, workspace && { width: '100%', minWidth: 0, flexGrow: 0 }]}><Text style={styles.fieldLabel}>Remarks</Text><TextInput preserveLayout value={form.remarks} onChangeText={(value) => update('remarks', value)} placeholder="Verification remarks" placeholderTextColor={palette.subtle} multiline style={[styles.input, verificationStyles.input, verificationStyles.textarea, workspace && { height: 40, minHeight: 40, borderColor: '#DFE6F2', backgroundColor: '#F8FAFF' }]} /></View>;
   const select = (label: string, key: 'aloneWith' | 'businessGenerated' | 'blueantAppUsed' | 'position', options: readonly string[]) => <View key={key} style={[styles.field, verificationStyles.field]}>
     <Text style={styles.fieldLabel}>{label}</Text>
     <VerificationDropdown hidePlaceholderOption label={label} value={form[key]} disabled={key === 'blueantAppUsed' && form.blueantAppLocked}
@@ -165,7 +170,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
   const selectedBusinessDetails = () => amountItems.length ? <View style={verificationStyles.investmentDetailsGrid}>{amountItems.map((item, index) => {
     const definition = clientBusinessDefinition(item.businessType);
     const invalid = amountError && (definition.requiresAmount || item.amount.trim()) && !isValidAmount(item.amount);
-    return <View key={item.businessType} style={[verificationStyles.investmentDetailCard, workspace && { width: '15.8%' }, [verificationStyles.amountToneBlue, verificationStyles.amountToneTeal, verificationStyles.amountToneAmber][index % 3], compact && { minWidth: 0, width: '100%' }]}><View style={verificationStyles.investmentDetailHeading}><View style={verificationStyles.investmentDetailIcon}><Icon source={definition.icon} size={14} color="#3156C8" /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={verificationStyles.investmentDetailTitle}>{definition.label}</Text></View></View><View style={verificationStyles.investmentInputField}><TextInput value={item.amount} onChangeText={(amount) => updateBusinessAmount(item.businessType, amount)} accessibilityLabel={`${definition.label} amount (required)`} placeholder="Enter amount" placeholderTextColor="#94A3B8" keyboardType="numeric" style={[styles.input, verificationStyles.input, { height: 26, paddingVertical: 2 }, invalid && verificationStyles.investmentInputInvalid]} />{invalid ? <Text style={verificationStyles.investmentInputError}>Enter 0 or a positive number.</Text> : null}</View></View>;
+    return <View key={item.businessType} style={[verificationStyles.investmentDetailCard, workspace && { width: '15.8%' }, [verificationStyles.amountToneBlue, verificationStyles.amountToneTeal, verificationStyles.amountToneAmber][index % 3], compact && { minWidth: 0, width: '100%' }]}><View style={verificationStyles.investmentDetailHeading}><View style={verificationStyles.investmentDetailIcon}><Icon source={definition.icon} size={14} color="#3156C8" /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={verificationStyles.investmentDetailTitle}>{definition.label}</Text></View></View><View style={verificationStyles.investmentInputField}><TextInput preserveLayout value={item.amount} onChangeText={(amount) => updateBusinessAmount(item.businessType, amount)} accessibilityLabel={`${definition.label} amount (required)`} placeholder="Enter amount" placeholderTextColor={palette.subtle} keyboardType="numeric" style={[styles.input, verificationStyles.input, { height: 26, paddingVertical: 2 }, invalid && verificationStyles.investmentInputInvalid]} />{invalid ? <Text style={verificationStyles.investmentInputError}>Enter 0 or a positive number.</Text> : null}</View></View>;
   })}</View> : null;
   const [selectedHour = ''] = form.meetingTime.split(':');
   const meetingTime = <View style={[styles.field, verificationStyles.field]}><Text style={styles.fieldLabel}>Meeting Time</Text>
@@ -174,20 +179,20 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
   </View>;
   const categories = form.businessGenerated === 'YES' ? <View style={[verificationStyles.investmentPanel, workspace && { flex: 1, minHeight: 0, backgroundColor: '#F3F6FF', borderColor: '#DCE4F7', borderRadius: 14, padding: 12 }]}>
           <View style={verificationStyles.investmentPanelHeader}>
-            <View style={verificationStyles.investmentPanelIcon}><Icon source="briefcase-outline" size={18} color="#4F46E5" /></View>
+            <View style={verificationStyles.investmentPanelIcon}><Icon source="briefcase-outline" size={18} color={palette.violet} /></View>
             <View style={verificationStyles.investmentPanelCopy}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text></View>
-            <View style={verificationStyles.businessCount}><Text style={verificationStyles.businessCountText}>{form.businessItems.length} selected</Text></View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear selected business categories" disabled={!form.businessItems.length} onPress={() => setForm(current => ({ ...current, businessItems: [] }))} style={({ pressed }) => ({ paddingVertical: 6, paddingHorizontal: 4, opacity: !form.businessItems.length ? 0.4 : pressed ? 0.6 : 1 })}><Text style={{ color: '#DC2626', fontSize: 10, fontWeight: '700' }}>Clear</Text></Pressable>
+            <Badge preserveLayout style={verificationStyles.businessCount}><Text style={verificationStyles.businessCountText}>{form.businessItems.length} selected</Text></Badge>
+            <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear selected business categories" disabled={!form.businessItems.length} onPress={() => setForm(current => ({ ...current, businessItems: [] }))} style={({ pressed }) => ({ paddingVertical: 6, paddingHorizontal: 4, opacity: !form.businessItems.length ? 0.4 : pressed ? 0.6 : 1 })}><Text style={{ color: palette.danger, fontSize: fontTokens.caption, fontWeight: '700' }}>Clear</Text></Pressable>
           </View>
-          <View style={verificationStyles.businessSearch}><Icon source="magnify" size={17} color="#94A3B8" /><TextInput value={businessSearch} onChangeText={setBusinessSearch} placeholder="Search categories" placeholderTextColor="#94A3B8" accessibilityLabel="Search business categories" style={verificationStyles.businessSearchInput} />{businessSearch ? <Pressable accessibilityRole="button" accessibilityLabel="Clear category search" onPress={() => setBusinessSearch('')}><Icon source="close" size={15} color="#64748B" /></Pressable> : null}</View>
+          <View style={verificationStyles.businessSearch}><Icon source="magnify" size={17} color={palette.subtle} /><TextInput preserveLayout value={businessSearch} onChangeText={setBusinessSearch} placeholder="Search categories" placeholderTextColor={palette.subtle} accessibilityLabel="Search business categories" style={verificationStyles.businessSearchInput} />{businessSearch ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear category search" onPress={() => setBusinessSearch('')}><Icon source="close" size={15} color={palette.muted} /></Pressable> : null}</View>
           {businessOptionsLoading ? <Text style={styles.help}>Loading business options...</Text> : null}
-          {businessOptionsError ? <View><Text style={styles.error}>{businessOptionsError}</Text><Pressable accessibilityRole="button" onPress={() => setBusinessOptionsRetry(value => value + 1)}><Text style={styles.help}>Retry business options</Text></Pressable></View> : null}
+          {businessOptionsError ? <View><Text style={styles.error}>{businessOptionsError}</Text><Pressable preserveLayout accessibilityRole="button" onPress={() => setBusinessOptionsRetry(value => value + 1)}><Text style={styles.help}>Retry business options</Text></Pressable></View> : null}
           <ScrollView nativeID="blueant-business-category-list" showsVerticalScrollIndicator={Platform.OS === 'web'} style={workspace ? (compact ? { maxHeight: 300 } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 }) : verificationStyles.businessOptionsScroll} nestedScrollEnabled contentContainerStyle={verificationStyles.referenceTypes}>
             {businessOptions.filter(type => clientBusinessDefinition(type).label.toLowerCase().includes(businessSearch.trim().toLowerCase())).map((type) => {
               const definition = clientBusinessDefinition(type);
               const chosen = form.businessItems.some((item) => item.businessType === definition.type);
-              return <Pressable key={definition.type} accessibilityRole="checkbox" accessibilityState={{ checked: chosen }} accessibilityLabel={definition.label} onPress={() => toggleBusinessItem(definition.type)} style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [verificationStyles.referenceType, compact && { width: '48%', minWidth: 0 }, workspace && { width: '100%', minHeight: 34 }, hovered && verificationStyles.businessOptionHovered, chosen && verificationStyles.referenceTypeSelected, pressed && { opacity: 0.8 }]}>
-                <View style={[verificationStyles.businessCheckbox, chosen && verificationStyles.businessCheckboxSelected]}>{chosen ? <Icon source="check" size={12} color="#FFFFFF" /> : null}</View><Text style={[verificationStyles.referenceTypeText, chosen && verificationStyles.referenceTypeTextSelected]}>{definition.label}</Text>
+              return <Pressable preserveLayout key={definition.type} accessibilityRole="checkbox" accessibilityState={{ checked: chosen }} accessibilityLabel={definition.label} onPress={() => toggleBusinessItem(definition.type)} style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [verificationStyles.referenceType, compact && { width: '48%', minWidth: 0 }, workspace && { width: '100%', minHeight: 34 }, hovered && verificationStyles.businessOptionHovered, chosen && verificationStyles.referenceTypeSelected, pressed && { opacity: 0.8 }]}>
+                <View style={[verificationStyles.businessCheckbox, chosen && verificationStyles.businessCheckboxSelected]}>{chosen ? <Icon source="check" size={12} color={palette.white} /> : null}</View><Text style={[verificationStyles.referenceTypeText, chosen && verificationStyles.referenceTypeTextSelected]}>{definition.label}</Text>
               </Pressable>;
             })}
           </ScrollView>
@@ -195,7 +200,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
           {!workspace ? selectedBusinessDetails() : null}
         </View> : null;
   const actions = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%', maxWidth: 420, alignSelf: 'flex-end' }}>
-    {onHold ? <Pressable accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, height: 40, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text numberOfLines={1} style={{ color: '#B45309', fontWeight: '800', fontSize: 13 }}>Hold</Text></Pressable> : null}
+    {onHold ? <Pressable preserveLayout accessibilityRole="button" disabled={submitting} onPress={onHold} style={{ flex: 1, minWidth: 0, height: 40, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: palette.warningSoft, alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.5 : 1 }}><Text numberOfLines={1} style={{ color: palette.warning, fontWeight: '800', fontSize: fontTokens.body }}>Hold</Text></Pressable> : null}
     {onReject ? <View style={{ flex: 1, minWidth: 0, height: 40 }}><NotVerifyButton onReject={onReject} disabled={submitting} compact /></View> : null}
     <View style={{ flex: 1, minWidth: 0 }}><SubmitButton submitting={submitting} onPress={onSubmit} label="Verify" compact /></View>
   </View>;
@@ -209,7 +214,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
     </View></>;
     return <>{Platform.OS === 'web' ? createElement('style', null, verificationPopupCss) : null}<ClientVerificationWorkspace meeting={meeting} onClose={onClose} fields={fields}
       categories={!notConducted ? categories ?? <View style={verificationStyles.investmentPanel}><Text style={verificationStyles.investmentPanelTitle}>Business Details</Text><Text style={styles.help}>Select Yes under Business/Service Request to add categories.</Text></View> : null}
-      amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color="#4F46E5" /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
+      amounts={!notConducted && form.businessGenerated === 'YES' && amountItems.length ? <View style={verificationStyles.investmentPanel}><View style={verificationStyles.investmentPanelHeader}><Icon source="layers-outline" size={20} color={palette.violet} /><Text style={verificationStyles.investmentPanelTitle}>Business Amounts</Text></View>{selectedBusinessDetails()}</View> : null}
       footer={<View>{submitError ? <Text style={styles.error}>{submitError}</Text> : null}<View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'flex-end', gap: 18 }}><View style={{ flex: compact ? undefined : 1, minWidth: 0, width: compact ? '100%' : undefined }}>{remarksField}</View><View style={{ flexShrink: 0, width: compact ? '100%' : 420, maxWidth: '100%' }}>{actions}</View></View></View>}
     /></>;
   }
@@ -277,5 +282,5 @@ export function VerificationFormField({ field, form, setForm }: { field: typeof 
       </View>
     );
   }
-  return <View style={[styles.field, tone, verificationStyles.field, layoutStyle]}><Text style={styles.fieldLabel}>{field.label}</Text><TextInput value={form[field.key]} onChangeText={update} placeholder={field.placeholder} style={[styles.input, verificationStyles.input, popupStyles.control]} /></View>;
+  return <View style={[styles.field, tone, verificationStyles.field, layoutStyle]}><Text style={styles.fieldLabel}>{field.label}</Text><TextInput preserveLayout value={form[field.key]} onChangeText={update} placeholder={field.placeholder} style={[styles.input, verificationStyles.input, popupStyles.control]} /></View>;
 }

@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -8,13 +9,13 @@ function loader(api={}){
   file=path.resolve(file);if(cache.has(file))return cache.get(file);
   const ex={};cache.set(file,ex);
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
-  new Function('require','exports',code)(name=>{
+  new Function('require','exports',code)(withUiModules(name=>{
    if(name.endsWith('/api/clientMeeting'))return{clientMeetingApi:api};
    if(name.endsWith('/api/meeting'))return{meetingApi:{}};
    if(name.endsWith('/api/lead'))return{leadApi:{}};
    if(name.endsWith('/api/leadSearch'))return{leadSearchApi:{}};
    return name.startsWith('.')?load(path.resolve(path.dirname(file),name+'.ts')):require(name);
-  },ex);return ex;
+  }),ex);return ex;
  }return name=>load(path.join(root,name+'.ts'));
 }
 const entry=(more={})=>({meetingCode:'BA-CLM-TEST',clientId:42,clientCode:'CLIENT-42',clientName:'Example Client',assignedEmployeeCode:'SC1',assignedEmployeeName:'Coordinator',employeeRole:'SC',
@@ -25,14 +26,14 @@ const reads={getMeeting:async()=>detail,getProfile:async()=>({clientCode:'CLIENT
 function responseFields(meeting){
  const load=loader(),ex={};
  const code=ts.transpileModule(fs.readFileSync(path.join(root,'components/MeetingDetails.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- new Function('require','exports',code)(name=>{
+ new Function('require','exports',code)(withUiModules(name=>{
   if(name==='react-native')return{View:'View',Text:'Text',Pressable:'Pressable',useWindowDimensions:()=>({width:1400})};
   if(name==='react-native-paper')return{Icon:'Icon'};
   if(name.includes('salesCoordinatorStyles'))return{styles:{},popupStyles:{}};
   if(name.endsWith('/coordinatorUtils'))return load('coordinatorUtils');
   if(name.endsWith('/coordinatorConstants'))return{FIELDS:[]};
   return require(name);
- },ex);
+ }),ex);
  const tree=ex.ClientVerificationDetails({meeting});return Object.fromEntries(tree.props.children[1].props.fields);
 }
 test('verification normalization retains PC time/date/remarks while preserving original meeting time separately',()=>{

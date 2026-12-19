@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -7,7 +8,7 @@ function harness(){
  const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],value=>{slots[i]=value;}];},useRef:()=>({current:{measureInWindow:callback=>callback(100,100,240,38)}})};
  const native={View:'View',Pressable:'Pressable',Text:'Text',TextInput:'TextInput',ScrollView:'ScrollView',Modal:'Modal',useWindowDimensions:()=>({width:1000,height:800}),StyleSheet:{create:x=>x,absoluteFillObject:{}}};
  const output=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../CrmAssignedToDropdown.tsx'),'utf8'),{fileName:'dropdown.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const exports={};new Function('exports','require',output)(exports,name=>name==='react'?react:name==='react-native'?native:name==='react-native-paper'?{Icon:'Icon'}:{jsx:element,jsxs:element});
+ const exports={};new Function('exports','require',output)(exports,withUiModules(name=>name==='react'?react:name==='react-native'?native:name==='react-native-paper'?{Icon:'Icon'}:{jsx:element,jsxs:element}));
  const find=(node,label)=>{if(!node||typeof node!=='object')return null;if(node.props?.accessibilityLabel===label)return node;const children=node.props?.children??[];for(const child of [children].flat(Infinity)){const result=find(child,label);if(result)return result;}return null;};
  const render=()=>{cursor=0;return exports.CrmAssignedToDropdown({value:'Divya Gupta',options:['Divya Gupta','Monika Soni'],onChange:value=>selected.push(value)});};
  return{render,find,selected};

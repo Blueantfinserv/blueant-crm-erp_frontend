@@ -1,5 +1,9 @@
+import { Badge } from '../../components/ui/Badge';
+import { palette, fontTokens } from '../../theme/designTokens';
 import { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
+import { Input as TextInput } from '../../components/ui/Input';
 import { AuthButton } from '../../components/AuthButton';
 import { theme } from '../../theme/theme';
 
@@ -16,9 +20,9 @@ export function TeamMappingHeader() {
       </View>
       <View style={styles.headerActions}>
         <View style={styles.searchBox}>
-          <TextInput placeholder="Search" placeholderTextColor={theme.colors.subtle} style={styles.searchInput} />
+          <TextInput preserveLayout placeholder="Search" placeholderTextColor={theme.colors.subtle} style={styles.searchInput} />
         </View>
-        <Pressable style={styles.filterPill}>
+        <Pressable preserveLayout style={styles.filterPill}>
           <Text style={styles.filterText}>Branch Filter</Text>
         </Pressable>
         <AuthButton title="Assign Team" onPress={() => {}} />
@@ -46,7 +50,7 @@ export function TeamMappingCard({
   onPress,
 }: PropsWithChildren<{ title: string; selected?: boolean; onPress?: () => void }>) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && styles.cardPressed]}>
+    <Pressable preserveLayout onPress={onPress} style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && styles.cardPressed]}>
       <Text style={styles.cardTitle}>{title}</Text>
       <View style={styles.cardContent}>{children}</View>
     </Pressable>
@@ -55,9 +59,9 @@ export function TeamMappingCard({
 
 export function TeamMappingBadge({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'success' | 'warning' }) {
   return (
-    <View style={[styles.badge, tone === 'success' && styles.badgeSuccess, tone === 'warning' && styles.badgeWarning]}>
+    <Badge preserveLayout style={[styles.badge, tone === 'success' && styles.badgeSuccess, tone === 'warning' && styles.badgeWarning]}>
       <Text style={[styles.badgeText, tone === 'success' && styles.badgeTextSuccess, tone === 'warning' && styles.badgeTextWarning]}>{label}</Text>
-    </View>
+    </Badge>
   );
 }
 
@@ -80,7 +84,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   headerActions: {
@@ -99,7 +103,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
     padding: 0,
   },
@@ -114,7 +118,7 @@ const styles = StyleSheet.create({
   },
   filterText: {
     color: theme.colors.subtle,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   column: {
@@ -124,7 +128,7 @@ const styles = StyleSheet.create({
   },
   columnTitle: {
     color: theme.colors.text,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
@@ -170,14 +174,14 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   badgeTextSuccess: {
     color: '#059669',
   },
   badgeTextWarning: {
-    color: '#B45309',
+    color: palette.warning,
   },
 });
 

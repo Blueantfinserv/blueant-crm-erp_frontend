@@ -1,9 +1,11 @@
+import { controlTokens } from './designTokens';
 import { colors } from './colors';
 import { spacing } from '../constants/spacing';
 import { typography } from '../constants/typography';
 
 export const theme = {
   colors,
+  controls: controlTokens,
   spacing,
   typography,
   radius: {

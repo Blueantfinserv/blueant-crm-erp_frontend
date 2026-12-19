@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,12 +10,12 @@ const output = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const exportedFunctions = {};
-new Function('require', 'exports', output)(name => {
+new Function('require', 'exports', output)(withUiModules(name => {
   if (name === '../../tasks/taskMappers') {
     return { meetingTitleOrder: title => Number(title.match(/^(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY) };
   }
   throw new Error(`Unexpected dependency: ${name}`);
-}, exportedFunctions);
+}), exportedFunctions);
 
 test('monthly unique trend counts each client once and permits the same client in another month', () => {
   const { countUniqueConductedClients, mergeConductedMeetings, filterConductedMeetingsForEmployee } = exportedFunctions;
@@ -212,8 +213,10 @@ test('custom date retains older conducted records and filters without reloading 
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.doesNotMatch(source, /if \(!period \|\| !meetingDate\)/);
   assert.match(source, /if \(period === 'custom'\) return matchesConductedMeetingDateRange\(item.dateValue, customRange.from, customRange.to\)/);
-  assert.match(source, /setCustomRange\(draftRange\); setPeriod\('custom'\); setCalendarOpen\(false\)/);
-  assert.match(source, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
+  assert.match(source, /CustomDateRangeFilter/);
+  const picker = fs.readFileSync('src/components/CustomDateRangeFilter.tsx', 'utf8');
+  assert.match(picker, /onChange\(draftRange\); setCalendarOpen\(false\)/);
+  assert.match(picker, /disabled=\{!draftRange.from \|\| !draftRange.to \|\| draftRange.from > draftRange.to\}/);
   assert.match(source, /\}, \[employeeCode, includeClientMeetings, isLiveList, isMeetingStatusList, list.id, meetingNumber, meetingCountMode, meetingStatusCategory, showRemovedLeads, userId\]\)/);
 });
 
@@ -263,7 +266,7 @@ test('SM conducted list includes verified history absent from the queue without 
     'react-native': { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width: 1200 }) },
     'react-native-paper': {},
     '../../../../theme/theme': { theme: { colors: {}, spacing: {}, radius: {}, shadow: {} } },
-    '../../../../screens/salesCoordinator/components/CoordinatorCalendars': {},
+    '../../../../components/CustomDateRangeFilter': {},
     '../../../../services/LeadSearchService': { leadSearchService: service },
     '../../../../services/ClientCreatedService': { clientCreatedService: service },
     '../../../../services/MeetingService': { meetingService: {
@@ -296,10 +299,10 @@ test('SM conducted list includes verified history absent from the queue without 
     },
   };
   const screen = {};
-  new Function('require', 'exports', compiled)(name => {
+  new Function('require', 'exports', compiled)(withUiModules(name => {
     assert.ok(name in mocks, `Unexpected dependency: ${name}`);
     return mocks[name];
-  }, screen);
+  }), screen);
   screen.DashboardListScreen({ list: { id: 'meeting-done-list', items: [] }, userName: 'SM', employeeCode: 'SM1' });
   const cleanups = effects.map(effect => effect()).filter(cleanup => typeof cleanup === 'function');
   await new Promise(resolve => setTimeout(resolve, 0));

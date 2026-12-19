@@ -1,3 +1,4 @@
+import { fontTokens } from '../../../theme/designTokens';
 import { DimensionValue, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../../../theme/theme';
 import {
@@ -280,16 +281,16 @@ const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   emptyIcon: {
-    fontSize: 28,
+    fontSize: fontTokens.display,
   },
   emptyTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   emptyText: {
     color: theme.colors.subtle,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     lineHeight: 18,
     textAlign: 'center',
     maxWidth: 420,
@@ -311,12 +312,12 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: theme.colors.text,
-    fontSize: 20,
+    fontSize: fontTokens.headingLarge,
     fontWeight: '800',
   },
   headerMeta: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
     marginTop: 3,
   },
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
   },
   headerBadgeText: {
     color: theme.colors.primary,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '700',
   },
   grid: {
@@ -349,19 +350,19 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   kpiValue: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   kpiHint: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     lineHeight: 15,
   },
   tonePeach: {
@@ -393,12 +394,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: theme.colors.text,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '800',
   },
   sectionSubtitle: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   chartWrap: {
@@ -412,7 +413,7 @@ const styles = StyleSheet.create({
   chartLabel: {
     width: 54,
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '700',
   },
   chartTrack: {
@@ -430,7 +431,7 @@ const styles = StyleSheet.create({
     width: 68,
     textAlign: 'right',
     color: theme.colors.text,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '800',
   },
   table: {
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
   },
   tableHeaderCell: {
     color: theme.colors.primary,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
@@ -463,7 +464,7 @@ const styles = StyleSheet.create({
   },
   tableCell: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   rankCell: {
@@ -497,17 +498,17 @@ const styles = StyleSheet.create({
   },
   improvementName: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   improvementMeta: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '600',
   },
   improvementGain: {
     color: theme.colors.primary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
   quarterGrid: {
@@ -527,23 +528,23 @@ const styles = StyleSheet.create({
   },
   quarterLabel: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
   quarterValue: {
     color: theme.colors.text,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '800',
   },
   quarterMeta: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '600',
   },
   quarterMetaStrong: {
     color: theme.colors.primary,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
   bulletList: {
@@ -564,7 +565,7 @@ const styles = StyleSheet.create({
   bulletText: {
     flex: 1,
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 18,
     fontWeight: '500',
   },

@@ -1,5 +1,8 @@
+import { fontTokens } from '../../theme/designTokens';
 import { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
+import { Input as TextInput } from '../../components/ui/Input';
 import { AuthButton } from '../../components/AuthButton';
 import { theme } from '../../theme/theme';
 
@@ -28,14 +31,14 @@ export function FilterBar() {
   return (
     <View style={styles.filterBar}>
       <View style={[styles.filterBox, styles.searchBox]}>
-        <TextInput placeholder="Search Employee" placeholderTextColor={theme.colors.subtle} style={styles.input} />
+        <TextInput preserveLayout placeholder="Search Employee" placeholderTextColor={theme.colors.subtle} style={styles.input} />
       </View>
       {['Role Filter', 'Department Filter', 'Status Filter', 'Branch Filter'].map((label) => (
-        <Pressable key={label} style={styles.filterBox}>
+        <Pressable preserveLayout key={label} style={styles.filterBox}>
           <Text style={styles.filterText}>{label}</Text>
         </Pressable>
       ))}
-      <Pressable style={[styles.filterBox, styles.resetBox]}>
+      <Pressable preserveLayout style={[styles.filterBox, styles.resetBox]}>
         <Text style={styles.resetText}>Reset Filters</Text>
       </Pressable>
     </View>
@@ -76,19 +79,19 @@ export function PaginationFooter({
   return (
     <View style={styles.paginationFooter}>
       <View style={styles.paginationGroup}>
-        <Pressable style={styles.paginationPill}>
+        <Pressable preserveLayout style={styles.paginationPill}>
           <Text style={styles.paginationPillText}>Previous</Text>
         </Pressable>
-        <Pressable style={[styles.paginationPill, styles.paginationPillActive]}>
+        <Pressable preserveLayout style={[styles.paginationPill, styles.paginationPillActive]}>
           <Text style={[styles.paginationPillText, styles.paginationPillTextActive]}>1</Text>
         </Pressable>
-        <Pressable style={styles.paginationPill}>
+        <Pressable preserveLayout style={styles.paginationPill}>
           <Text style={styles.paginationPillText}>Next</Text>
         </Pressable>
       </View>
       <View style={styles.rowsPerPage}>
         <Text style={styles.paginationText}>Rows Per Page</Text>
-        <Pressable style={styles.rowsPerPageBox}>
+        <Pressable preserveLayout style={styles.rowsPerPageBox}>
           <Text style={styles.rowsPerPageText}>10</Text>
         </Pressable>
       </View>
@@ -130,7 +133,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   filterBar: {
@@ -153,13 +156,13 @@ const styles = StyleSheet.create({
   },
   input: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
     padding: 0,
   },
   filterText: {
     color: theme.colors.subtle,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   resetBox: {
@@ -169,7 +172,7 @@ const styles = StyleSheet.create({
   },
   resetText: {
     color: theme.colors.primary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   statsGrid: {
@@ -194,7 +197,7 @@ const styles = StyleSheet.create({
   tableHeaderText: {
     flex: 1,
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -219,7 +222,7 @@ const styles = StyleSheet.create({
   },
   paginationText: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   paginationPill: {
@@ -237,7 +240,7 @@ const styles = StyleSheet.create({
   },
   paginationPillText: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   paginationPillTextActive: {

@@ -1,5 +1,7 @@
 import { type RefObject } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 import { AuthButton } from '../../../components/AuthButton';
 import { AuthInput } from '../../../components/AuthInput';
 import { Checkbox } from '../../../components/Checkbox';
@@ -85,7 +87,7 @@ export function LoginFormSection({
 
       <View style={styles.row}>
         <Checkbox label="Remember me" value={remember} onValueChange={onRememberChange} />
-        <Pressable onPress={onForgotPassword} hitSlop={10}>
+        <Pressable preserveLayout onPress={onForgotPassword} hitSlop={10}>
           <Text style={styles.forgot}>Forgot Password?</Text>
         </Pressable>
       </View>
@@ -247,7 +249,7 @@ export function CreateAccountFormSection({
           <AuthButton title="Submit" onPress={onSubmit} loading={loading} style={styles.activationSubmitButton} />
         </>
       )}
-      <Pressable onPress={onSwitchToLogin} style={({ pressed }) => [styles.activateLink, pressed && styles.linkPressed]}>
+      <Pressable preserveLayout onPress={onSwitchToLogin} style={({ pressed }) => [styles.activateLink, pressed && styles.linkPressed]}>
         <Text style={styles.activatePrompt}>Already have an account?</Text>
         <Text style={styles.activateAction}>Login</Text>
       </Pressable>

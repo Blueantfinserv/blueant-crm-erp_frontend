@@ -1,5 +1,8 @@
+import { Surface } from '../../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend } from '../meetingTrends';
@@ -129,8 +132,8 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
   const tiles: { key: MeetingStatusCategory; label: string; value: number | null; icon: string; color: string; background: string; border: string; wave: string }[] = [
     { key: 'twice', label: 'Twice + Met', value: data.status.twice, icon: 'check-circle', color: '#1266F1', background: '#F0F6FF', border: '#C6DAFF', wave: '#77AEFF' },
     { key: 'once', label: 'Once Met', value: data.status.once, icon: 'calendar-check-outline', color: '#8754F7', background: '#F5F0FF', border: '#DFD1FF', wave: '#BB97FF' },
-    { key: 'visitedNotMet', label: 'Visited but not met', value: data.status.visitedNotMet ?? null, icon: 'account-clock-outline', color: '#D97706', background: '#FFFBEB', border: '#FDE68A', wave: '#FBBF24' },
-    { key: 'notMet', label: 'Not Met', value: data.status.notMet, icon: 'close-circle', color: '#EF4444', background: '#FFF3F3', border: '#FFD6D9', wave: '#FFA5AC' },
+    { key: 'visitedNotMet', label: 'Visited but not met', value: data.status.visitedNotMet ?? null, icon: 'account-clock-outline', color: '#D97706', background: palette.warningSoft, border: '#FDE68A', wave: '#FBBF24' },
+    { key: 'notMet', label: 'Not Met', value: data.status.notMet, icon: 'close-circle', color: palette.dangerBright, background: '#FFF3F3', border: '#FFD6D9', wave: '#FFA5AC' },
   ];
   const visibleTiles = clientStatusLayout ? tiles.filter(tile => tile.key !== 'twice' && tile.key !== 'visitedNotMet') : tiles;
   const periodLabel = clientStatusLayout ? 'Last 2 Months' : 'Last 30 Days';
@@ -172,22 +175,22 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
     return { key: tile.key, color: tile.color, path };
   });
   return <View style={[styles.row, stacked && styles.stacked]}>
-    {!hideStatus ? <View style={[styles.card, statusOnly || stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard, clientStatusLayout && styles.clientStatusAccent, statusOnly && { height: statusHeight ?? 112, padding: 8 }]}>
-      <View style={[styles.parentHeading, statusOnly && { minHeight: 20, marginBottom: 4 }]}><Icon source="clock-outline" size={statusOnly ? 17 : 21} color="#1245B9" /><Text accessibilityRole="header" style={[styles.parentTitle, statusOnly && { fontSize: 12, lineHeight: 16 }]}>{periodLabel} {dash} Meeting Status</Text></View>
-      {statusError ? <Text accessibilityRole="alert" style={{ color: '#DC2626', fontSize: 12 }}>{statusError}</Text> : null}
+    {!hideStatus ? <Surface preserveLayout style={[styles.card, statusOnly || stacked ? styles.fullCard : clientStatusLayout ? styles.statusCard : styles.smStatusCard, compact && styles.compactCard, clientStatusLayout && styles.clientStatusAccent, statusOnly && { height: statusHeight ?? 112, padding: 8 }]}>
+      <View style={[styles.parentHeading, statusOnly && { minHeight: 20, marginBottom: 4 }]}><Icon source="clock-outline" size={statusOnly ? 17 : 21} color="#1245B9" /><Text accessibilityRole="header" style={[styles.parentTitle, statusOnly && { fontSize: fontTokens.bodySmall, lineHeight: 16 }]}>{periodLabel} {dash} Meeting Status</Text></View>
+      {statusError ? <Text accessibilityRole="alert" style={{ color: palette.danger, fontSize: fontTokens.bodySmall }}>{statusError}</Text> : null}
       {<View style={[styles.statusOverview, statusOnly && { minHeight: 0, paddingHorizontal: 0 }]}>
         <Animated.View style={[styles.pieEntrance, { width: pieSize, height: pieSize }, statusReady && { opacity: pieProgress, transform: [{ scale: pieScale }] }]}>
           <View accessible accessibilityLabel={`Meeting status pie chart: ${visibleTiles.map(tile => `${tile.label} ${tile.value ?? 'unavailable'}`).join(', ')}`} style={[styles.pieChart, { width: pieSize, height: pieSize }]}>
           <Svg testID="meeting-status-pie" width={pieSize} height={pieSize} viewBox="0 0 120 120">
-            {!statusReady || statusTotal === 0 ? <Circle cx="60" cy="60" r="56" fill="#E2E8F0" /> : positiveTiles.length === 1
+            {!statusReady || statusTotal === 0 ? <Circle cx="60" cy="60" r="56" fill={palette.border} /> : positiveTiles.length === 1
               ? <Circle {...sliceEvents(positiveTiles[0].key)} cx="60" cy="60" r="56" fill={positiveTiles[0].color} />
-              : pieSegments.map(segment => <Path {...sliceEvents(segment.key)} key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke="#FFFFFF" strokeWidth="1.5" />)}
+              : pieSegments.map(segment => <Path {...sliceEvents(segment.key)} key={segment.key} testID="meeting-status-pie-slice" d={segment.path} fill={segment.color} stroke={palette.white} strokeWidth="1.5" />)}
           </Svg>
           {activeTile ? <View pointerEvents="none" style={styles.pieTooltip}><Text style={styles.pieTooltipText}>{activeTile.label}: {((activeTile.value ?? 0) / statusTotal * 100).toFixed(1)}%</Text></View> : null}
           </View>
         </Animated.View>
         <View style={styles.statusActions}>{visibleTiles.map(tile => (
-          <Pressable
+          <Pressable preserveLayout
             key={tile.key}
             accessibilityRole="button"
             accessibilityLabel={`${tile.label}: ${tile.value ?? 'unavailable'} ${clientStatusLayout ? 'clients' : tile.value === 1 ? 'lead' : 'leads'} in the ${periodLabel.toLowerCase()}. Open list.`}
@@ -202,8 +205,8 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
           </Pressable>
         ))}</View>
       </View>}
-    </View> : null}
-    {!statusOnly ? <View style={[styles.card, hideStatus || stacked ? styles.fullCard : clientStatusLayout ? styles.trendsCard : styles.smTrendsCard, compact && styles.compactCard]}>
+    </Surface> : null}
+    {!statusOnly ? <Surface preserveLayout style={[styles.card, hideStatus || stacked ? styles.fullCard : clientStatusLayout ? styles.trendsCard : styles.smTrendsCard, compact && styles.compactCard]}>
       <View style={[styles.trendsRow, mobile && styles.trendsStack]}>
         {clientStatusLayout && businessTrend ? <><Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={data.clients} compact={compact && !mobile} stacked={mobile} showEmptyLine animate /><View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
         {sipTrend ? <>{sipTrend}<View style={[styles.divider, mobile && styles.horizontalDivider]} /></> : null}
@@ -211,7 +214,7 @@ export const MeetingStatusTrendsSection = memo(function MeetingStatusTrendsSecti
         <View style={[styles.divider, mobile && styles.horizontalDivider]} />
         <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={data.meetings} compact={compact && !mobile} stacked={mobile} animate />
       </View>
-    </View> : null}
+    </Surface> : null}
   </View>;
 });
 
@@ -223,17 +226,17 @@ const styles = StyleSheet.create({
   compactCard: { padding: 10 }, statusCard: { flex: 37 }, trendsCard: { flex: 63 },
   smStatusCard: { flex: 30 }, smTrendsCard: { flex: 70 }, fullCard: { width: '100%' },
   parentHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 27, marginBottom: 6 },
-  parentTitle: { flexShrink: 1, minWidth: 0, color: '#0F1734', fontSize: 14, lineHeight: 19, fontWeight: '800' },
+  parentTitle: { flexShrink: 1, minWidth: 0, color: '#0F1734', fontSize: fontTokens.bodyMedium, lineHeight: 19, fontWeight: '800' },
   tiles: { flexDirection: 'row', gap: 10, paddingHorizontal: 8, paddingTop: 3, paddingBottom: 5, flex: 1, alignItems: 'center' },
   statusOverview: { flex: 1, minHeight: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: 8, paddingHorizontal: 8 },
   pieEntrance: { flexShrink: 0 },
   pieChart: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   pieTooltip: { position: 'absolute', bottom: '100%', backgroundColor: '#172B50', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, minWidth: 135, zIndex: 10 },
-  pieTooltipText: { color: '#FFFFFF', fontSize: 11, textAlign: 'center' },
+  pieTooltipText: { color: palette.white, fontSize: fontTokens.small, textAlign: 'center' },
   statusActions: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
   statusAction: { width: 142, minHeight: 25, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderWidth: 1, borderRadius: 999 },
   statusActionLabel: { flex: 1, minWidth: 0, fontSize: 9, fontWeight: '800' },
-  statusActionCount: { fontSize: 11, fontWeight: '900' },
+  statusActionCount: { fontSize: fontTokens.small, fontWeight: '900' },
   mobileTiles: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   tileSlot: { flex: 1, minWidth: 0 },
   tile: { width: '100%', height: 112, borderWidth: 1, borderRadius: 15, overflow: 'hidden', transform: [{ skewX: '-8deg' }], shadowColor: '#7391CD', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 3 },
@@ -243,8 +246,8 @@ const styles = StyleSheet.create({
   mobileTileCount: { fontSize: 22, lineHeight: 25 },
   tileCopy: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingBottom: 13, transform: [{ skewX: '8deg' }] },
   wave: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  tileLabel: { color: '#10172B', fontSize: 11, fontWeight: '800', textAlign: 'center' },
-  tileCount: { color: '#11182E', fontSize: 24, lineHeight: 29, fontWeight: '900', textAlign: 'center' },
+  tileLabel: { color: '#10172B', fontSize: fontTokens.small, fontWeight: '800', textAlign: 'center' },
+  tileCount: { color: '#11182E', fontSize: fontTokens.title, lineHeight: 29, fontWeight: '900', textAlign: 'center' },
   trendsRow: { flexDirection: 'row', flex: 1, minWidth: 0, gap: 12 }, trendsStack: { flexDirection: 'column', gap: 10, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   divider: { width: 1, backgroundColor: '#C0CCE9', marginVertical: 3 }, horizontalDivider: { width: '100%', height: 1, marginVertical: 0 },
   trend: { flex: 1, minWidth: 0 },
@@ -252,16 +255,16 @@ const styles = StyleSheet.create({
   trendHeader: { minHeight: 24, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 5 },
   trendHeaderCompact: { flexDirection: 'column', gap: 5, minHeight: 24 },
   headingCopy: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, flexShrink: 1 },
-  trendTitle: { color: '#10172B', fontSize: 11, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
+  trendTitle: { color: '#10172B', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   monthLabels: { flexDirection: 'row', marginTop: 5 }, monthCell: { flex: 1, minWidth: 0, alignItems: 'center' },
-  month: { color: '#25324A', fontSize: 10, lineHeight: 15, fontWeight: '600' },
+  month: { color: '#25324A', fontSize: fontTokens.caption, lineHeight: 15, fontWeight: '600' },
   denseMonth: { fontSize: 8, lineHeight: 12 },
-  monthCount: { color: '#10172B', fontSize: 20, lineHeight: 26, fontWeight: '900' },
-  denseMonthCount: { fontSize: 13, lineHeight: 17 },
+  monthCount: { color: '#10172B', fontSize: fontTokens.headingLarge, lineHeight: 26, fontWeight: '900' },
+  denseMonthCount: { fontSize: fontTokens.body, lineHeight: 17 },
   mobileMonthCount: { fontSize: 15, lineHeight: 19 },
   chart: { width: '100%', height: 64, marginTop: -2 },
   trendScroll: { width: '100%' },
   chartReveal: { height: '100%', overflow: 'hidden' },
   mobileChart: { height: 56 },
-  point: { position: 'absolute', width: 9, height: 9, borderRadius: 5, borderWidth: 2, backgroundColor: '#FFFFFF', transform: [{ translateX: -4.5 }, { translateY: -4.5 }] },
+  point: { position: 'absolute', width: 9, height: 9, borderRadius: 5, borderWidth: 2, backgroundColor: palette.white, transform: [{ translateX: -4.5 }, { translateY: -4.5 }] },
 });

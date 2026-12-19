@@ -1,5 +1,9 @@
+import { Surface } from '../components/ui/Surface';
+import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
+import { Input as TextInput } from '../components/ui/Input';
 import { Icon } from 'react-native-paper';
 import { crmAssignmentApi } from '../api/crmAssignment';
 import type { ClientProfileResponse } from '../types/crm';
@@ -172,11 +176,11 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
 
   return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
     <View style={editStyles.backdrop}>
-      <Pressable accessibilityLabel="Close profile editor" style={StyleSheet.absoluteFillObject} onPress={onClose} />
-      <View style={[editStyles.card, { width: Math.max(0, Math.min(width - 24, 980)), height: Math.max(0, Math.min(height - 24, 820)) }]}>
+      <Pressable preserveLayout accessibilityLabel="Close profile editor" style={StyleSheet.absoluteFillObject} onPress={onClose} />
+      <Surface preserveLayout style={[editStyles.card, { width: Math.max(0, Math.min(width - 24, 980)), height: Math.max(0, Math.min(height - 24, 820)) }]}>
         <View style={editStyles.header}>
           <View><Text style={editStyles.eyebrow}>CRM CLIENT</Text><Text style={editStyles.title}>Edit Client Profile</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close edit client profile" onPress={onClose} style={editStyles.closeButton}><Icon source="close" size={18} color="#475569" /></Pressable>
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close edit client profile" onPress={onClose} style={editStyles.closeButton}><Icon source="close" size={18} color="#475569" /></Pressable>
         </View>
         <ScrollView style={editStyles.scroll} contentContainerStyle={editStyles.content} keyboardShouldPersistTaps="handled">
           {profileEditSections.map(section => <View key={section.title} style={editStyles.section}>
@@ -184,14 +188,14 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
             <View style={editStyles.fieldGrid}>
               {section.fields.map(field => <View key={field.key} style={[editStyles.field, field.multiline && editStyles.fullField]}>
                 <Text style={editStyles.label}>{field.label}</Text>
-                <TextInput
+                <TextInput preserveLayout
                   value={draft[field.key] ?? ''}
                   onChangeText={value => setDraft(current => ({ ...current, [field.key]: value }))}
                   style={[editStyles.input, field.multiline && editStyles.multilineInput]}
                   multiline={field.multiline}
                   keyboardType={field.numeric ? 'decimal-pad' : 'default'}
                   placeholder={field.label}
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={palette.subtle}
                 />
               </View>)}
             </View>
@@ -206,7 +210,7 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
                   ['isMinor', 'Minor (true/false)'], ['guardianName', 'Guardian Name'], ['guardianRelationship', 'Guardian Relationship'], ['guardianContact', 'Guardian Contact'],
                 ].map(([key, label]) => <View key={key} style={editStyles.field}>
                   <Text style={editStyles.label}>{label}</Text>
-                  <TextInput value={nominee[key]} onChangeText={value => updateNested('nominees', index, key, value)} style={editStyles.input} placeholder={label} placeholderTextColor="#94A3B8" />
+                  <TextInput preserveLayout value={nominee[key]} onChangeText={value => updateNested('nominees', index, key, value)} style={editStyles.input} placeholder={label} placeholderTextColor={palette.subtle} />
                 </View>)}
               </View>
             </View>)}
@@ -221,7 +225,7 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
                   ['verificationStatus', 'Verification Status'], ['documentReference', 'Document Reference'], ['remarks', 'Remarks'],
                 ].map(([key, label]) => <View key={key} style={editStyles.field}>
                   <Text style={editStyles.label}>{label}</Text>
-                  <TextInput value={document[key]} onChangeText={value => updateNested('documents', index, key, value)} style={editStyles.input} placeholder={label} placeholderTextColor="#94A3B8" />
+                  <TextInput preserveLayout value={document[key]} onChangeText={value => updateNested('documents', index, key, value)} style={editStyles.input} placeholder={label} placeholderTextColor={palette.subtle} />
                 </View>)}
               </View>
             </View>)}
@@ -229,12 +233,12 @@ function CrmProfileEditModal({ profile, visible, onClose, onSaved }: {
         </ScrollView>
         {error ? <Text accessibilityRole="alert" style={editStyles.error}>{error}</Text> : null}
         <View style={editStyles.footer}>
-          <Pressable accessibilityRole="button" onPress={onClose} disabled={saving} style={[editStyles.footerButton, editStyles.cancelButton]}><Text style={editStyles.cancelText}>Cancel</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => void save()} disabled={saving} style={[editStyles.footerButton, editStyles.saveButton]}>
+          <Pressable preserveLayout accessibilityRole="button" onPress={onClose} disabled={saving} style={[editStyles.footerButton, editStyles.cancelButton]}><Text style={editStyles.cancelText}>Cancel</Text></Pressable>
+          <Pressable preserveLayout accessibilityRole="button" onPress={() => void save()} disabled={saving} style={[editStyles.footerButton, editStyles.saveButton]}>
             <Text style={editStyles.saveText}>{saving ? 'Saving...' : 'Save Changes'}</Text>
           </Pressable>
         </View>
-      </View>
+      </Surface>
     </View>
   </Modal>;
 }
@@ -353,8 +357,8 @@ export function CrmClientDetailsDialog({ client, onClose, onSaved }: {
   const lead = useMemo(() => crmClientDetailTask(profile, history.history ?? []), [profile, history.history]);
   return <Modal transparent visible animationType="fade" onRequestClose={() => { if (!familyBusy) { if (familyOpen) setFamilyOpen(false); else onClose(); } }}>
     <View style={styles.backdrop}>
-      <Pressable accessibilityLabel="Close client details backdrop" style={StyleSheet.absoluteFillObject} onPress={() => { if (!familyBusy) onClose(); }} />
-      <View style={[styles.card, { width: Math.max(0, Math.min(width - 24, 1180)), height: Math.max(0, Math.min(height - 32, familyOpen ? (width >= 850 ? 660 : 760) : 900)) }]}>
+      <Pressable preserveLayout accessibilityLabel="Close client details backdrop" style={StyleSheet.absoluteFillObject} onPress={() => { if (!familyBusy) onClose(); }} />
+      <Surface preserveLayout style={[styles.card, { width: Math.max(0, Math.min(width - 24, 1180)), height: Math.max(0, Math.min(height - 32, familyOpen ? (width >= 850 ? 660 : 760) : 900)) }]}>
         {familyOpen ? <CrmFamilyManager embedded clientCode={profile.clientCode} clientName={profile.clientName ?? ''} onClose={() => setFamilyOpen(false)} onDismiss={onClose} onBusyChange={setFamilyBusy} /> : <SalesManagerLeadDetailScreen lead={lead} embedded onBack={onClose}
           clientDetails={{ profile, profileLoading, profileError, history }}
           crmEdit={editOpen ? {
@@ -363,20 +367,20 @@ export function CrmClientDetailsDialog({ client, onClose, onSaved }: {
           } : undefined}
           headerAction={<View style={styles.headerActions}>
             {editOpen ? <>
-              <Pressable accessibilityRole="button" accessibilityLabel="Cancel editing client profile" onPress={cancelEditing} disabled={savingEdit} style={styles.cancelEditButton}>
+              <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Cancel editing client profile" onPress={cancelEditing} disabled={savingEdit} style={styles.cancelEditButton}>
                 <Text style={styles.cancelEditText}>Cancel</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Save client profile changes" onPress={() => void saveEditing()} disabled={savingEdit} style={styles.editButton}>
-                <Icon source="content-save-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>{savingEdit ? 'Saving...' : 'Save'}</Text>
+              <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Save client profile changes" onPress={() => void saveEditing()} disabled={savingEdit} style={styles.editButton}>
+                <Icon source="content-save-outline" size={15} color={palette.white} /><Text style={styles.familyText}>{savingEdit ? 'Saving...' : 'Save'}</Text>
               </Pressable>
-            </> : <Pressable accessibilityRole="button" accessibilityLabel="Edit client profile" disabled={profileLoading} onPress={startEditing} style={styles.editButton}>
-              <Icon source="pencil-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>Edit</Text>
+            </> : <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Edit client profile" disabled={profileLoading} onPress={startEditing} style={styles.editButton}>
+              <Icon source="pencil-outline" size={15} color={palette.white} /><Text style={styles.familyText}>Edit</Text>
             </Pressable>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Manage client family" onPress={() => setFamilyOpen(true)} style={styles.familyButton}>
-              <Icon source="account-group-outline" size={15} color="#FFFFFF" /><Text style={styles.familyText}>Manage Family</Text>
+            <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Manage client family" onPress={() => setFamilyOpen(true)} style={styles.familyButton}>
+              <Icon source="account-group-outline" size={15} color={palette.white} /><Text style={styles.familyText}>Manage Family</Text>
             </Pressable>
           </View>} />}
-      </View>
+      </Surface>
       {editError ? <Text accessibilityRole="alert" style={styles.editError}>{editError}</Text> : null}
     </View>
   </Modal>;
@@ -387,37 +391,37 @@ const styles = StyleSheet.create({
   card: { padding: 12, borderRadius: 20, backgroundColor: '#F5F7FB', overflow: 'hidden' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   editButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  cancelEditButton: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1' },
-  cancelEditText: { color: '#475569', fontSize: 10, fontWeight: '800' },
+  cancelEditButton: { minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: palette.white, borderWidth: 1, borderColor: palette.borderStrong },
+  cancelEditText: { color: '#475569', fontSize: fontTokens.caption, fontWeight: '800' },
   familyButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  familyText: { fontSize: 10, color: '#FFFFFF', fontWeight: '800' },
-  editError: { position: 'absolute', bottom: 12, left: 24, right: 24, textAlign: 'center', color: '#FFFFFF', backgroundColor: '#B91C1C', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 11, fontWeight: '800', overflow: 'hidden' },
+  familyText: { fontSize: fontTokens.caption, color: palette.white, fontWeight: '800' },
+  editError: { position: 'absolute', bottom: 12, left: 24, right: 24, textAlign: 'center', color: palette.white, backgroundColor: '#B91C1C', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: fontTokens.small, fontWeight: '800', overflow: 'hidden' },
 });
 
 const editStyles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.72)' },
-  card: { borderRadius: 18, backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  header: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
+  card: { borderRadius: 18, backgroundColor: palette.white, overflow: 'hidden' },
+  header: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: palette.border, backgroundColor: palette.background },
   eyebrow: { color: '#6366F1', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  title: { marginTop: 3, color: '#0F172A', fontSize: 18, fontWeight: '900' },
-  closeButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: '#E2E8F0' },
+  title: { marginTop: 3, color: palette.text, fontSize: fontTokens.heading, fontWeight: '900' },
+  closeButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: palette.border },
   scroll: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  section: { padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', gap: 10 },
-  sectionTitle: { color: '#334155', fontSize: 12, fontWeight: '900' },
+  section: { padding: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.white, gap: 10 },
+  sectionTitle: { color: palette.textBody, fontSize: fontTokens.bodySmall, fontWeight: '900' },
   fieldGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   field: { flexBasis: '48%', minWidth: 220, gap: 5 },
   fullField: { flexBasis: '100%' },
-  label: { color: '#64748B', fontSize: 10, fontWeight: '800' },
-  input: { minHeight: 40, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, color: '#0F172A', backgroundColor: '#F8FAFC', fontSize: 12 },
+  label: { color: palette.muted, fontSize: fontTokens.caption, fontWeight: '800' },
+  input: { minHeight: 40, borderWidth: 1, borderColor: palette.borderStrong, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, color: palette.text, backgroundColor: palette.background, fontSize: fontTokens.bodySmall },
   multilineInput: { minHeight: 70, textAlignVertical: 'top' },
-  nestedCard: { gap: 8, padding: 10, borderRadius: 10, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' },
-  nestedTitle: { color: '#475569', fontSize: 11, fontWeight: '900' },
-  error: { marginHorizontal: 16, marginBottom: 8, color: '#B91C1C', fontSize: 11, fontWeight: '700' },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
+  nestedCard: { gap: 8, padding: 10, borderRadius: 10, backgroundColor: palette.background, borderWidth: 1, borderColor: palette.border },
+  nestedTitle: { color: '#475569', fontSize: fontTokens.small, fontWeight: '900' },
+  error: { marginHorizontal: 16, marginBottom: 8, color: '#B91C1C', fontSize: fontTokens.small, fontWeight: '700' },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: palette.white },
   footerButton: { minWidth: 110, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  cancelButton: { borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
-  cancelText: { color: '#475569', fontSize: 12, fontWeight: '800' },
-  saveButton: { backgroundColor: '#4F46E5' },
-  saveText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  cancelButton: { borderWidth: 1, borderColor: palette.borderStrong, backgroundColor: palette.white },
+  cancelText: { color: '#475569', fontSize: fontTokens.bodySmall, fontWeight: '800' },
+  saveButton: { backgroundColor: palette.primary },
+  saveText: { color: palette.white, fontSize: fontTokens.bodySmall, fontWeight: '900' },
 });

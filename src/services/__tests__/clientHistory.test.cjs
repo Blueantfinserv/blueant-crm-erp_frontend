@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ function compile(file, imports, globals = {}, source) {
   const code = ts.transpileModule(source ?? fs.readFileSync(path.join(root, file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
-  new Function('require', 'exports', ...Object.keys(globals), code)(imports, exports, ...Object.values(globals));
+  new Function('require', 'exports', ...Object.keys(globals), code)(withUiModules(imports), exports, ...Object.values(globals));
   return exports;
 }
 function serviceModule(fetcher = async () => [], onAuth = () => {}) {

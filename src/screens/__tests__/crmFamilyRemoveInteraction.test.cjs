@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -12,7 +13,7 @@ function harness({missingId=false,denied=false}={}){
  const filename=path.join(__dirname,'../CrmFamilyManager.tsx'),exports={};
  const code=ts.transpileModule(fs.readFileSync(filename,'utf8'),{fileName:filename,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  const jsx=(type,props)=>({type,props:props||{}});
- new Function('require','exports',code)(name=>name==='react'?react:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name==='react-native-paper'?{Icon:'Icon'}:name==='expo-linear-gradient'?{LinearGradient:'Gradient'}:name==='@react-native-picker/picker'?{Picker:{Item:'PickerItem'}}:name.endsWith('/crmAssignment')?{crmAssignmentApi:api}:name.endsWith('/ThemeProvider')?{useAppTheme:()=>({isDark:false}),darkPalette:{}}:name.endsWith('/theme')?{theme:{colors:{surface:'#fff',border:'#ddd',text:'#111',muted:'#555'},shadow:{card:{}}}}:{},exports);
+ new Function('require','exports',code)(withUiModules(name=>name==='react'?react:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name==='react-native-paper'?{Icon:'Icon'}:name==='expo-linear-gradient'?{LinearGradient:'Gradient'}:name==='@react-native-picker/picker'?{Picker:{Item:'PickerItem'}}:name.endsWith('/crmAssignment')?{crmAssignmentApi:api}:name.endsWith('/ThemeProvider')?{useAppTheme:()=>({isDark:false}),darkPalette:{}}:name.endsWith('/theme')?{theme:{colors:{surface:'#fff',border:'#ddd',text:'#111',muted:'#555'},shadow:{card:{}}}}:{}),exports);
  const render=()=>{cursor=0;const tree=exports.CrmFamilyManager({clientCode:'C1',clientName:'Head',onClose:()=>{},embedded:true});effects.splice(0).forEach(fn=>fn());return tree;};
  return{render,calls};
 }

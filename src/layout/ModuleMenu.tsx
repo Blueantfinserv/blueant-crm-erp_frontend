@@ -1,4 +1,6 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../theme/designTokens';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { theme } from '../theme/theme';
 import type { ModuleItem, ModuleKey } from './navigationTypes';
 
@@ -15,7 +17,7 @@ export function ModuleMenu({ modules, activeModule, onModulePress, collapsed }: 
       {modules.map((module) => {
         const active = module.key === activeModule;
         return (
-          <Pressable
+          <Pressable preserveLayout
             key={module.key}
             onPress={() => onModulePress(module)}
             style={[styles.item, collapsed && styles.itemCollapsed, active && styles.itemActive]}
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   labelActive: {

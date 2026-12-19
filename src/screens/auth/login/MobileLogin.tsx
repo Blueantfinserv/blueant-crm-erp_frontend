@@ -1,3 +1,4 @@
+import { fontTokens } from '../../../theme/designTokens';
 import { View, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { BackgroundCurves } from '../../../components/BackgroundCurves';
 import { LoginCard, LogoRow, LoginScreenProps } from './LoginShared';
@@ -81,7 +82,7 @@ const styles = StyleSheet.create({
   },
   footerSubtext: {
     color: '#75829D',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '500',
   },
 });

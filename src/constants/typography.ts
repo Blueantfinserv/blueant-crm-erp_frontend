@@ -1,7 +1,8 @@
+import { fontTokens } from '../theme/designTokens';
 export const typography = {
-  hero: 34,
-  title: 28,
+  hero: fontTokens.hero,
+  title: fontTokens.display,
   heading: 22,
-  body: 16,
-  small: 13,
+  body: fontTokens.bodyLarge,
+  small: fontTokens.body,
 } as const;

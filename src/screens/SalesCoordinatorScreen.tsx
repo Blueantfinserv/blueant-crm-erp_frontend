@@ -1,3 +1,5 @@
+import { Surface } from '../components/ui/Surface';
+import { palette, fontTokens } from '../theme/designTokens';
 import { leadDraftPayload, clientDraftPayload, restoreLeadDraft, restoreClientDraft } from './salesCoordinator/verificationDraft';
 import { loadVerifiedLeadDetails, normalizeLeadMeetingFields, normalizeVerifiedLeadRecord } from './salesCoordinator/verifiedLeadSearch';
 import { createServerVerifiedMeetingPager } from './salesCoordinator/serverVerifiedMeetingPager';
@@ -7,7 +9,9 @@ import { loadAssignedLeadHistoryExport } from './salesCoordinator/assignedLeadHi
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
 import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
 import { memo,useCallback,useEffect,useMemo,useRef,useState } from 'react';
-import { ActivityIndicator,Alert,Modal,Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
+import { Input as TextInput } from '../components/ui/Input';
 import { Icon } from 'react-native-paper';
 import { clientMeetingApi } from '../api/clientMeeting';
 import { leadApi } from '../api/lead';
@@ -63,7 +67,7 @@ const VerifiedMeetingSearchControls = memo(function VerifiedMeetingSearchControl
     if (!next.trim()) onSearch('');
   };
   return <View style={[styles.verifiedSearchControls, compact && styles.verifiedSearchControlsCompact]}>
-    <TextInput value={draft} onChangeText={changeDraft} onSubmitEditing={() => onSearch(draft)} returnKeyType="search" autoCapitalize="none" autoCorrect={false} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, styles.verifiedSearchInput, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
+    <TextInput preserveLayout value={draft} onChangeText={changeDraft} onSubmitEditing={() => onSearch(draft)} returnKeyType="search" autoCapitalize="none" autoCorrect={false} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, styles.verifiedSearchInput, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
     <VerifiedMeetingsExportButton compact={compact} busy={busy} disabled={disabled || draft !== value} onExport={onExport} />
   </View>;
 });
@@ -912,12 +916,12 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const renderTab = (item: typeof TABS[number]) => {
     const tone = item.key === 'today' ? 'Today' : item.key === 'responses' ? 'Responses' : item.key === 'tasks' ? 'Tasks' : 'Assign';
     const active = tab === item.key;
-    const tabColor = tone === 'Today' ? '#4338CA' : tone === 'Responses' ? '#6D28D9' : tone === 'Tasks' ? '#047857' : '#B45309';
-    const selectedForeground = isDark && Platform.OS === 'web' ? '#000000' : '#FFFFFF';
-    return <Pressable key={item.key} onPress={() => setTab(item.key)} style={[styles.tab, styles[`tab${tone}`], active && styles[`tab${tone}Active`]]}><View style={[styles.tabIcon, styles[`tab${tone}Icon`], active && styles.tabIconActive]}><Icon source={item.icon} size={14} color={active ? selectedForeground : tabColor} /></View><Text style={[styles.tabText, styles[`tab${tone}Color`], active && styles.tabTextActive, active && isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>{item.label}</Text>{item.key === 'today' ? <Text style={[styles.badge, styles.badgeToday, active && styles.badgeActive]}>{pending.length}</Text> : null}</Pressable>;
+    const tabColor = tone === 'Today' ? '#4338CA' : tone === 'Responses' ? '#6D28D9' : tone === 'Tasks' ? '#047857' : palette.warning;
+    const selectedForeground = isDark && Platform.OS === 'web' ? '#000000' : palette.white;
+    return <Pressable preserveLayout key={item.key} onPress={() => setTab(item.key)} style={[styles.tab, styles[`tab${tone}`], active && styles[`tab${tone}Active`]]}><View style={[styles.tabIcon, styles[`tab${tone}Icon`], active && styles.tabIconActive]}><Icon source={item.icon} size={14} color={active ? selectedForeground : tabColor} /></View><Text style={[styles.tabText, styles[`tab${tone}Color`], active && styles.tabTextActive, active && isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>{item.label}</Text>{item.key === 'today' ? <Text style={[styles.badge, styles.badgeToday, active && styles.badgeActive]}>{pending.length}</Text> : null}</Pressable>;
   };
   const metricsBlock = <View style={styles.metrics}><Metric icon="clock-outline" value={pending.length} label="To review" tone="blue" /><Metric icon="account-outline" value={taskSalesPeople} label="Sales people" tone="orange" /></View>;
-  const syncBlock = <View style={[styles.syncControls, compact && styles.syncControlsCompact]}><Pressable disabled={refreshing || submitting} onPress={() => void load(true)} style={({ pressed }) => [styles.syncButton, (refreshing || submitting) && styles.disabled, pressed && styles.pressed]}><Icon source="refresh" size={17} color="#3156C8" /><Text style={styles.refreshText}>Sync data</Text></Pressable><AutoRefreshBadge tab={tab} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /></View>;
+  const syncBlock = <View style={[styles.syncControls, compact && styles.syncControlsCompact]}><Pressable preserveLayout disabled={refreshing || submitting} onPress={() => void load(true)} style={({ pressed }) => [styles.syncButton, (refreshing || submitting) && styles.disabled, pressed && styles.pressed]}><Icon source="refresh" size={17} color="#3156C8" /><Text style={styles.refreshText}>Sync data</Text></Pressable><AutoRefreshBadge tab={tab} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /></View>;
   const subtitle = tab === 'today' ? `Showing ${visibleTodayMeetings.length} of ${pending.length} meetings`
     : tab === 'responses' ? `Showing ${visibleVerifiedMeetings.length} of ${verifiedTotal} verified meetings | 100 per page`
     : tab === 'tasks' ? `Showing ${filteredTasks.length} of ${taskRecords.length} active tasks`
@@ -945,8 +949,8 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       <View style={[styles.contentHeading, compact && { paddingHorizontal: 10, paddingVertical: 7 }]}>
         <View style={[styles.contentHeadingRow, compact && styles.contentHeadingRowCompact, compact && { gap: 5 }]}>
           <View>
-            <Text style={[styles.contentTitle, compact && { fontSize: 16, lineHeight: 20 }]}>{TABS.find((item) => item.key === tab)?.label}</Text>
-            <Text style={[styles.contentSubtitle, compact && { fontSize: 11, lineHeight: 15 }]}>{subtitle}</Text>
+            <Text style={[styles.contentTitle, compact && { fontSize: fontTokens.bodyLarge, lineHeight: 20 }]}>{TABS.find((item) => item.key === tab)?.label}</Text>
+            <Text style={[styles.contentSubtitle, compact && { fontSize: fontTokens.small, lineHeight: 15 }]}>{subtitle}</Text>
           </View>
           {tab === 'responses' ? <VerifiedMeetingSearchControls
             value={debouncedResponseSearch}
@@ -961,7 +965,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
             <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
             {!compact ? <PasswordProtectedExportButton kind="assigned" compact={compact} disabled={exportingAssignedLeads} busy={exportingAssignedLeads} onExport={() => void exportAssignedLeads()} /> : null}
-            {hasAssignedFilters ? <Pressable accessibilityLabel="Clear assigned lead filters" onPress={clearAssignedFilters} style={styles.assignedClearButton}><Text style={styles.assignedClearText}>Clear</Text></Pressable> : null}
+            {hasAssignedFilters ? <Pressable preserveLayout accessibilityLabel="Clear assigned lead filters" onPress={clearAssignedFilters} style={styles.assignedClearButton}><Text style={styles.assignedClearText}>Clear</Text></Pressable> : null}
           </View> : null}
         </View>
       </View>
@@ -992,11 +996,11 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {!compact && tab === 'responses' && !contentLoading && !contentError ? <Pagination pageSize={100} page={safeMobilePage} total={verifiedTotal} onPageChange={setMobileMeetingPage} /> : null}
       {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={tab === 'responses' ? 100 : 25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : tab === 'responses' ? verifiedTotal : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
     </View>
-    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
-      {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color="#334155" /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
+    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
+      {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable preserveLayout accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable preserveLayout onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
         <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} />
       ) : <>
-      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>
+      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable preserveLayout onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View>
       <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>
         {selected ? <Details meeting={selected} visitOnly={isNotConductedMeeting(selected)} hideMeetingDate={tab === 'today'} /> : null}
         {tab === 'responses' && selected ? selected.isClientMeeting ? <ClientVerificationDetails meeting={selected} /> : <VerificationDetails meeting={selected} />
@@ -1004,10 +1008,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
           : null}
       </ScrollView>
       </>}
-    </View></View></Modal>
-    <Modal transparent visible={Boolean(historyLead)} animationType="fade" onRequestClose={() => setHistoryLead(null)}><View style={[styles.backdrop, compact && { padding: 10 }]}><View nativeID="blueant-workflow-modal" style={styles.modal}>
-      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>LEAD HISTORY</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{historyLead?.clientName ?? 'Lead details'}</Text></View><Pressable onPress={() => setHistoryLead(null)} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color="#334155" /></Pressable></View>
+    </Surface></View></Modal>
+    <Modal transparent visible={Boolean(historyLead)} animationType="fade" onRequestClose={() => setHistoryLead(null)}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-workflow-modal" style={styles.modal}>
+      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>LEAD HISTORY</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{historyLead?.clientName ?? 'Lead details'}</Text></View><Pressable preserveLayout onPress={() => setHistoryLead(null)} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View>
       <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>{historyLead ? <LeadHistoryContent lead={historyLead} meetings={historyMeetings} loading={historyLoading} progress={historyLoadingProgress} error={historyError} onProgressComplete={() => setHistoryLoading(false)} /> : null}</ScrollView>
-    </View></View></Modal>
+    </Surface></View></Modal>
   </View>;
 }

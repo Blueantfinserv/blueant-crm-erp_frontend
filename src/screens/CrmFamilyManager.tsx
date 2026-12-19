@@ -1,5 +1,9 @@
+import { Badge } from '../components/ui/Badge';
+import { palette as uiPalette, fontTokens } from '../theme/designTokens';
+import { Button as Pressable } from '../components/ui/Button';
+import { Input as TextInput } from '../components/ui/Input';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -42,7 +46,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
     errorWash: '#633C4A',
   } : {
     surface: theme.colors.surface,
-    surfaceRaised: '#F8FAFC',
+    surfaceRaised: uiPalette.background,
     border: theme.colors.border,
     heading: '#172554',
     text: theme.colors.text,
@@ -204,7 +208,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
       <View pointerEvents="none" style={s.heroArt}>
         <View style={s.heroArtCircleLarge} />
         <View style={s.heroArtCircleSmall} />
-        <View style={s.heroArtIcon}><Icon source="account-group" size={104} color="#FFFFFF" /></View>
+        <View style={s.heroArtIcon}><Icon source="account-group" size={104} color={uiPalette.white} /></View>
       </View>
       <View style={s.heroFamilyIdentity}>
         <Text style={s.heroFamilyName}>{family.familyName || 'Family'}</Text>
@@ -216,8 +220,8 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
         <Text style={s.heroClientCode}>{family.familyHeadClientCode || 'Change Member'}</Text>
       </View>
       <View style={s.heroTags}>
-        <View style={s.heroHeadBadge}><Icon source="crown" size={14} color="#FFFFFF" /><Text style={s.heroBadgeText}>Family Head</Text></View>
-        <View style={[s.memberCount, s.heroMemberCount]}><Icon source="account-multiple-outline" size={15} color="#FFFFFF" /><Text style={s.heroBadgeText}>{family.members?.length ?? 0} Members</Text></View>
+        <View style={s.heroHeadBadge}><Icon source="crown" size={14} color={uiPalette.white} /><Text style={s.heroBadgeText}>Family Head</Text></View>
+        <View style={[s.memberCount, s.heroMemberCount]}><Icon source="account-multiple-outline" size={15} color={uiPalette.white} /><Text style={s.heroBadgeText}>{family.members?.length ?? 0} Members</Text></View>
       </View>
       </View>
     </LinearGradient>
@@ -259,10 +263,10 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
           <Text style={[s.bodyStrong, { color: palette.text, flexShrink: 1 }]} numberOfLines={1}>{member.clientName || 'Unnamed client'}</Text>
         </View>
       </View>
-      <View style={[s.badge, { backgroundColor: memberHead && !isDark ? '#FFE0E4' : palette.surfaceRaised, borderColor: memberHead ? '#FF9CAA' : palette.border }]}><Icon source={memberHead ? 'account-outline' : 'account-group-outline'} size={14} color={memberHead ? '#E11D35' : palette.muted} /><Text style={[s.badgeText, { color: memberHead ? '#E11D35' : palette.muted }]}>{memberHead ? 'Self' : (member.relationshipToHead || 'OTHER').toLowerCase().replace(/^./, c => c.toUpperCase())}</Text></View>
+      <Badge preserveLayout style={[s.badge, { backgroundColor: memberHead && !isDark ? '#FFE0E4' : palette.surfaceRaised, borderColor: memberHead ? '#FF9CAA' : palette.border }]}><Icon source={memberHead ? 'account-outline' : 'account-group-outline'} size={14} color={memberHead ? '#E11D35' : palette.muted} /><Text style={[s.badgeText, { color: memberHead ? '#E11D35' : palette.muted }]}>{memberHead ? 'Self' : (member.relationshipToHead || 'OTHER').toLowerCase().replace(/^./, c => c.toUpperCase())}</Text></Badge>
       <Animated.View style={[s.memberRemoveReveal, desktop ? s.memberRemoveRevealed : s.memberRemoveMobile,
         desktop ? { transform: [{ translateX: slide.interpolate({ inputRange: [0, 78], outputRange: [78, 0] }) }]} : null]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${member.clientName || 'member'} from ${family.familyName || 'family'}`}
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Remove ${member.clientName || 'member'} from ${family.familyName || 'family'}`}
         disabled={working}
         onFocus={showMemberRemove} onBlur={hideMemberRemove}
         onPressIn={() => { if (memberHoverTimer.current) clearTimeout(memberHoverTimer.current); }}
@@ -273,16 +277,16 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
           setRemoveReason(''); setRemoveError('');
         }}
         style={({ pressed }) => [s.memberRemoveButton, pressed && s.pressed]}>
-        <Icon source="account-remove-outline" size={17} color="#FFFFFF" />
+        <Icon source="account-remove-outline" size={17} color={uiPalette.white} />
         <Text style={s.memberRemoveText}>Remove</Text>
       </Pressable>
       </Animated.View>
     </View>;
   }) : null;
   const addFamilyAction = <View style={s.memberActionRow}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Add a family member" disabled={working || !profile?.id} onPress={() => setAddMemberOpen(true)} style={({ pressed }) => [s.memberActionButton, (working || !profile?.id) && s.disabled, pressed && s.pressed]}>
+    <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Add a family member" disabled={working || !profile?.id} onPress={() => setAddMemberOpen(true)} style={({ pressed }) => [s.memberActionButton, (working || !profile?.id) && s.disabled, pressed && s.pressed]}>
       <LinearGradient pointerEvents="none" colors={['#6264F4', '#4334AA', '#292064']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.memberActionFace}>
-        <Icon source="account-plus-outline" size={21} color="#FFFFFF" />
+        <Icon source="account-plus-outline" size={21} color={uiPalette.white} />
         <Text style={s.memberActionLabel}>Add Member</Text>
       </LinearGradient>
     </Pressable>
@@ -302,23 +306,23 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
     </View>
     {eligibilityError ? <Text accessibilityRole="alert" style={[s.inlineAlert, { color: palette.warning, backgroundColor: palette.warningWash }]}>Eligibility could not be confirmed. Refresh before changing the head.</Text> : eligibleHeads.length ? <>
       <View style={s.headChangeControls}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Select eligible family head" accessibilityState={{ disabled: working, selected: Boolean(selectedHead) }}
+        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Select eligible family head" accessibilityState={{ disabled: working, selected: Boolean(selectedHead) }}
           disabled={working} onPress={() => setHeadPickerOpen(true)}
           style={({ pressed }) => [s.headSelectControl, s.headSelectButton, { backgroundColor: palette.surface, borderColor: palette.border }, pressed && s.pressed]}>
           <Text numberOfLines={1} style={[s.headSelectText, { color: selectedHead ? palette.text : palette.muted }]}>{selectedHead?.clientName || 'Select member'}</Text>
           <Icon source="chevron-down" size={18} color={palette.muted} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Update family head" accessibilityHint="Confirm the selected eligible family head" accessibilityState={{ disabled: working || !selectedHead, busy: working }}
+        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Update family head" accessibilityHint="Confirm the selected eligible family head" accessibilityState={{ disabled: working || !selectedHead, busy: working }}
           disabled={working || !selectedHead} onPress={() => void perform(async () => {
             await api.changeFamilyHead(family.familyCode!, Number(headId), reason);
             await refresh(family.familyCode!);
             setHeadId(''); setReason('');
             setNotice('Family head updated successfully.');
           })} style={({ pressed }) => [s.headChangeButton, { backgroundColor: isDark ? '#D94B70' : '#F32648' }, (working || !selectedHead) && s.disabled, pressed && selectedHead && s.pressed]}>
-          {working ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="check" size={21} color="#FFFFFF" />}
+          {working ? <ActivityIndicator size="small" color={uiPalette.white} /> : <Icon source="check" size={21} color={uiPalette.white} />}
         </Pressable>
         <View style={s.headReasonControl}>
-          <TextInput accessibilityLabel="Reason for changing family head (optional)" editable={!working} value={reason} onChangeText={setReason} maxLength={500}
+          <TextInput preserveLayout accessibilityLabel="Reason for changing family head (optional)" editable={!working} value={reason} onChangeText={setReason} maxLength={500}
             onFocus={() => setFocusedInput('head-reason')} onBlur={() => setFocusedInput('')}
             placeholder="Reason for change (optional)" placeholderTextColor={palette.muted} style={[inputStyle('head-reason'), s.headReasonInput]} />
         </View>
@@ -351,14 +355,14 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
 
   const headPickerDialog = <Modal transparent visible={headPickerOpen} animationType="fade" onRequestClose={() => setHeadPickerOpen(false)}>
     <View style={s.headPickerBackdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close family head options" style={StyleSheet.absoluteFillObject} onPress={() => setHeadPickerOpen(false)} />
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close family head options" style={StyleSheet.absoluteFillObject} onPress={() => setHeadPickerOpen(false)} />
       <View accessibilityViewIsModal style={[s.headPickerCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Text style={[s.cardTitle, { color: palette.heading }]}>Select eligible family head</Text>
         <ScrollView style={s.headPickerOptions} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
           {eligibleHeads.map(head => {
             const value = String(head.clientId);
             const isSelected = value === headId;
-            return <Pressable key={head.clientId} accessibilityRole="button" accessibilityLabel={`Select ${head.clientName || 'client'} as family head`}
+            return <Pressable preserveLayout key={head.clientId} accessibilityRole="button" accessibilityLabel={`Select ${head.clientName || 'client'} as family head`}
               accessibilityState={{ selected: isSelected }} onPress={() => { setHeadId(value); setHeadPickerOpen(false); }}
               style={({ pressed }) => [s.headPickerOption, { backgroundColor: isSelected ? palette.accentWash : palette.surface, borderColor: palette.border }, pressed && s.pressed]}>
               <Text style={[s.bodyStrong, { color: palette.text }]}>{head.clientName || 'Client'}</Text>
@@ -405,7 +409,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
   };
   const removeMemberDialog = <Modal transparent visible={Boolean(removeMemberTarget)} animationType="fade" onRequestClose={closeRemoveMember}>
     <View style={s.removeMemberBackdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close remove member warning" disabled={working} style={StyleSheet.absoluteFillObject} onPress={closeRemoveMember} />
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close remove member warning" disabled={working} style={StyleSheet.absoluteFillObject} onPress={closeRemoveMember} />
       <View accessibilityViewIsModal style={[s.removeMemberCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <View style={[s.removeMemberIcon, { backgroundColor: palette.errorWash }]}>
           <Icon source="alert-outline" size={28} color={palette.error} />
@@ -413,16 +417,16 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
         <Text style={[s.removeMemberTitle, { color: palette.heading }]}>Remove family member?</Text>
         <Text style={[s.removeMemberText, { color: palette.muted }]}>Remove <Text style={{ fontWeight: '900', color: palette.text }}>{removeMemberTarget?.name}</Text> from <Text style={{ fontWeight: '900', color: palette.text }}>{family?.familyName || 'this family'}</Text>?</Text>
         <Text style={[s.caption, { color: palette.muted }]}>Only family membership will be removed. The client record will stay.</Text>
-        <TextInput accessibilityLabel="Reason for removing member (optional)" editable={!working} value={removeReason} onChangeText={setRemoveReason} maxLength={500} placeholder="Reason (optional)" placeholderTextColor={palette.muted} style={[s.input, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]} />
+        <TextInput preserveLayout accessibilityLabel="Reason for removing member (optional)" editable={!working} value={removeReason} onChangeText={setRemoveReason} maxLength={500} placeholder="Reason (optional)" placeholderTextColor={palette.muted} style={[s.input, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]} />
         {removeError ? <Text accessibilityRole="alert" style={[s.inlineAlert, { color: palette.error, backgroundColor: palette.errorWash }]}>{removeError}</Text> : null}
         <View style={s.removeMemberActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel removing family member" disabled={working} onPress={closeRemoveMember}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Cancel removing family member" disabled={working} onPress={closeRemoveMember}
             style={({ pressed }) => [s.removeMemberCancel, { borderColor: palette.border, backgroundColor: palette.surface }, pressed && s.pressed]}>
             <Text style={[s.removeMemberCancelText, { color: palette.text }]}>Cancel</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Confirm remove family member" accessibilityState={{ disabled: working || !removeMemberTarget, busy: working }}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Confirm remove family member" accessibilityState={{ disabled: working || !removeMemberTarget, busy: working }}
             disabled={working || !removeMemberTarget} onPress={() => void confirmRemoveMember()} style={({ pressed }) => [s.removeMemberConfirm, working && s.disabled, pressed && s.pressed]}>
-            {working ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="account-remove-outline" size={17} color="#FFFFFF" />}
+            {working ? <ActivityIndicator size="small" color={uiPalette.white} /> : <Icon source="account-remove-outline" size={17} color={uiPalette.white} />}
             <Text style={s.removeMemberConfirmText}>{working ? 'Removing…' : 'Remove'}</Text>
           </Pressable>
         </View>
@@ -436,10 +440,10 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
   const addModalHeight = Math.max(220, Math.min(height - 32, Math.round(height * 0.5)));
   const addMemberDialog = <Modal transparent visible={addMemberOpen} animationType="fade" onRequestClose={closeAddMember}>
     <View style={s.addModalBackdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close add member dialog" style={StyleSheet.absoluteFillObject} onPress={closeAddMember} />
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close add member dialog" style={StyleSheet.absoluteFillObject} onPress={closeAddMember} />
       <View accessibilityViewIsModal style={[s.addModal, { backgroundColor: palette.surface, borderColor: palette.border, width: Math.max(0, Math.min(width - 36, 560)), height: addModalHeight }]}>
         <LinearGradient
-          colors={isDark ? [palette.surfaceRaised, palette.surface] : ['#F3F7FF', '#FFFFFF']}
+          colors={isDark ? [palette.surfaceRaised, palette.surface] : ['#F3F7FF', uiPalette.white]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0.6 }}
           style={[s.addModalHeader, { borderColor: palette.border }]}
@@ -449,7 +453,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
             <Text style={[s.cardTitle, { color: palette.heading }]}>Add Existing Client</Text>
             <Text style={[s.caption, { color: palette.muted }]}>Search and add a client to this family</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close add member dialog" onPress={closeAddMember} disabled={working}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close add member dialog" onPress={closeAddMember} disabled={working}
             style={({ pressed }) => [s.iconButton, { borderColor: palette.border }, pressed && s.pressed]}>
             <Icon source="close" size={19} color={palette.muted} />
           </Pressable>
@@ -458,23 +462,23 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
           <View style={s.actionRow}>
             <View style={[s.flexibleControl, s.searchBox, { backgroundColor: palette.surface, borderColor: focusedInput === 'search' ? palette.accent : palette.border }, focusedInput === 'search' && s.focusedInput]}>
               <Icon source="magnify" size={19} color={palette.accent} />
-              <TextInput ref={searchInput} accessibilityLabel="Search family clients" editable={!working && Boolean(profile?.id)} value={query}
+              <TextInput preserveLayout ref={searchInput} accessibilityLabel="Search family clients" editable={!working && Boolean(profile?.id)} value={query}
                 onFocus={() => setFocusedInput('search')} onBlur={() => setFocusedInput('')}
                 onChangeText={value => { setQuery(value); setSelected(null); if (value.trim().length >= 2) setDirectoryStarted(true); }}
                 placeholder="Search by client name (2+ characters)" placeholderTextColor={palette.muted} style={[s.searchInput, { color: palette.text }]} />
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Confirm family membership" accessibilityState={{ disabled: !canLink, busy: working }}
+            <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Confirm family membership" accessibilityState={{ disabled: !canLink, busy: working }}
               disabled={!canLink} onPress={link}
               style={({ pressed }) => [s.primaryButton, { backgroundColor: palette.accent, minWidth: 76 }, (!canLink || working) && s.disabled, pressed && canLink && s.pressed]}>
-              {working ? <ActivityIndicator size="small" color={isDark ? '#102D55' : '#FFFFFF'} /> : null}
-              <Text style={[s.primaryButtonText, { color: isDark ? '#102D55' : '#FFFFFF' }]}>{working ? 'Adding…' : 'Add'}</Text>
+              {working ? <ActivityIndicator size="small" color={isDark ? '#102D55' : uiPalette.white} /> : null}
+              <Text style={[s.primaryButtonText, { color: isDark ? '#102D55' : uiPalette.white }]}>{working ? 'Adding…' : 'Add'}</Text>
             </Pressable>
           </View>
         </View>
         <ScrollView style={s.addModalScroll} contentContainerStyle={[s.addModalContent, !searching && !selected && s.addModalEmptyContent]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
           {searching && !selected ? <>
             {searchLoading ? <View style={s.inlineStatus}><ActivityIndicator size="small" color={palette.accent} /><Text style={[s.caption, { color: palette.muted }]}>Searching clients… {clients.length} loaded</Text></View> : null}
-            {matches.slice(0, 20).map(row => <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={`Select ${row.clientName || 'client'}`}
+            {matches.slice(0, 20).map(row => <Pressable preserveLayout key={row.id} accessibilityRole="button" accessibilityLabel={`Select ${row.clientName || 'client'}`}
               onFocus={() => setFocusedInput(`result-${row.id}`)} onBlur={() => setFocusedInput('')}
               onPress={() => setSelected(row)} style={({ pressed }) => [s.resultRow, { backgroundColor: palette.surfaceRaised, borderColor: palette.border }, focusedInput === `result-${row.id}` && s.focusedInput, pressed && s.pressed]}>
               <View style={[s.resultAvatar, { backgroundColor: palette.accentWash }]}><Text style={[s.resultAvatarText, { color: palette.accent }]}>{initials(row.clientName)}</Text></View>
@@ -489,21 +493,21 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
             </View> : null}
             {searchError ? <View>
               <Text accessibilityRole="alert" style={[s.inlineAlert, { color: palette.error, backgroundColor: palette.errorWash }]}>{searchError} Search results may be incomplete.</Text>
-              <Pressable accessibilityRole="button" onPress={() => setSearchAttempt(attempt => attempt + 1)} style={s.textAction}><Text style={[s.actionText, { color: palette.accent }]}>Retry client search</Text></Pressable>
+              <Pressable preserveLayout accessibilityRole="button" onPress={() => setSearchAttempt(attempt => attempt + 1)} style={s.textAction}><Text style={[s.actionText, { color: palette.accent }]}>Retry client search</Text></Pressable>
             </View> : null}
           </> : null}
           {selected ? <View style={[s.selectedSummary, { backgroundColor: palette.accentWash, borderColor: palette.border }]}>
             <View style={s.selectedHeading}><Icon source="check-circle-outline" size={17} color={palette.accent} /><Text style={[s.eyebrow, { color: palette.accent }]}>SELECTED CLIENT</Text></View>
             <View style={s.selectedRow}>
               <View style={s.grow}><Text style={[s.bodyStrong, { color: palette.heading }]}>{selected.clientName}</Text><Text style={[s.caption, { color: palette.muted }]}>{selected.familyName || selected.familyCode || 'No family'}</Text></View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Change selected client" disabled={working} onPress={() => setSelected(null)} style={s.textAction}>
+              <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Change selected client" disabled={working} onPress={() => setSelected(null)} style={s.textAction}>
                 <Icon source="pencil-outline" size={15} color={palette.accent} /><Text style={[s.actionText, { color: palette.accent }]}>Change</Text>
               </Pressable>
             </View>
             {differentFamily ? <Text style={[s.inlineAlert, { color: palette.error, backgroundColor: palette.errorWash }]}>This client belongs to another family. Transfer or merge is not available.</Text>
               : alreadyMember ? <Text style={[s.inlineAlert, { color: palette.warning, backgroundColor: palette.warningWash }]}>This client is already a member of this family.</Text> : <>
                 {!targetCode ? <>
-                  <TextInput accessibilityLabel="New family name" editable={!working} value={familyName} onChangeText={setFamilyName} maxLength={150}
+                  <TextInput preserveLayout accessibilityLabel="New family name" editable={!working} value={familyName} onChangeText={setFamilyName} maxLength={150}
                     onFocus={() => setFocusedInput('family-name')} onBlur={() => setFocusedInput('')}
                     placeholder="Family name" placeholderTextColor={palette.muted} style={inputStyle('family-name')} />
                   <Text style={[s.caption, { color: palette.muted }]}>Head selection is separate and requires backend eligibility.</Text>
@@ -529,28 +533,28 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
         <LinearGradient colors={['#27256E', '#373486', '#51489C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.header}>
           <View pointerEvents="none" style={s.headerGlowLarge} />
           <View pointerEvents="none" style={s.headerGlowSmall} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to client details" accessibilityState={{ disabled: working }} disabled={working}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Back to client details" accessibilityState={{ disabled: working }} disabled={working}
             onPress={() => { if (!working) { if (embedded) onClose(); else close(); } }}
             onFocus={() => setFocusedInput('header-back')} onBlur={() => setFocusedInput('')}
             style={({ pressed }) => [s.iconButton, s.headerCloseButton, focusedInput === 'header-back' && s.focusedHeaderAction, pressed && s.pressed]}>
-            <Icon source="arrow-left" size={19} color="#FFFFFF" />
+            <Icon source="arrow-left" size={19} color={uiPalette.white} />
           </Pressable>
           <View style={[s.headerIcon, { borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.12)' }]}>
-            <Icon source="account-group-outline" size={21} color="#FFFFFF" />
+            <Icon source="account-group-outline" size={21} color={uiPalette.white} />
           </View>
           <View style={[s.grow, s.headerTitleGroup]}>
-            <Text numberOfLines={1} style={[s.title, { color: '#FFFFFF', textAlign: 'left' }]}>Manage Family</Text>
+            <Text numberOfLines={1} style={[s.title, { color: uiPalette.white, textAlign: 'left' }]}>Manage Family</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Refresh family details" accessibilityState={{ disabled: loading || working, busy: working }}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Refresh family details" accessibilityState={{ disabled: loading || working, busy: working }}
             disabled={loading || working} onFocus={() => setFocusedInput('header-refresh')} onBlur={() => setFocusedInput('')}
             onPress={retryRefresh} style={({ pressed }) => [s.headerAction, focusedInput === 'header-refresh' && s.focusedHeaderAction, pressed && s.pressed]}>
-            {working ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon source="refresh" size={17} color="#FFFFFF" />}
+            {working ? <ActivityIndicator size="small" color={uiPalette.white} /> : <Icon source="refresh" size={17} color={uiPalette.white} />}
             <Text style={s.headerActionText}>{working ? 'Working' : 'Refresh'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close family manager" accessibilityState={{ disabled: working }} disabled={working} onPress={embedded && onDismiss ? onDismiss : close}
+          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close family manager" accessibilityState={{ disabled: working }} disabled={working} onPress={embedded && onDismiss ? onDismiss : close}
             onFocus={() => setFocusedInput('header-close')} onBlur={() => setFocusedInput('')}
             style={({ pressed }) => [s.iconButton, s.headerCloseButton, focusedInput === 'header-close' && s.focusedHeaderAction, pressed && s.pressed]}>
-            <Icon source="close" size={20} color="#FFFFFF" />
+            <Icon source="close" size={20} color={uiPalette.white} />
           </Pressable>
         </LinearGradient>
         <ScrollView style={[s.scroll, { backgroundColor: palette.surface, borderColor: palette.border }]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
@@ -598,10 +602,10 @@ const s = StyleSheet.create({
   headerIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 12 },
   headerEyebrow: { color: '#C4B5FD', fontSize: 8, fontWeight: '900', letterSpacing: 1.1 },
   grow: { flex: 1, minWidth: 0 },
-  title: { marginTop: 1, fontSize: 18, fontWeight: '900', letterSpacing: -0.3 },
-  headerSubtitle: { marginTop: 2, fontSize: 11 },
+  title: { marginTop: 1, fontSize: fontTokens.heading, fontWeight: '900', letterSpacing: -0.3 },
+  headerSubtitle: { marginTop: 2, fontSize: fontTokens.small },
   headerAction: { minHeight: 40, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.12)' },
-  headerActionText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  headerActionText: { color: uiPalette.white, fontSize: fontTokens.small, fontWeight: '800' },
   iconButton: { width: 42, height: 42, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   headerCloseButton: { borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(255,255,255,0.12)' },
   focusedHeaderAction: { borderWidth: 2, borderColor: '#D8D6FF' },
@@ -622,8 +626,8 @@ const s = StyleSheet.create({
   overview: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', ...theme.shadow.card },
   overviewHero: { minHeight: 190, padding: 20, position: 'relative', justifyContent: 'center', gap: 18 },
   heroFamilyIdentity: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.14)', zIndex: 1 },
-  heroFamilyCode: { textAlign: 'right', marginLeft: 'auto', fontSize: 10, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.07)' },
-  heroFamilyName: { flexShrink: 1, fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  heroFamilyCode: { textAlign: 'right', marginLeft: 'auto', fontSize: fontTokens.caption, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.07)' },
+  heroFamilyName: { flexShrink: 1, fontSize: 17, fontWeight: '700', color: uiPalette.white },
   heroHeadRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, width: '100%' },
   heroTags: { marginLeft: 'auto', alignItems: 'flex-end', justifyContent: 'center', gap: 8, zIndex: 1 },
   heroMemberCount: { width: 110, minHeight: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(255,255,255,0.09)' },
@@ -634,29 +638,29 @@ const s = StyleSheet.create({
   heroAvatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#F3F7FF', alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   heroInitials: { fontSize: 25, fontWeight: '800', color: '#102D62' },
   heroCopy: { flex: 1, minWidth: 120, zIndex: 1 },
-  heroName: { fontSize: 19, fontWeight: '800', marginBottom: 5, color: '#FFFFFF' },
-  heroClientCode: { fontSize: 11, color: '#DEE8FF' },
+  heroName: { fontSize: 19, fontWeight: '800', marginBottom: 5, color: uiPalette.white },
+  heroClientCode: { fontSize: fontTokens.small, color: '#DEE8FF' },
   heroHeadBadge: { width: 110, minHeight: 28, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#DF315B' },
-  heroBadgeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  heroBadgeText: { fontSize: fontTokens.small, fontWeight: '800', color: uiPalette.white },
   memberCount: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 18 },
   addMemberAction: { minHeight: 34, borderWidth: 1, borderRadius: 11, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
   memberActionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
   memberActionButton: { borderRadius: 12, overflow: 'hidden', ...theme.shadow.card },
   memberActionFace: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  memberActionLabel: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+  memberActionLabel: { fontSize: fontTokens.bodySmall, fontWeight: '800', color: uiPalette.white },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flexibleControl: { flex: 1, minWidth: 0 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sectionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
-  caption: { fontSize: 11, lineHeight: 16 },
+  cardTitle: { fontSize: fontTokens.bodyLarge, fontWeight: '800', letterSpacing: -0.2 },
+  caption: { fontSize: fontTokens.small, lineHeight: 16 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  sectionTitle: { fontSize: 12, fontWeight: '800' },
-  countPill: { minWidth: 24, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, textAlign: 'center', fontSize: 10, fontWeight: '800', overflow: 'hidden' },
+  sectionTitle: { fontSize: fontTokens.bodySmall, fontWeight: '800' },
+  countPill: { minWidth: 24, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, textAlign: 'center', fontSize: fontTokens.caption, fontWeight: '800', overflow: 'hidden' },
   headSummary: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12 },
   eyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 0.7 },
-  bodyStrong: { fontSize: 12, lineHeight: 17, fontWeight: '700' },
-  body: { fontSize: 12, lineHeight: 18 },
+  bodyStrong: { fontSize: fontTokens.bodySmall, lineHeight: 17, fontWeight: '700' },
+  body: { fontSize: fontTokens.bodySmall, lineHeight: 18 },
   memberList: { gap: 8 },
   memberListGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignContent: 'flex-start', flexGrow: 1 },
   memberCard: { position: 'relative', width: '100%', minHeight: 64, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 13, overflow: 'hidden' },
@@ -665,17 +669,17 @@ const s = StyleSheet.create({
   memberRemoveRevealed: { width: 78, opacity: 1 },
   memberRemoveMobile: { width: 72, opacity: 1 },
   memberRemoveButton: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  memberRemoveText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
+  memberRemoveText: { color: uiPalette.white, fontSize: 9, fontWeight: '800' },
   memberListScroll: { flex: 1, minHeight: 0 },
   memberCardHead: { borderWidth: 1.5 },
   avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 14, fontWeight: '800' },
+  avatarText: { fontSize: fontTokens.bodyMedium, fontWeight: '800' },
   memberDetails: { flex: 1, minWidth: 0, gap: 4 },
   memberNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   badge: { paddingHorizontal: 7, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 20 },
   badgeText: { fontSize: 9, fontWeight: '700' },
-  emptyText: { fontSize: 12, lineHeight: 18 },
-  inlineAlert: { padding: 9, borderRadius: 9, fontSize: 11, lineHeight: 16, overflow: 'hidden' },
+  emptyText: { fontSize: fontTokens.bodySmall, lineHeight: 18 },
+  inlineAlert: { padding: 9, borderRadius: 9, fontSize: fontTokens.small, lineHeight: 16, overflow: 'hidden' },
   timeline: { gap: 1 },
   timelineRow: { flexDirection: 'row', gap: 9, minHeight: 58 },
   timelineRail: { width: 14, alignItems: 'center' },
@@ -689,12 +693,12 @@ const s = StyleSheet.create({
   historyScrollContent: { gap: 4, paddingBottom: 4 },
   emptyIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   searchBox: { minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 12 },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 8, paddingHorizontal: 0, borderWidth: 0, outlineWidth: 0, outlineColor: 'transparent', backgroundColor: 'transparent', fontSize: 12 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 8, paddingHorizontal: 0, borderWidth: 0, outlineWidth: 0, outlineColor: 'transparent', backgroundColor: 'transparent', fontSize: fontTokens.bodySmall },
   focusedInput: { borderWidth: 2 },
   inlineStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resultRow: { minHeight: 54, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 10 },
   resultAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  resultAvatarText: { fontSize: 10, fontWeight: '800' },
+  resultAvatarText: { fontSize: fontTokens.caption, fontWeight: '800' },
   pressed: { opacity: 0.78 },
   selectedSummary: { padding: 11, gap: 10, borderWidth: 1, borderRadius: 11 },
   searchEmptyState: { flex: 1, minHeight: 140, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 20, borderWidth: 1, borderRadius: 14 },
@@ -702,13 +706,13 @@ const s = StyleSheet.create({
   selectedHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   selectedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textAction: { minHeight: 38, paddingHorizontal: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  actionText: { fontSize: 11, fontWeight: '700' },
-  helperNote: { fontSize: 11, lineHeight: 16 },
+  actionText: { fontSize: fontTokens.small, fontWeight: '700' },
+  helperNote: { fontSize: fontTokens.small, lineHeight: 16 },
   field: { gap: 5 },
   headChangeControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headSelectControl: { flex: 3, minWidth: 0 },
   headSelectButton: { minHeight: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, borderWidth: 1, borderRadius: 9 },
-  headSelectText: { flex: 1, minWidth: 0, fontSize: 12 },
+  headSelectText: { flex: 1, minWidth: 0, fontSize: fontTokens.bodySmall },
   headChangeButton: { flex: 1, minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   headReasonControl: { flex: 6, minWidth: 0 },
   headReasonInput: { width: '100%', minWidth: 0, minHeight: 44 },
@@ -719,21 +723,21 @@ const s = StyleSheet.create({
   removeMemberBackdrop: { flex: 1, padding: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.58)' },
   removeMemberCard: { width: '100%', maxWidth: 430, padding: 22, alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 18, ...theme.shadow.card },
   removeMemberIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  removeMemberTitle: { fontSize: 18, fontWeight: '900', textAlign: 'center' },
-  removeMemberText: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  removeMemberTitle: { fontSize: fontTokens.heading, fontWeight: '900', textAlign: 'center' },
+  removeMemberText: { fontSize: fontTokens.bodySmall, lineHeight: 18, textAlign: 'center' },
   removeMemberActions: { width: '100%', marginTop: 4, flexDirection: 'row', justifyContent: 'center', gap: 10 },
   removeMemberCancel: { minHeight: 44, minWidth: 112, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
-  removeMemberCancelText: { fontSize: 12, fontWeight: '800' },
+  removeMemberCancelText: { fontSize: fontTokens.bodySmall, fontWeight: '800' },
   removeMemberConfirm: { minHeight: 44, minWidth: 112, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 10, backgroundColor: '#C6283B' },
-  removeMemberConfirmText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
-  label: { fontSize: 11, fontWeight: '600' },
-  input: { width: '100%', minHeight: 42, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderRadius: 9, fontSize: 12 },
+  removeMemberConfirmText: { fontSize: fontTokens.bodySmall, fontWeight: '800', color: uiPalette.white },
+  label: { fontSize: fontTokens.small, fontWeight: '600' },
+  input: { width: '100%', minHeight: 42, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderRadius: 9, fontSize: fontTokens.bodySmall },
   pickerShell: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 9, overflow: 'hidden' },
   picker: { minHeight: 42, width: '100%' },
   primaryButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 10 },
-  primaryButtonText: { fontSize: 12, fontWeight: '800', textAlign: 'center' },
+  primaryButtonText: { fontSize: fontTokens.bodySmall, fontWeight: '800', textAlign: 'center' },
   disabled: { opacity: 0.5 },
   emptyNotice: { padding: 11, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 10 },
-  globalAlert: { padding: 11, borderRadius: 10, fontSize: 12, lineHeight: 18, overflow: 'hidden' },
+  globalAlert: { padding: 11, borderRadius: 10, fontSize: fontTokens.bodySmall, lineHeight: 18, overflow: 'hidden' },
   loadingState: { flex: 1, minHeight: 230, alignItems: 'center', justifyContent: 'center', gap: 10 },
 });

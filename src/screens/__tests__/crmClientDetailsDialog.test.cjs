@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -15,7 +16,7 @@ function harness(file,doubles={}){
  const native={StyleSheet:{create:x=>x,absoluteFillObject:{}},useWindowDimensions:()=>({width:1300,height:900}),View:'View',Text:'Text',Pressable:'Pressable',Modal:'Modal',ScrollView:'ScrollView',ActivityIndicator:'ActivityIndicator',Linking:{openURL:()=>{}}};
  const load=(filename)=>{
   const exports={};const output=ts.transpileModule(fs.readFileSync(filename,'utf8'),{fileName:filename,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-  new Function('exports','require',output)(exports,name=>{
+  new Function('exports','require',output)(exports,withUiModules(name=>{
    if(name==='react')return react;
    if(name==='react/jsx-runtime')return{jsx:element,jsxs:element,Fragment:'Fragment'};
    if(name==='react-native')return native;
@@ -23,7 +24,7 @@ function harness(file,doubles={}){
    if(name==='./CrmFamilyManager')return{CrmFamilyManager:'FamilyManager'};
    for(const [suffix,value] of Object.entries(doubles))if(name.endsWith(suffix))return value;
    return load(path.resolve(path.dirname(filename),name+'.ts'));
-  });return exports;
+  }));return exports;
  };
  const exports=load(path.join(root,file));
  return{exports,render:(name,props)=>{cursor=0;const tree=exports[name](props);effects.splice(0).forEach(fn=>{const cleanup=fn();if(cleanup)cleanups.push(cleanup);});return tree;},dispose:()=>cleanups.forEach(fn=>fn())};

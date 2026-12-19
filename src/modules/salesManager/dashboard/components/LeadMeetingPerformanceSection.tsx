@@ -1,7 +1,10 @@
+import { Surface } from '../../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { MeetingStatusTrendsSection } from './MeetingStatusTrendsSection';
 import type { MeetingStatusCategory, MeetingTrends } from '../meetingTrends';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../../../../theme/theme';
@@ -59,7 +62,7 @@ type Props = {
 };
 
 const meetingLabels = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
-const barColors = ['#1D4ED8', '#2563EB', '#3070EB', '#3778EC', '#4080ED', '#4887EE', '#508EEF', '#5995EF', '#629CF0', '#6BA3F1'];
+const barColors = ['#1D4ED8', palette.primary, '#3070EB', '#3778EC', '#4080ED', '#4887EE', '#508EEF', '#5995EF', '#629CF0', '#6BA3F1'];
 
 const MetricCard = memo(function MetricCard({
   height,
@@ -74,7 +77,7 @@ const MetricCard = memo(function MetricCard({
   onSelect,
 }: MetricCardProps) {
   return (
-    <View style={[styles.metricCard, compact && styles.mobileMetricCard, { height, backgroundColor: background, borderColor: `${accent}30`, borderLeftColor: accent }]}>
+    <Surface preserveLayout style={[styles.metricCard, compact && styles.mobileMetricCard, { height, backgroundColor: background, borderColor: `${accent}30`, borderLeftColor: accent }]}>
       <View style={[styles.metricHeader, compact && styles.mobileMetricHeader]}>
         <View style={styles.metricIdentity}>
           <View style={[styles.metricIcon, compact && styles.mobileMetricIcon, { backgroundColor: `${accent}13` }]}>
@@ -89,7 +92,7 @@ const MetricCard = memo(function MetricCard({
       </View>
       <View style={[styles.metricsRow, height !== undefined && { flex: 1 }]}>
         {metrics.map((metric, index) => (
-          <Pressable
+          <Pressable preserveLayout
             key={metric.label}
             accessibilityRole="button"
             accessibilityLabel={`${metric.label}: ${metric.value}${onSelect && !metric.disabled ? `. Open ${title.toLowerCase()} list.` : ''}`}
@@ -104,13 +107,13 @@ const MetricCard = memo(function MetricCard({
           >
             <Text numberOfLines={1} style={[styles.metricLabel, compact && styles.mobileMetricLabel]}>{metric.label}</Text>
             <View style={styles.metricValueRow}>
-              <Text numberOfLines={1} style={[styles.metricValue, height !== undefined && { fontSize: 18, lineHeight: 21 }, compact && styles.mobileMetricValue, { color: accent }]}>{metric.value}</Text>
+              <Text numberOfLines={1} style={[styles.metricValue, height !== undefined && { fontSize: fontTokens.heading, lineHeight: 21 }, compact && styles.mobileMetricValue, { color: accent }]}>{metric.value}</Text>
               {metric.target !== undefined ? (
                 <Text style={[styles.metricTarget, {
                   ...(compact ? styles.mobileMetricTarget : {}),
                   color: typeof metric.value !== 'number'
-                    ? '#64748B'
-                    : Number(metric.target) === 0 ? '#64748B' : metric.value >= Number(metric.target) ? '#16A34A' : '#DC2626',
+                    ? palette.muted
+                    : Number(metric.target) === 0 ? palette.muted : metric.value >= Number(metric.target) ? palette.success : palette.danger,
                 }]}>
                   / {metric.target}
                 </Text>
@@ -120,7 +123,7 @@ const MetricCard = memo(function MetricCard({
         ))}
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
-    </View>
+    </Surface>
   );
 });
 
@@ -209,7 +212,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   return (
     <View style={[styles.section, chartOnly && styles.chartOnlySection]}>
       {!chartOnly ? <View style={styles.sectionHeading}>
-        <Icon source="chart-bar" size={23} color="#2563EB" />
+        <Icon source="chart-bar" size={23} color={palette.primary} />
         <Text accessibilityRole="header" style={styles.sectionTitle}>{businessGeneratedLayout ? 'Lead & Meeting Performance' : 'Sales Scorecard'}</Text>
       </View> : null}
       <View style={[styles.content, chartOnly && styles.chartOnlyContent, !chartOnly && isDesktop && styles.desktopContent]}>
@@ -217,7 +220,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           {businessSummary ?? <MetricCard
             title={businessGeneratedLayout ? 'Business Generated' : 'Client Created'}
             icon={businessGeneratedLayout ? 'briefcase-outline' : 'account-plus-outline'}
-            accent="#2563EB"
+            accent={palette.primary}
             background="#F1F6FF"
             metrics={clientMetrics}
             compact={isMobile}
@@ -228,7 +231,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             title="Meeting Conducted"
             height={clientMeetingTrends ? 112 : undefined}
             icon="calendar-check-outline"
-            accent="#16A34A"
+            accent={palette.success}
             background="#F1FAF3"
             metrics={showOtherMeetings ? [...meetingMetrics, { label: 'Other', value: otherMeetingCount ?? '—', period: 'today', disabled: otherMeetingCount === null || !onOpenOtherMeetings, onPress: onOpenOtherMeetings }] : meetingMetrics}
             compact={isMobile}
@@ -239,11 +242,11 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         <View style={[styles.chartColumn, chartOnly && styles.chartOnlyChartColumn, !chartOnly && isDesktop && styles.desktopChartColumn, !chartOnly && isDesktop && clientMeetingTrends && { flex: 2 }]}>
           <View style={styles.chartHeader}>
             <View style={styles.chartIdentity}>
-              <Icon source="account-group-outline" size={22} color="#2563EB" />
+              <Icon source="account-group-outline" size={22} color={palette.primary} />
               <Text style={styles.chartTitle}>{chartTitle ?? (businessGeneratedLayout ? 'Client Contact Coverage' : 'Prospect Meeting Count')}</Text>
             </View>
             {exactMeetingCounts ? <View style={styles.frequencyLegend}>
-              <View style={styles.legendEntry}><View style={[styles.legendDot, { backgroundColor: '#2563EB' }]} /><Text style={styles.legendText}>N+ meetings</Text></View>
+              <View style={styles.legendEntry}><View style={[styles.legendDot, { backgroundColor: palette.primary }]} /><Text style={styles.legendText}>N+ meetings</Text></View>
               <View style={styles.legendEntry}><View style={[styles.legendDot, { backgroundColor: '#0D9488' }]} /><Text style={styles.legendText}>Exactly N</Text></View>
             </View> : null}
             {businessGeneratedLayout && contactCycles ? <View style={styles.totalBadge}><Text style={styles.totalBadgeLabel}>{new Date().getFullYear()}</Text></View> : <View testID="total-meeting-count" accessible accessibilityLabel={`${chartTitle ?? (businessGeneratedLayout ? 'Total Meeting Count' : 'Prospect Meeting Count')}: ${totalMeetingCount === null ? 'loading' : totalMeetingCount}`} style={styles.totalBadge}>
@@ -277,7 +280,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                 isMobile && { width: Math.max(exactMeetingCounts ? 640 : 0, width - 48), flexBasis: Math.max(exactMeetingCounts ? 640 : 0, width - 48) },
               ]}>
                 <View style={[styles.plotGraph, { height: graphHeight }]}>
-                  <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#F1F6FF']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFillObject, styles.plotBackdrop]} />
+                  <LinearGradient pointerEvents="none" colors={[palette.white, '#F1F6FF']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFillObject, styles.plotBackdrop]} />
                   {ticks.map((tick) => (
                     <View
                       key={tick}
@@ -292,7 +295,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                       const isDisabled = isPending || count === 0 || !onOpenList;
                       const barHeight = (graphHeight - 24) * count / maxCount;
                       const primaryBar = (
-                        <Pressable
+                        <Pressable preserveLayout
                           key={label}
                           accessibilityRole="button"
                           accessibilityLabel={`${label} meeting, ${isPending ? 'loading' : `${count} ${meetingEntityLabel}`}${count === 0 ? `, no ${meetingEntityLabel} to open` : ''}`}
@@ -332,7 +335,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                       const exactHeight = (graphHeight - 24) * exact / maxCount;
                       return <View key={label} style={styles.frequencyGroup}>
                         {primaryBar}
-                        <Pressable accessibilityRole="button" accessibilityLabel={`Exactly ${index + 1} meetings, ${exactPending ? 'loading' : `${exact} ${meetingEntityLabel}`}`} accessibilityState={{ disabled: exactDisabled }} disabled={exactDisabled}
+                        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Exactly ${index + 1} meetings, ${exactPending ? 'loading' : `${exact} ${meetingEntityLabel}`}`} accessibilityState={{ disabled: exactDisabled }} disabled={exactDisabled}
                           onPress={exactDisabled ? undefined : () => onOpenList?.('meeting-number-list', { meetingNumber: index + 1, meetingCountMode: 'exact' })} style={[styles.barColumn, styles.frequencyExactColumn]}>
                           {({ pressed }) => <>
                             <Text testID={`meeting-exact-count-${index + 1}`} style={[styles.barCount, styles.exactCount, isMobile && styles.mobileBarCount, exact === 0 && styles.emptyBarCount, { bottom: exactHeight + 5 }]}>{exactPending ? '\u2014' : exact}</Text>
@@ -352,7 +355,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         </View>
         {clientMeetingTrends && !chartOnly ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
           <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />
-          <MetricCard title="Client Created" icon="account-plus-outline" accent="#2563EB" background="#F1F6FF"
+          <MetricCard title="Client Created" icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
             height={112} metrics={clientMetrics} compact={isMobile} error={clientError} />
         </View> : null}
       </View>
@@ -365,7 +368,7 @@ const styles = StyleSheet.create({
     width: '100%',
     padding: theme.spacing.sm,
     gap: theme.spacing.xs,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderWidth: 1,
     borderColor: '#DCE7FA',
     borderRadius: theme.radius.lg,
@@ -392,8 +395,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E7EDF8',
   },
   sectionTitle: {
-    color: '#0F172A',
-    fontSize: 16,
+    color: palette.text,
+    fontSize: fontTokens.bodyLarge,
     lineHeight: 20,
     fontWeight: '900',
     letterSpacing: -0.3,
@@ -469,16 +472,16 @@ const styles = StyleSheet.create({
   },
   metricTitle: {
     color: '#111827',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 15,
     fontWeight: '900',
   },
   mobileMetricTitle: {
-    fontSize: 11,
+    fontSize: fontTokens.small,
     lineHeight: 14,
   },
   metricSubtitle: {
-    color: '#334155',
+    color: palette.textBody,
     fontSize: 9,
     lineHeight: 11,
     fontWeight: '600',
@@ -510,7 +513,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(37, 99, 235, 0.08)',
   },
   metricLabel: {
-    color: '#334155',
+    color: palette.textBody,
     fontSize: 9,
     lineHeight: 12,
     fontWeight: '700',
@@ -520,12 +523,12 @@ const styles = StyleSheet.create({
     lineHeight: 9,
   },
   metricValue: {
-    fontSize: 20,
+    fontSize: fontTokens.headingLarge,
     lineHeight: 23,
     fontWeight: '900',
   },
   mobileMetricValue: {
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     lineHeight: 18,
   },
   metricValueRow: {
@@ -534,7 +537,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   metricTarget: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 16,
     fontWeight: '700',
   },
@@ -544,7 +547,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: '#B91C1C',
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 14,
     fontWeight: '600',
   },
@@ -571,12 +574,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   chartIdentity: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#BED3FC', borderRadius: 16, backgroundColor: '#EAF2FF', shadowColor: '#2563EB', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
-  totalBadgeLabel: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#365A91' },
-  totalBadgeValue: { fontSize: 12, lineHeight: 16, fontWeight: '900', color: '#2563EB' },
+  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#BED3FC', borderRadius: 16, backgroundColor: '#EAF2FF', shadowColor: palette.primary, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  totalBadgeLabel: { fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '600', color: '#365A91' },
+  totalBadgeValue: { fontSize: fontTokens.bodySmall, lineHeight: 16, fontWeight: '900', color: palette.primary },
   chartTitle: {
     color: '#14284B',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 15,
     fontWeight: '900',
   },
@@ -601,7 +604,7 @@ const styles = StyleSheet.create({
   yAxisLabel: {
     position: 'absolute',
     right: 3,
-    color: '#334155',
+    color: palette.textBody,
     fontSize: 9,
     lineHeight: 14,
   },
@@ -655,7 +658,7 @@ const styles = StyleSheet.create({
   frequencyPrimaryColumn: { transform: [{ translateX: 6 }] },
   frequencyExactColumn: { transform: [{ translateX: -6 }] },
   barGlow: {
-    shadowColor: '#2563EB',
+    shadowColor: palette.primary,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.55,
     shadowRadius: 8,
@@ -664,26 +667,26 @@ const styles = StyleSheet.create({
   barCount: {
     position: 'absolute',
     color: '#1D4ED8',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     paddingHorizontal: 7,
     paddingVertical: 1,
     borderRadius: 7,
     borderWidth: 1,
     borderColor: '#D5E4FC',
-    shadowColor: '#2563EB',
+    shadowColor: palette.primary,
     shadowOpacity: 0.08,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 2 },
-    fontSize: 11,
+    fontSize: fontTokens.small,
     lineHeight: 15,
     fontWeight: '800',
     overflow: 'hidden',
   },
   mobileBarCount: { fontSize: 9, lineHeight: 12, paddingHorizontal: 5 },
-  featuredBarCount: { backgroundColor: '#2563EB', borderColor: '#2563EB', color: '#FFFFFF' },
+  featuredBarCount: { backgroundColor: palette.primary, borderColor: palette.primary, color: palette.white },
   emptyBarCount: {
-    color: '#94A3B8',
-    backgroundColor: '#F8FAFC',
+    color: palette.subtle,
+    backgroundColor: palette.background,
   },
   barBase: {
     width: '100%',
@@ -704,11 +707,11 @@ const styles = StyleSheet.create({
   frequencyGroup: { flex: 1, minWidth: 0, flexDirection: 'row' },
   thinBar: { maxWidth: 27 },
   mobileThinBar: { width: '52%', maxWidth: 27 },
-  exactCount: { color: '#0F766E', backgroundColor: '#F0FDFA', borderColor: '#B5EAE0', paddingHorizontal: 4 },
+  exactCount: { color: palette.teal, backgroundColor: '#F0FDFA', borderColor: '#B5EAE0', paddingHorizontal: 4 },
   frequencyLegend: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 5 },
   legendEntry: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   legendDot: { width: 6, height: 6, borderRadius: 3 },
-  legendText: { color: '#64748B', fontSize: 9, lineHeight: 12 },
+  legendText: { color: palette.muted, fontSize: 9, lineHeight: 12 },
   mobileBar: {
     width: '52%',
   },
@@ -725,7 +728,7 @@ const styles = StyleSheet.create({
     flex: 1,
     color: '#1E293B',
     textAlign: 'center',
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     lineHeight: 14,
     fontWeight: '600',
   },

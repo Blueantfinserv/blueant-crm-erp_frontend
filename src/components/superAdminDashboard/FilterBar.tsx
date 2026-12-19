@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { palette, fontTokens } from '../../theme/designTokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../ui/Button';
 import { theme } from '../../theme/theme';
 import type { DashboardDateFilterDisplayState } from '../../screens/dashboard/dashboardTypes';
 
@@ -14,7 +16,7 @@ export function FilterBar({ period, dateFilter, onPeriodChange, onOpenDatePicker
   return (
     <View style={styles.wrap}>
       <View style={styles.pills}>
-        <Pressable onPress={() => onPeriodChange('Past Week')} style={[styles.pill, styles.pillActive]}>
+        <Pressable preserveLayout onPress={() => onPeriodChange('Past Week')} style={[styles.pill, styles.pillActive]}>
           <Text style={[styles.pillText, styles.pillTextActive]}>Past Week</Text>
         </Pressable>
       </View>
@@ -48,7 +50,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '700',
   },
   pillTextActive: {
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 6,
-    shadowColor: '#0F172A',
+    shadowColor: palette.text,
     shadowOpacity: 0.04,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
   },
   inputValue: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   inputPlaceholder: {
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   inputIcon: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     color: theme.colors.primary,
   },
   apply: {
@@ -117,7 +119,7 @@ const styles = StyleSheet.create({
   },
   applyText: {
     color: theme.colors.surface,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
 });

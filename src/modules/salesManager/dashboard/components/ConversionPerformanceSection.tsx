@@ -1,3 +1,4 @@
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from 'react-native-paper';
@@ -36,7 +37,7 @@ export const ConversionPerformanceSection = memo(function ConversionPerformanceS
           <View style={styles.decorativeBlueCircle} />
           <View style={styles.cardHeader}>
             <View style={styles.blueIcon}>
-              <Icon source="chart-donut" size={18} color="#2563EB" />
+              <Icon source="chart-donut" size={18} color={palette.primary} />
             </View>
             <View>
               <Text style={styles.cardTitle}>7-Day Conversion</Text>
@@ -112,7 +113,7 @@ export const ConversionPerformanceSection = memo(function ConversionPerformanceS
 
 const styles = StyleSheet.create({
   section: { width: '100%', gap: theme.spacing.sm },
-  sectionTitle: { color: theme.colors.text, fontSize: 14, lineHeight: 18, fontWeight: '900' },
+  sectionTitle: { color: theme.colors.text, fontSize: fontTokens.bodyMedium, lineHeight: 18, fontWeight: '900' },
   cards: { minHeight: 144, flexDirection: 'row', gap: theme.spacing.md },
   compactCards: { minHeight: 0, flexDirection: 'column' },
   summaryCard: {
@@ -147,20 +148,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#E8F0FF',
   },
-  cardTitle: { color: theme.colors.text, fontSize: 12, lineHeight: 16, fontWeight: '900' },
+  cardTitle: { color: theme.colors.text, fontSize: fontTokens.bodySmall, lineHeight: 16, fontWeight: '900' },
   cardSubtitle: { color: theme.colors.muted, fontSize: 9, lineHeight: 12, fontWeight: '600' },
   summaryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md },
   percentageBlock: { gap: 1 },
-  percentage: { color: '#2563EB', fontSize: 28, lineHeight: 32, fontWeight: '900' },
+  percentage: { color: palette.primary, fontSize: fontTokens.display, lineHeight: 32, fontWeight: '900' },
   percentageLabel: { color: theme.colors.muted, fontSize: 9, fontWeight: '700' },
   summaryMetrics: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
   summaryMetric: { alignItems: 'center' },
-  meetingValue: { color: '#2563EB', fontSize: 18, fontWeight: '900' },
-  clientValue: { color: '#16A34A', fontSize: 18, fontWeight: '900' },
+  meetingValue: { color: palette.primary, fontSize: fontTokens.heading, fontWeight: '900' },
+  clientValue: { color: palette.success, fontSize: fontTokens.heading, fontWeight: '900' },
   metricLabel: { color: theme.colors.muted, fontSize: 8, fontWeight: '700' },
   metricDivider: { width: 1, height: 28, backgroundColor: theme.colors.border },
   progressTrack: { height: 6, overflow: 'hidden', borderRadius: 999, backgroundColor: '#DBEAFE' },
-  progressFill: { height: '100%', borderRadius: 999, backgroundColor: '#2563EB' },
+  progressFill: { height: '100%', borderRadius: 999, backgroundColor: palette.primary },
   chartCard: {
     minWidth: 0,
     flex: 1,
@@ -177,8 +178,8 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: theme.spacing.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendDot: { width: 7, height: 7, borderRadius: 4 },
-  meetingDot: { backgroundColor: '#2563EB' },
-  clientDot: { backgroundColor: '#16A34A' },
+  meetingDot: { backgroundColor: palette.primary },
+  clientDot: { backgroundColor: palette.success },
   legendText: { color: theme.colors.muted, fontSize: 8, fontWeight: '800' },
   chart: {
     position: 'relative',
@@ -196,9 +197,9 @@ const styles = StyleSheet.create({
   columns: { minHeight: 58, width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 3 },
   barSlot: { height: '100%', minWidth: 10, flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   bar: { width: '72%', maxWidth: 18, minHeight: 3, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
-  meetingBar: { backgroundColor: '#2563EB' },
-  clientBar: { backgroundColor: '#16A34A' },
-  meetingBarValue: { color: '#2563EB', fontSize: 7, lineHeight: 10, fontWeight: '900' },
-  clientBarValue: { color: '#16A34A', fontSize: 7, lineHeight: 10, fontWeight: '900' },
+  meetingBar: { backgroundColor: palette.primary },
+  clientBar: { backgroundColor: palette.success },
+  meetingBarValue: { color: palette.primary, fontSize: 7, lineHeight: 10, fontWeight: '900' },
+  clientBarValue: { color: palette.success, fontSize: 7, lineHeight: 10, fontWeight: '900' },
   dayLabel: { color: theme.colors.muted, fontSize: 8, lineHeight: 13, fontWeight: '700' },
 });

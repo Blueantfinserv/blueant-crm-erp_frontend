@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react');
@@ -6,7 +7,7 @@ function harness(kind = 'verified'){
  const fakeReact={...React,useState(initial){const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},useRef(initial){const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];}};
  const filename=path.join(__dirname,'../components/VerifiedMeetingsExportButton.tsx');
  const code=ts.transpileModule(fs.readFileSync(filename,'utf8'),{fileName:filename,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const exported={};new Function('require','exports',code)(name=>name==='react'?fakeReact:name==='react-native'?{Modal:'Modal',Pressable:'Pressable',Text:'Text',TextInput:'TextInput',View:'View',StyleSheet:{create:value=>value}}:name==='react-native-paper'?{Icon:'Icon'}:name.endsWith('/salesCoordinatorStyles')?{styles:{}}:require(name),exported);
+ const exported={};new Function('require','exports',code)(withUiModules(name=>name==='react'?fakeReact:name==='react-native'?{Modal:'Modal',Pressable:'Pressable',Text:'Text',TextInput:'TextInput',View:'View',StyleSheet:{create:value=>value}}:name==='react-native-paper'?{Icon:'Icon'}:name.endsWith('/salesCoordinatorStyles')?{styles:{}}:require(name)),exported);
  const render=()=>{cursor=0;return exported.PasswordProtectedExportButton({kind,compact:false,disabled,onExport:()=>downloads++});};
  function find(tree,label){let result;function walk(el){if(!React.isValidElement(el))return;if(el.props.accessibilityLabel===label||el.type===label)result=el;React.Children.forEach(el.props.children,walk);}walk(tree);assert.ok(result,label);return result;}
  return{render,find,count:()=>downloads,setDisabled:value=>{disabled=value;}};

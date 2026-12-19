@@ -1,4 +1,6 @@
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../theme/designTokens';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { Path, Svg } from 'react-native-svg';
 import { shellColors } from '../constants/shellColors';
 import { theme } from '../theme/theme';
@@ -20,7 +22,7 @@ export function Sidebar({ modules, activeModule, onModulePress, collapsed, onTog
     <View style={[styles.shell, collapsed && styles.shellCollapsed, isDark && Platform.OS !== 'web' && styles.shellDark]}>
       <View style={styles.headerRow}>
         {!collapsed ? <Text style={styles.title}>Modules</Text> : <View style={styles.titleSpacer} />}
-        <Pressable onPress={onToggleCollapse} style={styles.toggleButton}>
+        <Pressable preserveLayout onPress={onToggleCollapse} style={styles.toggleButton}>
           <CollapseIcon collapsed={collapsed} />
         </Pressable>
       </View>
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.8,

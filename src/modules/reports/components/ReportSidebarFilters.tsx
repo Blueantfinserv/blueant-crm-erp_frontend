@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../../../theme/designTokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { theme } from '../../../theme/theme';
 import { DropdownKey } from '../constants/reportFilterOptions';
 
@@ -39,7 +41,7 @@ export function ReportSidebarFilters({
         <Text style={styles.previewSideLabel}>To Date</Text>
       </View>
 
-      <Pressable
+      <Pressable preserveLayout
         ref={registerAnchorRef('smName')}
         style={[
           styles.previewSideBox,
@@ -53,7 +55,7 @@ export function ReportSidebarFilters({
         </View>
       </Pressable>
 
-      <Pressable
+      <Pressable preserveLayout
         ref={registerAnchorRef('reportType')}
         style={[
           styles.previewSideBox,
@@ -67,7 +69,7 @@ export function ReportSidebarFilters({
         </View>
       </Pressable>
 
-      <Pressable
+      <Pressable preserveLayout
         ref={registerAnchorRef('team')}
         style={[
           styles.previewSideBox,
@@ -129,7 +131,7 @@ const styles = StyleSheet.create({
   },
   previewSideLabel: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     textAlign: 'center',
   },

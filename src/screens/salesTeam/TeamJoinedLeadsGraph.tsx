@@ -1,14 +1,16 @@
+import { palette, fontTokens } from '../../theme/designTokens';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
 import type { TeamJoinedLeadMetric } from './teamJoinedLeadSelectors';
 
 const memberColors = [
-  { accent: '#2563EB', soft: '#EFF6FF', border: '#DBEAFE' },
+  { accent: palette.primary, soft: palette.blueSoft, border: '#DBEAFE' },
   { accent: '#7C3AED', soft: '#F5F3FF', border: '#EDE9FE' },
-  { accent: '#059669', soft: '#ECFDF5', border: '#D1FAE5' },
-  { accent: '#D97706', soft: '#FFFBEB', border: '#FEF3C7' },
+  { accent: '#059669', soft: palette.successSoft, border: '#D1FAE5' },
+  { accent: '#D97706', soft: palette.warningSoft, border: '#FEF3C7' },
   { accent: '#DB2777', soft: '#FDF2F8', border: '#FCE7F3' },
   { accent: '#0891B2', soft: '#ECFEFF', border: '#CFFAFE' },
 ] as const;
@@ -42,7 +44,7 @@ export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mob
 }) {
   return <View style={[styles.container, mobile && styles.mobileContainer]}>
     <View style={[styles.heading, mobile && styles.mobileHeading]}>
-      <View style={styles.headingIcon}><Icon source="account-group-outline" size={17} color="#2563EB" /></View>
+      <View style={styles.headingIcon}><Icon source="account-group-outline" size={17} color={palette.primary} /></View>
       <View style={styles.headingCopy}>
         <Text numberOfLines={1} style={styles.title}>Leads Met with TL</Text>
       </View>
@@ -60,7 +62,7 @@ export function TeamJoinedLeadsGraph({ data, loading, error, onSelectMember, mob
             ? Math.min(100, member.joinedLeadCount / member.activeLeadCount * 100)
             : 0;
           const percentage = Math.round(ratio);
-          return <Pressable
+          return <Pressable preserveLayout
             key={member.employeeId}
             accessibilityRole="button"
             accessibilityLabel={`View ${member.employeeName}'s ${member.joinedLeadCount} TL-joined leads out of ${member.activeLeadCount} active leads`}
@@ -97,9 +99,9 @@ const styles = StyleSheet.create({
   heading: { flexShrink: 0, minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 7, borderBottomWidth: 1, borderBottomColor: '#E6ECF5' },
   mobileContainer: { flex: 1, minHeight: 0 },
   mobileHeading: { minHeight: 30, paddingBottom: 6, paddingTop: 0 },
-  headingIcon: { flexShrink: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#EFF6FF' },
+  headingIcon: { flexShrink: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.blueSoft },
   headingCopy: { flex: 1, minWidth: 0, gap: 1 },
-  title: { color: '#10172B', fontSize: 12, lineHeight: 15, fontWeight: '900' },
+  title: { color: '#10172B', fontSize: fontTokens.bodySmall, lineHeight: 15, fontWeight: '900' },
   memberScroll: { flex: 1, minHeight: 0 },
   rows: { flexGrow: 1, justifyContent: 'space-between', gap: 5, paddingTop: 7, paddingBottom: 0 },
   mobileRows: { flexGrow: 0, justifyContent: 'flex-start', gap: 6 },
@@ -107,16 +109,16 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   rowHeading: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 6 },
   avatar: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  avatarText: { color: '#FFFFFF', fontSize: 8, fontWeight: '900' },
+  avatarText: { color: palette.white, fontSize: 8, fontWeight: '900' },
   nameBlock: { flex: 1, minWidth: 0, gap: 1 },
   name: { color: '#26364F', fontSize: 9, lineHeight: 12, fontWeight: '900' },
   countPill: { minWidth: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 7 },
   count: { fontSize: 9, fontWeight: '900' },
-  countDivider: { color: '#64748B', fontSize: 8, fontWeight: '700' },
+  countDivider: { color: palette.muted, fontSize: 8, fontWeight: '700' },
   activeCount: { color: '#53647D', fontSize: 8, fontWeight: '800' },
   percentagePill: { minWidth: 34, alignItems: 'center', paddingHorizontal: 5, paddingVertical: 4, borderRadius: 7 },
-  percentage: { color: '#FFFFFF', fontSize: 8, fontWeight: '900' },
-  track: { height: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: '#FFFFFF' },
+  percentage: { color: palette.white, fontSize: 8, fontWeight: '900' },
+  track: { height: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: palette.white },
   fill: { height: '100%', borderRadius: 3 },
   skeletonRow: { gap: 4 },
   skeleton: { height: 18, justifyContent: 'center' },

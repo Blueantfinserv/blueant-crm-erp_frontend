@@ -1,3 +1,4 @@
+import { palette, fontTokens } from '../../../theme/designTokens';
 import { StyleSheet } from 'react-native';
 import { theme } from '../../../theme/theme';
 
@@ -27,8 +28,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  bodyTitle: { color: theme.colors.text, fontSize: 14, lineHeight: 18, fontWeight: '900' },
-  bodyCount: { color: theme.colors.muted, fontSize: 10, fontWeight: '800' },
+  bodyTitle: { color: theme.colors.text, fontSize: fontTokens.bodyMedium, lineHeight: 18, fontWeight: '900' },
+  bodyCount: { color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '800' },
   // The web dark shell is color-inverted; black source text resolves to white
   // on that surface while the original light-mode token stays untouched.
   darkModeWhiteSource: { color: '#000000' },
@@ -50,8 +51,8 @@ export const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.surface,
   },
-  emptyTitle: { color: theme.colors.text, fontSize: 13, fontWeight: '900' },
-  emptyText: { color: theme.colors.muted, fontSize: 10, fontWeight: '600' },
+  emptyTitle: { color: theme.colors.text, fontSize: fontTokens.body, fontWeight: '900' },
+  emptyText: { color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '600' },
   headerCard: {
     width: '100%',
     paddingHorizontal: 2,
@@ -110,7 +111,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CBD9EE',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   secondaryActionText: {
     color: theme.colors.primary,
@@ -124,14 +125,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     borderRadius: 8,
     backgroundColor: theme.colors.primary,
-    shadowColor: '#2563EB',
+    shadowColor: palette.primary,
     shadowOpacity: 0.14,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
   primaryActionText: {
-    color: '#FFFFFF',
+    color: palette.white,
     fontSize: 9,
     fontWeight: '900',
   },
@@ -145,7 +146,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CBD9EE',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   refreshActionDisabled: { opacity: 0.62 },
   refreshActionText: { color: theme.colors.primary, fontSize: 9, fontWeight: '900' },
@@ -172,11 +173,11 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D8E1EC',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   searchContainerFocused: {
     borderColor: theme.colors.primary,
-    shadowColor: '#2563EB',
+    shadowColor: palette.primary,
     shadowOpacity: 0.1,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
@@ -201,7 +202,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 0,
     color: theme.colors.text,
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     fontWeight: '600',
     outlineStyle: 'solid',
     outlineWidth: 0,
@@ -226,7 +227,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D8E1EC',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   mobileStageTabs: {
     flex: 1,
@@ -247,7 +248,7 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
   },
   stageTabTextSelected: {
-    color: '#FFFFFF',
+    color: palette.white,
   },
   meetingStageRoot: {
     position: 'relative',
@@ -317,7 +318,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D8E1EC',
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   dropdownButtonOpen: {
     borderColor: theme.colors.primary,
@@ -355,7 +356,7 @@ export const styles = StyleSheet.create({
     borderRadius: 7,
   },
   selectedOption: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: palette.blueSoft,
   },
   optionText: {
     color: theme.colors.muted,

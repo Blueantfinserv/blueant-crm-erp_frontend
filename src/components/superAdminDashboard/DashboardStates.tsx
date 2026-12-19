@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { fontTokens } from '../../theme/designTokens';
+import { StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { Button as Pressable } from '../ui/Button';
 import { theme } from '../../theme/theme';
 
 type StateTone = 'leaderboard' | 'table' | 'team' | 'dashboard';
@@ -33,7 +35,7 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
     <View style={styles.errorCard}>
       <Text style={styles.errorTitle}>{title}</Text>
       <Text style={styles.errorDescription}>{description}</Text>
-      <Pressable onPress={onRetry} style={styles.retryButton}>
+      <Pressable preserveLayout onPress={onRetry} style={styles.retryButton}>
         <Text style={styles.retryText}>Retry</Text>
       </Pressable>
     </View>
@@ -123,12 +125,12 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
   emptyDescription: {
     color: theme.colors.muted,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   errorCard: {
@@ -141,17 +143,17 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
   errorDescription: {
     color: theme.colors.muted,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   retryText: {
     color: theme.colors.primary,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
   retryButton: {

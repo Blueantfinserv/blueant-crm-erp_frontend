@@ -1,3 +1,5 @@
+import { Surface } from '../ui/Surface';
+import { palette, fontTokens } from '../../theme/designTokens';
 import { useCallback, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../../theme/theme';
@@ -28,7 +30,7 @@ export function CurrentWeekPerformanceSection({ title, period, onPeriodChange, g
   const footer = buildCurrentWeekFooterSummary(sortedGroups);
 
   return (
-    <View style={styles.card} onLayout={onCardLayout}>
+    <Surface preserveLayout style={styles.card} onLayout={onCardLayout}>
       <View style={styles.header}>
         <View style={styles.headerTitleRow}>
           <View style={styles.icon}>
@@ -129,7 +131,7 @@ export function CurrentWeekPerformanceSection({ title, period, onPeriodChange, g
           </View>
         </View>
       </ScrollView>
-    </View>
+    </Surface>
   );
 }
 
@@ -371,12 +373,12 @@ const styles = StyleSheet.create({
   },
   iconText: {
     color: theme.colors.primary,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '900',
   },
   title: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   filters: {
@@ -386,7 +388,7 @@ const styles = StyleSheet.create({
   },
   filter: {
     color: theme.colors.muted,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     borderRadius: 999,
     paddingHorizontal: 12,
@@ -419,12 +421,12 @@ const styles = StyleSheet.create({
   },
   summaryColumnHeaderIcon: {
     color: '#F97316',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
   },
   summaryColumnHeaderText: {
-    color: '#64748B',
-    fontSize: 12,
+    color: palette.muted,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
     letterSpacing: 0.4,
     flexShrink: 0,
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     color: '#2459D5',
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
     letterSpacing: 0.3,
     lineHeight: 11,
@@ -495,15 +497,15 @@ const styles = StyleSheet.create({
   },
   rankText: {
     color: theme.colors.text,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
   },
   name: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   metricValue: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   metricGroupCell: {
@@ -515,7 +517,7 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
   },
   metricGroupValue: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
     lineHeight: 13,
     includeFontPadding: false,
@@ -523,7 +525,7 @@ const styles = StyleSheet.create({
   },
   metricGroupDivider: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     lineHeight: 12,
     includeFontPadding: false,
@@ -531,7 +533,7 @@ const styles = StyleSheet.create({
   },
   metricGroupTarget: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     lineHeight: 12,
     includeFontPadding: false,
@@ -539,7 +541,7 @@ const styles = StyleSheet.create({
   },
   metricGroupPending: {
     color: '#D98200',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
     lineHeight: 12,
     includeFontPadding: false,
@@ -556,7 +558,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   pointsText: {
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '900',
     lineHeight: 13,
   },
@@ -569,8 +571,8 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.16)',
   },
   vacancyText: {
-    color: '#FFFFFF',
-    fontSize: 12,
+    color: palette.white,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
     letterSpacing: 1,
   },
@@ -597,12 +599,12 @@ const styles = StyleSheet.create({
   },
   summaryRankText: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
   },
   summaryTeam: {
     color: '#6C2E12',
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '900',
     textTransform: 'uppercase',
     textAlign: 'center',
@@ -637,7 +639,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   summaryMetricValue: {
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
   },
   summaryMetricFull: {
@@ -663,13 +665,13 @@ const styles = StyleSheet.create({
   },
   footerLabel: {
     color: '#D98200',
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '900',
     letterSpacing: 0.8,
   },
   footerValue: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '900',
   },
   footerLeftGrid: {

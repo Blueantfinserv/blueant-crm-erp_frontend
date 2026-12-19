@@ -1,4 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Badge } from '../../components/ui/Badge';
+import { palette, fontTokens } from '../../theme/designTokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
 import { theme } from '../../theme/theme';
 import { LeadPriority, LeadRow, LeadStatus } from './leadData';
 
@@ -19,7 +22,7 @@ export function LeadFilterBar() {
           <Text style={styles.filterText}>{label}</Text>
         </View>
       ))}
-      <Pressable style={[styles.filterBox, styles.resetBox]}>
+      <Pressable preserveLayout style={[styles.filterBox, styles.resetBox]}>
         <Text style={styles.resetText}>Reset Filters</Text>
       </Pressable>
     </View>
@@ -29,9 +32,9 @@ export function LeadFilterBar() {
 export function LeadStatusBadge({ status }: { status: LeadStatus }) {
   const tone = getStatusTone(status);
   return (
-    <View style={[styles.statusBadge, tone.container]}>
+    <Badge preserveLayout style={[styles.statusBadge, tone.container]}>
       <Text style={[styles.statusText, tone.text]}>{status}</Text>
-    </View>
+    </Badge>
   );
 }
 
@@ -58,7 +61,7 @@ export function LeadTable({ rows, onLeadPress }: { rows: LeadRow[]; onLeadPress?
   return (
     <View style={styles.tableBody}>
       {rows.map((row) => (
-        <Pressable key={row.leadId} onPress={() => onLeadPress?.(row)} style={styles.row}>
+        <Pressable preserveLayout key={row.leadId} onPress={() => onLeadPress?.(row)} style={styles.row}>
           <Text style={styles.cell}>{row.leadId}</Text>
           <Text style={styles.cell}>{row.customerName}</Text>
           <Text style={styles.cell}>{row.company}</Text>
@@ -107,7 +110,7 @@ export function LoadingSkeleton() {
 
 function ActionIcon({ label, icon }: { label: string; icon: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.actionButton}>
+    <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={label} style={styles.actionButton}>
       <Text style={styles.actionIcon}>{icon}</Text>
     </Pressable>
   );
@@ -147,13 +150,13 @@ const styles = StyleSheet.create({
   },
   statsValue: {
     color: theme.colors.text,
-    fontSize: 28,
+    fontSize: fontTokens.display,
     fontWeight: '800',
     letterSpacing: -0.8,
   },
   statsTitle: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   filterBar: {
@@ -176,7 +179,7 @@ const styles = StyleSheet.create({
   },
   filterText: {
     color: theme.colors.subtle,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   resetBox: {
@@ -186,7 +189,7 @@ const styles = StyleSheet.create({
   },
   resetText: {
     color: theme.colors.primary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   statusBadge: {
@@ -196,7 +199,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   statusText: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   statusNew: { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
@@ -205,12 +208,12 @@ const styles = StyleSheet.create({
   statusProposal: { backgroundColor: 'rgba(245, 158, 11, 0.16)' },
   statusWon: { backgroundColor: 'rgba(16, 185, 129, 0.14)' },
   statusLost: { backgroundColor: 'rgba(239, 68, 68, 0.14)' },
-  statusNewText: { color: '#2563EB' },
+  statusNewText: { color: palette.primary },
   statusContactedText: { color: '#0EA5E9' },
   statusQualifiedText: { color: '#7C3AED' },
   statusProposalText: { color: '#D97706' },
   statusWonText: { color: '#059669' },
-  statusLostText: { color: '#DC2626' },
+  statusLostText: { color: palette.danger },
   priorityBadge: {
     alignSelf: 'flex-start',
     borderRadius: 999,
@@ -218,15 +221,15 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   priorityText: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   priorityHigh: { backgroundColor: 'rgba(239, 68, 68, 0.14)' },
   priorityMedium: { backgroundColor: 'rgba(245, 158, 11, 0.14)' },
   priorityLow: { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
-  priorityHighText: { color: '#DC2626' },
+  priorityHighText: { color: palette.danger },
   priorityMediumText: { color: '#D97706' },
-  priorityLowText: { color: '#2563EB' },
+  priorityLowText: { color: palette.primary },
   actionGroup: {
     flexDirection: 'row',
     gap: 8,
@@ -241,7 +244,7 @@ const styles = StyleSheet.create({
   },
   actionIcon: {
     color: theme.colors.primary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
   tableBody: {
@@ -260,7 +263,7 @@ const styles = StyleSheet.create({
   cell: {
     flex: 1,
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   actionsCell: {
@@ -275,13 +278,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptyDescription: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
     textAlign: 'center',
   },

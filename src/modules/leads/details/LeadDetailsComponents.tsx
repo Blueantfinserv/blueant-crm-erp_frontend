@@ -1,4 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Badge } from '../../../components/ui/Badge';
+import { Surface } from '../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../theme/designTokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { AuthButton } from '../../../components/AuthButton';
 import { theme } from '../../../theme/theme';
 import { LeadDocument, LeadInfo, LeadNote, FollowupItem, TimelineActivity } from './leadDetailsData';
@@ -19,7 +23,7 @@ export function LeadInfoCard({ lead }: { lead: LeadInfo }) {
   ];
 
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <SectionTitle title="Prospect Information" />
       <View style={styles.infoGrid}>
         {fields.map(([label, value]) => (
@@ -29,20 +33,20 @@ export function LeadInfoCard({ lead }: { lead: LeadInfo }) {
           </View>
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
 export function ActivityTimeline({ activities }: { activities: TimelineActivity[] }) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <SectionTitle title="Communication Timeline" />
       <View style={styles.timeline}>
         {activities.map((activity, index) => (
           <TimelineItem key={`${activity.title}-${index}`} activity={activity} isLast={index === activities.length - 1} />
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -67,7 +71,7 @@ export function TimelineItem({ activity, isLast }: { activity: TimelineActivity;
 
 export function NotesCard({ notes }: { notes: LeadNote[] }) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <SectionTitle title="Notes" />
       <View style={styles.notesList}>
         {notes.map((note, index) => (
@@ -80,13 +84,13 @@ export function NotesCard({ notes }: { notes: LeadNote[] }) {
           </View>
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
 export function FollowupCard({ followups }: { followups: FollowupItem[] }) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <SectionTitle title="Upcoming Follow-ups" />
       <View style={styles.followupList}>
         {followups.map((followup, index) => (
@@ -99,13 +103,13 @@ export function FollowupCard({ followups }: { followups: FollowupItem[] }) {
           </View>
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
 export function DocumentCard({ documents }: { documents: LeadDocument[] }) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <SectionTitle title="Documents" />
       <View style={styles.documentList}>
         {documents.map((document) => (
@@ -120,7 +124,7 @@ export function DocumentCard({ documents }: { documents: LeadDocument[] }) {
           </View>
         ))}
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -138,7 +142,7 @@ export function LeadHeader({
   onAddFollowup?: () => void;
 }) {
   return (
-    <View style={styles.headerCard}>
+    <Surface preserveLayout style={styles.headerCard}>
       <View style={styles.headerTextBlock}>
         <Text style={styles.title}>{name}</Text>
         <Text style={styles.subtitle}>{company}</Text>
@@ -151,11 +155,11 @@ export function LeadHeader({
         <AuthButton title="Edit Prospect" onPress={() => {}} variant="secondary" />
         <AuthButton title="Schedule Meeting" onPress={() => {}} />
         <AuthButton title="Add Follow-up" onPress={onAddFollowup ?? (() => {})} variant="secondary" />
-        <Pressable style={styles.moreButton}>
+        <Pressable preserveLayout style={styles.moreButton}>
           <Text style={styles.moreButtonText}>More</Text>
         </Pressable>
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -166,27 +170,27 @@ export function SectionTitle({ title }: { title: string }) {
 export function LeadStatusBadge({ status }: { status: LeadStatus }) {
   const tone = getStatusTone(status);
   return (
-    <View style={[styles.badge, tone.container]}>
+    <Badge preserveLayout style={[styles.badge, tone.container]}>
       <Text style={[styles.badgeText, tone.text]}>{status}</Text>
-    </View>
+    </Badge>
   );
 }
 
 export function PriorityBadge({ priority }: { priority: LeadPriority }) {
   const tone = getPriorityTone(priority);
   return (
-    <View style={[styles.badge, tone.container]}>
+    <Badge preserveLayout style={[styles.badge, tone.container]}>
       <Text style={[styles.badgeText, tone.text]}>{priority}</Text>
-    </View>
+    </Badge>
   );
 }
 
 function FollowupStatusBadge({ status }: { status: FollowupItem['status'] }) {
   const tone = getFollowupStatusTone(status);
   return (
-    <View style={[styles.badge, tone.container]}>
+    <Badge preserveLayout style={[styles.badge, tone.container]}>
       <Text style={[styles.badgeText, tone.text]}>{status}</Text>
-    </View>
+    </Badge>
   );
 }
 
@@ -263,11 +267,11 @@ const styles = StyleSheet.create({
   moreButtonText: {
     color: theme.colors.text,
     fontWeight: '800',
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
   },
   sectionTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
@@ -278,7 +282,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   statusNew: { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
@@ -287,22 +291,22 @@ const styles = StyleSheet.create({
   statusProposal: { backgroundColor: 'rgba(245, 158, 11, 0.16)' },
   statusWon: { backgroundColor: 'rgba(16, 185, 129, 0.14)' },
   statusLost: { backgroundColor: 'rgba(239, 68, 68, 0.14)' },
-  statusNewText: { color: '#2563EB' },
+  statusNewText: { color: palette.primary },
   statusContactedText: { color: '#0EA5E9' },
   statusQualifiedText: { color: '#7C3AED' },
   statusProposalText: { color: '#D97706' },
   statusWonText: { color: '#059669' },
-  statusLostText: { color: '#DC2626' },
+  statusLostText: { color: palette.danger },
   priorityHigh: { backgroundColor: 'rgba(239, 68, 68, 0.14)' },
   priorityMedium: { backgroundColor: 'rgba(245, 158, 11, 0.14)' },
   priorityLow: { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
-  priorityHighText: { color: '#DC2626' },
+  priorityHighText: { color: palette.danger },
   priorityMediumText: { color: '#D97706' },
-  priorityLowText: { color: '#2563EB' },
+  priorityLowText: { color: palette.primary },
   followupScheduled: { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
   followupPending: { backgroundColor: 'rgba(245, 158, 11, 0.16)' },
   followupCompleted: { backgroundColor: 'rgba(16, 185, 129, 0.14)' },
-  followupScheduledText: { color: '#2563EB' },
+  followupScheduledText: { color: palette.primary },
   followupPendingText: { color: '#D97706' },
   followupCompletedText: { color: '#059669' },
   infoGrid: {
@@ -320,14 +324,14 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   infoValue: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   timeline: {
@@ -351,7 +355,7 @@ const styles = StyleSheet.create({
   },
   timelineDotText: {
     color: theme.colors.primary,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
   timelineLine: {
@@ -372,20 +376,20 @@ const styles = StyleSheet.create({
   },
   timelineMeta: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
     marginTop: 2,
   },
   timelineDescription: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
     marginTop: 6,
     lineHeight: 20,
   },
   timelineBy: {
     color: theme.colors.primary,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     marginTop: 6,
   },
@@ -405,17 +409,17 @@ const styles = StyleSheet.create({
   },
   noteUser: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
   noteTime: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   noteContent: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
     lineHeight: 20,
   },
@@ -435,7 +439,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 120,
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   documentList: {
@@ -459,7 +463,7 @@ const styles = StyleSheet.create({
   },
   documentIconText: {
     color: theme.colors.primary,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '800',
   },
   documentMeta: {
@@ -468,12 +472,12 @@ const styles = StyleSheet.create({
   },
   documentName: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   documentDate: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
 });

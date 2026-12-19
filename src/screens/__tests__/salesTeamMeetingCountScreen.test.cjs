@@ -30,6 +30,7 @@ function harness({ records = meetings, loading = false, error = null, prospects 
       { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width }) },
     ),
     'react-native-paper': { Icon: 'Icon' },
+ 'src/components/CustomDateRangeFilter.tsx': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
     'src/screens/salesTeam/taskMapper.ts': {
       mapTeamProspectToSalesTask: (item, index) => ({ id: item.meetingCode, leadId: item.leadId, name: item.clientName, remarks: item.lastRemarks, index }),
     },
@@ -151,4 +152,32 @@ test('exact difference drilldown contains only leads with exactly N active verif
  const list=find(tree,'FlatList');
  assert.deepEqual(list.props.data.map(row=>row.meeting.leadId),[1]);
  assert.ok(containsText(list.props.renderItem({item:list.props.data[0],index:0}),'Exactly 1 meetings conducted'));
+});
+
+
+test('meeting frequency range filters the displayed meeting dates and Clear restores the complete bucket',()=>{
+ const h=harness({records:[meetings,meetings]});
+ const p={userId:81,meetingNumber:1,onBack(){},onOpenDetails(){}};
+ const findNode=(node,type)=>{if(!node||typeof node!=='object')return null;if(node.type===type)return node;for(const child of [node.props?.children].flat(Infinity)){const found=findNode(child,type);if(found)return found;}return null;};
+ findNode(h.render(p),'CustomDateRangeFilter').props.onChange({from:'2026-12-11',to:'2026-12-11'});
+ assert.deepEqual(findNode(h.render(p),'FlatList').props.data.map(row=>row.meeting.leadId),[2]);
+ findNode(h.render(p),'CustomDateRangeFilter').props.onChange(null);
+ assert.equal(findNode(h.render(p),'FlatList').props.data.length,2);
+});
+
+
+test('frequency search combines with the date window and both controls stay inside the existing header',()=>{
+ const records=[[{...meetings[0],mobileNumber:'9988776655'},meetings[1]]];
+ const h=harness({records});const p={userId:81,meetingNumber:1,onBack(){},onOpenDetails(){}};
+ let tree=h.render(p);const hero=tree.props.children[0];
+ assert.ok(find(hero,'TextInput'));assert.ok(find(hero,'CustomDateRangeFilter'));
+ find(tree,'TextInput').props.onChangeText(' first ');
+ assert.deepEqual(find(h.render(p),'FlatList').props.data.map(row=>row.meeting.leadId),[1]);
+ find(h.render(p),'CustomDateRangeFilter').props.onChange({from:'2026-12-11',to:'2026-12-11'});
+ assert.equal(find(h.render(p),'FlatList').props.data.length,0);
+ find(h.render(p),'CustomDateRangeFilter').props.onChange(null);
+ find(h.render(p),'TextInput').props.onChangeText('998877');
+ assert.equal(find(h.render(p),'FlatList').props.data.length,1);
+ find(h.render(p),'TextInput').props.onChangeText('M2');
+ assert.deepEqual(find(h.render(p),'FlatList').props.data.map(row=>row.meeting.leadId),[2]);
 });

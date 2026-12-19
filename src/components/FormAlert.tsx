@@ -1,3 +1,4 @@
+import { fontTokens } from '../theme/designTokens';
 import { StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme/theme';
 
@@ -34,7 +35,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: theme.colors.error,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
     lineHeight: 18,
   },

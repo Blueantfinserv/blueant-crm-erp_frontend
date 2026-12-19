@@ -1,3 +1,4 @@
+import { palette, fontTokens } from '../theme/designTokens';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 
@@ -22,11 +23,11 @@ export function AssignedLeadsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0, gap: 12, padding: 18, backgroundColor: '#F7F8FA' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, borderColor: '#DDE3EC', borderRadius: 11, backgroundColor: '#FFFFFF' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, borderColor: '#DDE3EC', borderRadius: 11, backgroundColor: palette.white },
   icon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#EEF3FF' },
-  title: { color: '#15213A', fontSize: 16, fontWeight: '900' },
+  title: { color: '#15213A', fontSize: fontTokens.bodyLarge, fontWeight: '900' },
   subtitle: { marginTop: 2, color: '#7C879A', fontSize: 9, fontWeight: '600' },
-  empty: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 7, padding: 24, borderWidth: 1, borderColor: '#DDE3EC', borderRadius: 11, backgroundColor: '#FFFFFF' },
-  emptyTitle: { color: '#263248', fontSize: 13, fontWeight: '900' },
+  empty: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 7, padding: 24, borderWidth: 1, borderColor: '#DDE3EC', borderRadius: 11, backgroundColor: palette.white },
+  emptyTitle: { color: '#263248', fontSize: fontTokens.body, fontWeight: '900' },
   emptyText: { maxWidth: 440, color: '#7C879A', textAlign: 'center', fontSize: 9, fontWeight: '600', lineHeight: 15 },
 });

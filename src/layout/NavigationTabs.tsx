@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../theme/designTokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { theme } from '../theme/theme';
 import type { TopTabItem } from './navigationTypes';
 
@@ -14,7 +16,7 @@ export function NavigationTabs({ activeTab, tabs, onTabPress }: Props) {
       {tabs.map((tab) => {
         const active = tab.key === activeTab;
         return (
-          <Pressable key={tab.key} onPress={() => onTabPress(tab)} style={[styles.item, active && styles.itemActive]}>
+          <Pressable preserveLayout key={tab.key} onPress={() => onTabPress(tab)} style={[styles.item, active && styles.itemActive]}>
             <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
           </Pressable>
         );
@@ -43,7 +45,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '700',
   },
   labelActive: {

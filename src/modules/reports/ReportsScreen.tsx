@@ -1,5 +1,7 @@
+import { fontTokens } from '../../theme/designTokens';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
 import { theme } from '../../theme/theme';
 import { ReportFiltersSection } from './components/ReportFiltersSection';
 import { ReportSidebarFilters } from './components/ReportSidebarFilters';
@@ -189,7 +191,7 @@ export function ReportsScreen({
       </View>
 
       <Modal visible={activeDropdown !== null} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={styles.dropdownOverlay} onPress={close}>
+        <Pressable preserveLayout style={styles.dropdownOverlay} onPress={close}>
           {dropdownAnchor && activeDropdown ? (
             <View
               style={[
@@ -205,7 +207,7 @@ export function ReportsScreen({
                 {getDropdownOptions(activeDropdown).map((option) => {
                   const selected = option === getDropdownSelected(activeDropdown);
                   return (
-                    <Pressable
+                    <Pressable preserveLayout
                       key={option}
                       style={[styles.dropdownItem, selected && styles.dropdownItemActive]}
                       onPress={() => handleDropdownSelect(activeDropdown, option)}
@@ -272,7 +274,7 @@ const styles = StyleSheet.create({
   },
   previewBadgeText: {
     color: theme.colors.primary,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '800',
   },
   previewBody: {
@@ -311,7 +313,7 @@ const styles = StyleSheet.create({
   },
   dropdownItemText: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   dropdownItemTextActive: {

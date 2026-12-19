@@ -1,5 +1,7 @@
+import { palette, fontTokens } from '../../theme/designTokens';
 import { FilterActiveOutline } from '../../components/FilterActiveOutline';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { LeadMeetingPerformanceSection } from '../../modules/salesManager/dashboard/components/LeadMeetingPerformanceSection';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
@@ -23,7 +25,7 @@ export function TeamProspectMeetingCount({ performance, prospects, prospectError
   return <View style={styles.container}>
     {showSkeleton ? <View style={styles.chartSkeleton}>
       <View style={styles.skeletonHeader}>
-        <View style={styles.skeletonIdentity}><Icon source="account-group-outline" size={22} color="#2563EB" /><Text numberOfLines={2} adjustsFontSizeToFit style={styles.skeletonTitle}>Total Prospect Meeting Count</Text></View>
+        <View style={styles.skeletonIdentity}><Icon source="account-group-outline" size={22} color={palette.primary} /><Text numberOfLines={2} adjustsFontSizeToFit style={styles.skeletonTitle}>Total Prospect Meeting Count</Text></View>
         <LoadingSkeleton accessibilityLabel="Loading total prospect meeting count" style={styles.skeletonBadge}><SkeletonBlock style={styles.skeletonBadgeBlock} /></LoadingSkeleton>
       </View>
       <View style={styles.skeletonBody}>
@@ -54,7 +56,7 @@ export function TeamProspectMeetingCount({ performance, prospects, prospectError
         if (listId === 'meeting-number-list' && selection?.meetingNumber) onOpenMeetingCount(selection.meetingNumber, selection.meetingCountMode);
       }}
     />}
-    {error ? <Pressable accessibilityRole="button" onPress={() => {
+    {error ? <Pressable preserveLayout accessibilityRole="button" onPress={() => {
       performance.retry();
       if (!prospects && prospectError) onRetryProspects();
     }} style={styles.retry}>
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
   chartSkeleton: { flex: 1, minHeight: 190, minWidth: 0 },
   skeletonHeader: { minHeight: 34, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   skeletonIdentity: { minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  skeletonTitle: { color: '#111827', fontSize: 12, lineHeight: 15, fontWeight: '900' },
+  skeletonTitle: { color: '#111827', fontSize: fontTokens.bodySmall, lineHeight: 15, fontWeight: '900' },
   skeletonBadge: { width: 148, height: 28, marginLeft: 'auto', padding: 6, borderWidth: 1, borderColor: '#D6E4FF', borderRadius: 16, backgroundColor: '#EFF5FF' },
   skeletonBadgeBlock: { width: '100%', height: '100%' },
   skeletonBody: { minWidth: 0, height: 130, flexDirection: 'row', alignItems: 'flex-start' },
@@ -82,7 +84,7 @@ const styles = StyleSheet.create({
   skeletonBarValue: { position: 'absolute', width: 20, height: 9 },
   skeletonBar: { width: '52%', maxWidth: 28, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
   skeletonXAxis: { minHeight: 20, marginLeft: 26, flexDirection: 'row', justifyContent: 'space-around' },
-  skeletonXLabel: { flex: 1, color: '#64748B', fontSize: 9, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
+  skeletonXLabel: { flex: 1, color: palette.muted, fontSize: 9, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
   retry: { alignSelf: 'flex-end', paddingHorizontal: 10, paddingVertical: 6 },
-  retryText: { color: '#2563EB', fontWeight: '700', fontSize: 12 },
+  retryText: { color: palette.primary, fontWeight: '700', fontSize: fontTokens.bodySmall },
 });

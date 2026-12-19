@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,7 +19,7 @@ const deps = {
   './businessGenerated': business,
 };
 const api = {};
-new Function('exports', 'require', compile('BusinessGeneratedListScreen.tsx'))(api, name => { assert.ok(deps[name], name); return deps[name]; });
+new Function('exports', 'require', compile('BusinessGeneratedListScreen.tsx'))(api, withUiModules(name => { assert.ok(deps[name], name); return deps[name]; }));
 const nodes = node => Array.isArray(node) ? node.flatMap(nodes) : node && typeof node === 'object' ? [node, ...nodes(node.props?.children)] : [];
 test('custom dates filter the loaded entries inclusively, and Back exits the page', () => {
   const rows = ['2026-12-01', '2026-12-02', '2026-12-03'].map((date, i) => ({ id: String(i), client: 'Client', date, category: 'sip', amount: 100, meetingCode: String(i) }));

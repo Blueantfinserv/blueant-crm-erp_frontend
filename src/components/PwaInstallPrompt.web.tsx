@@ -1,5 +1,8 @@
+import { Surface } from './ui/Surface';
+import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from './ui/Button';
 import { theme } from '../theme/theme';
 import { PWA_ICON_REVISION } from '../generated/pwaIconRevision';
 
@@ -88,7 +91,7 @@ const ensurePwaDocumentMetadata = () => {
   manifest.href = publicUrl(`manifest.webmanifest?v=${PWA_ICON_REVISION}`);
 
   const metaValues = [
-    ['theme-color', '#2563EB'],
+    ['theme-color', palette.primary],
     ['apple-mobile-web-app-capable', 'yes'],
     ['apple-mobile-web-app-status-bar-style', 'default'],
     ['apple-mobile-web-app-title', 'BlueAnt ERP'],
@@ -189,7 +192,7 @@ export function PwaInstallPrompt() {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={dismiss}>
       <View style={styles.backdrop} accessibilityViewIsModal>
-        <View style={styles.card}>
+        <Surface preserveLayout style={styles.card}>
           <View style={styles.iconWrap}>
             <Text style={styles.icon}>BA</Text>
           </View>
@@ -207,20 +210,20 @@ export function PwaInstallPrompt() {
             </View>
           ) : null}
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={dismiss} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+            <Pressable preserveLayout accessibilityRole="button" onPress={dismiss} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
               <Text style={styles.secondaryText}>Not Now</Text>
             </Pressable>
             {iosInstructions ? (
-              <Pressable accessibilityRole="button" onPress={dismiss} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+              <Pressable preserveLayout accessibilityRole="button" onPress={dismiss} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
                 <Text style={styles.primaryText}>Got It</Text>
               </Pressable>
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => void install()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+              <Pressable preserveLayout accessibilityRole="button" onPress={() => void install()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
                 <Text style={styles.primaryText}>Install</Text>
               </Pressable>
             )}
           </View>
-        </View>
+        </Surface>
       </View>
     </Modal>
   );
@@ -255,20 +258,20 @@ const styles = StyleSheet.create({
   },
   icon: {
     color: theme.colors.primary,
-    fontSize: 16,
+    fontSize: fontTokens.bodyLarge,
     fontWeight: '900',
   },
   title: {
     marginTop: 14,
     color: theme.colors.text,
-    fontSize: 20,
+    fontSize: fontTokens.headingLarge,
     fontWeight: '900',
     textAlign: 'center',
   },
   message: {
     marginTop: 8,
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     lineHeight: 19,
     fontWeight: '600',
     textAlign: 'center',
@@ -283,7 +286,7 @@ const styles = StyleSheet.create({
   },
   instructionStep: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     lineHeight: 17,
     fontWeight: '700',
   },
@@ -301,7 +304,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#C9D7EB',
     borderRadius: 11,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
   },
   primaryButton: {
     minHeight: 44,
@@ -313,12 +316,12 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   primaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: palette.white,
+    fontSize: fontTokens.body,
     fontWeight: '900',
   },
   pressed: {

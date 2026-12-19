@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ function harness(loadOptions, answer = 'YES', workspace = false) {
     useEffect(callback, deps) { const i = cursor++; if (!slots[i] || deps.some((value, index) => value !== slots[i].deps[index])) { slots[i]?.cleanup?.(); effects.push(() => { slots[i] = { deps, cleanup: callback() }; }); } },
   };
   const constants = {};
-  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(() => ({}), constants);
+  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(withUiModules(() => ({})), constants);
   const styles = new Proxy({}, { get: () => ({}) });
   const imports = name => {
     if (name === 'react') return react;
@@ -28,7 +29,7 @@ function harness(loadOptions, answer = 'YES', workspace = false) {
     return new Proxy({}, { get: (_, key) => String(key) });
   };
   const exported = {};
-  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/VerificationForms.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText)(imports, exported);
+  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/VerificationForms.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText)(withUiModules(imports), exported);
   function render() { cursor = 0; effects = []; const tree = exported.ClientVerificationFields({ meeting: {}, form, setForm: update => { form = update(form); }, submitError: null, submitting: false, onSubmit() {}, ...(workspace ? { onClose() {} } : {}) }); effects.forEach(effect => effect()); return tree; }
   function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Array.isArray(tree)) return tree.flatMap(nodes); return [tree, ...nodes(tree.props?.children)]; }
   function text(tree) { if (tree == null || typeof tree === 'boolean') return ''; if (typeof tree !== 'object') return String(tree); return Array.isArray(tree) ? tree.map(text).join('') : text(tree.props?.children); }

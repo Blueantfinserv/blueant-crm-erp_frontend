@@ -1,5 +1,8 @@
+import { Badge } from './ui/Badge';
+import { palette, fontTokens } from '../theme/designTokens';
 import { forwardRef } from 'react';
-import { StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { StyleSheet, Text, TextInputProps, View, ViewStyle } from 'react-native';
+import { Input as TextInput } from './ui/Input';
 import { theme } from '../theme/theme';
 import { ValidationMessage } from './ValidationMessage';
 
@@ -16,13 +19,13 @@ export const AuthInput = forwardRef<TextInput, Props>(function AuthInput({ label
     <View style={[styles.block, compact && styles.compactBlock, containerStyle]}>
       <View style={[styles.labelRow, compact && styles.compactLabelRow]}>
         {labelBadge ? (
-          <View style={styles.badge}>
+          <Badge preserveLayout style={styles.badge}>
             <Text style={styles.badgeText}>{labelBadge}</Text>
-          </View>
+          </Badge>
         ) : null}
         <Text style={styles.label}>{label}</Text>
       </View>
-      <TextInput
+      <TextInput preserveLayout
         ref={ref}
         placeholderTextColor={theme.colors.subtle}
         style={[styles.input, compact && styles.compactInput, error && styles.inputError, style]}
@@ -50,10 +53,10 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: theme.colors.primary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '800',
   },
-  label: { fontSize: 14, fontWeight: '700', color: theme.colors.secondary },
+  label: { fontSize: fontTokens.bodyMedium, fontWeight: '700', color: theme.colors.secondary },
   input: {
     minHeight: 40,
     borderRadius: 16,
@@ -63,12 +66,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     fontSize: 15,
     color: theme.colors.text,
-    shadowColor: '#0F172A',
+    shadowColor: palette.text,
     shadowOpacity: 0.05,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 1,
   },
-  compactInput: { minHeight: 36, borderRadius: 14, paddingHorizontal: 14, fontSize: 14 },
+  compactInput: { minHeight: 36, borderRadius: 14, paddingHorizontal: 14, fontSize: fontTokens.bodyMedium },
   inputError: { borderColor: theme.colors.error },
 });

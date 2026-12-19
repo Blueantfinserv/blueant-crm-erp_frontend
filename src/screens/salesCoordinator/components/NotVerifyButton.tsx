@@ -1,6 +1,9 @@
+import { palette, fontTokens } from '../../../theme/designTokens';
 import { VerificationActionButton } from './VerificationActionButton';
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 
 export function NotVerifyButton({ onReject, disabled, compact = false }: { onReject?: (reason: string) => Promise<void>; disabled: boolean; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -17,19 +20,19 @@ export function NotVerifyButton({ onReject, disabled, compact = false }: { onRej
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to reject verification. Please retry.'); }
     finally { setBusy(false); }
   };
-  const button = { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: '#FDA4AF', backgroundColor: '#FFF1F2' };
+  const button = { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: '#FDA4AF', backgroundColor: palette.dangerSoft };
   return <>
-    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }]}><Text numberOfLines={1} style={{ color: '#BE123C', fontWeight: '700', fontSize: compact ? 13 : undefined }}>Not Verify</Text></VerificationActionButton>
+    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }]}><Text numberOfLines={1} style={{ color: palette.dangerStrong, fontWeight: '700', fontSize: compact ? 13 : undefined }}>Not Verify</Text></VerificationActionButton>
     <Modal transparent visible={open} animationType="fade" onRequestClose={close}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.5)' }}>
-        <View style={{ width: '100%', maxWidth: 460, padding: 22, borderRadius: 18, backgroundColor: '#FFFFFF', gap: 14 }}>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: '#172B50' }}>Not Verify</Text>
+        <View style={{ width: '100%', maxWidth: 460, padding: 22, borderRadius: 18, backgroundColor: palette.white, gap: 14 }}>
+          <Text style={{ fontSize: fontTokens.headingLarge, fontWeight: '800', color: '#172B50' }}>Not Verify</Text>
           <Text style={{ color: '#475569' }}>Enter the reason for rejecting this meeting verification.</Text>
-          <TextInput accessibilityLabel="Rejection reason" placeholder="Reason (required)" value={reason} onChangeText={setReason} editable={!busy} multiline style={{ minHeight: 100, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 12, color: '#172B50', textAlignVertical: 'top' }} />
-          {error ? <Text accessibilityRole="alert" style={{ color: '#BE123C' }}>{error}</Text> : null}
+          <TextInput preserveLayout accessibilityLabel="Rejection reason" placeholder="Reason (required)" value={reason} onChangeText={setReason} editable={!busy} multiline style={{ minHeight: 100, borderWidth: 1, borderColor: palette.borderStrong, borderRadius: 10, padding: 12, color: '#172B50', textAlignVertical: 'top' }} />
+          {error ? <Text accessibilityRole="alert" style={{ color: palette.dangerStrong }}>{error}</Text> : null}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={close} style={{ padding: 12 }}><Text style={{ color: '#475569' }}>Cancel</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={busy || disabled} onPress={() => void submit()} style={[button, { opacity: busy ? 0.5 : 1 }]}><Text style={{ color: '#BE123C', fontWeight: '700' }}>{busy ? 'Submitting...' : 'Not Verify'}</Text></Pressable>
+            <Pressable preserveLayout accessibilityRole="button" disabled={busy} onPress={close} style={{ padding: 12 }}><Text style={{ color: '#475569' }}>Cancel</Text></Pressable>
+            <Pressable preserveLayout accessibilityRole="button" disabled={busy || disabled} onPress={() => void submit()} style={[button, { opacity: busy ? 0.5 : 1 }]}><Text style={{ color: palette.dangerStrong, fontWeight: '700' }}>{busy ? 'Submitting...' : 'Not Verify'}</Text></Pressable>
           </View>
         </View>
       </View>

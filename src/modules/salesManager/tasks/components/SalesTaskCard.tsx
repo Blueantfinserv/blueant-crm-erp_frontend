@@ -1,5 +1,7 @@
+import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo } from 'react';
-import { GestureResponderEvent, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureResponderEvent, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../../theme/theme';
 import { SalesTask } from '../types/tasks';
@@ -17,13 +19,13 @@ type Props = {
 const prospectTones = {
   Pending: { accent: '#C2410C', soft: '#FFF0E8', border: '#FDBA9A' },
   Today: { accent: '#EA580C', soft: '#FFF7ED', border: '#FED7AA' },
-  'Future 3 Days': { accent: '#D97706', soft: '#FFFBEB', border: '#FDE68A' },
-  Later: { accent: '#D97706', soft: '#FFFBEB', border: '#FDE68A' },
-  Unscheduled: { accent: '#B45309', soft: '#FFF8E8', border: '#FDE4A8' },
+  'Future 3 Days': { accent: '#D97706', soft: palette.warningSoft, border: '#FDE68A' },
+  Later: { accent: '#D97706', soft: palette.warningSoft, border: '#FDE68A' },
+  Unscheduled: { accent: palette.warning, soft: '#FFF8E8', border: '#FDE4A8' },
 } as const;
 
 export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo }: Props) {
-  const tone = task.taskKind === 'CLIENT' ? { accent: '#0F766E', soft: '#ECFDF5', border: '#5EEAD4' } : prospectTones[task.schedule];
+  const tone = task.taskKind === 'CLIENT' ? { accent: palette.teal, soft: palette.successSoft, border: '#5EEAD4' } : prospectTones[task.schedule];
   const isRemovedLead = task.taskKind === 'LEAD'
     && (task.leadStatus === 'REMOVED' || task.leadStatus === 'NOT_INTERESTED');
   const isVerificationPending = task.verificationPending === true || (task.taskKind === 'CLIENT' && !!task.historyLoadState);
@@ -42,7 +44,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
   };
 
   return (
-    <Pressable
+    <Pressable preserveLayout
       accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
       focusable={Platform.OS !== 'web'}
       accessibilityLabel={Platform.OS === 'web' ? undefined : `Open details for ${task.name}, ${task.taskLabel}`}
@@ -57,7 +59,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
         <View style={styles.identity}>
           <View style={[styles.kindMarker, task.taskKind === 'CLIENT' && styles.clientKindMarker]}><Text style={[styles.kindMarkerText, task.taskKind === 'CLIENT' && styles.clientKindMarkerText]}>{task.taskKind === 'CLIENT' ? 'C' : 'P'}</Text></View>
           {Platform.OS === 'web' ? (
-            <Pressable
+            <Pressable preserveLayout
               accessibilityRole="button"
               accessibilityLabel={`Open details for ${task.name}, ${task.taskLabel}`}
               onPress={(event) => {
@@ -71,7 +73,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
           ) : <Text numberOfLines={1} style={styles.name}>{task.name}</Text>}
           <View style={styles.contactActions}>
             {task.hasLocationPin ? (
-              <Pressable
+              <Pressable preserveLayout
                 accessibilityRole="link"
                 accessibilityLabel={`Open captured meeting location for ${task.name} in Google Maps`}
                 hitSlop={6}
@@ -85,7 +87,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
                 <Icon source="map-marker" size={15} color={tone.accent} />
               </Pressable>
             ) : null}
-            <Pressable
+            <Pressable preserveLayout
               accessibilityRole="link"
               accessibilityLabel={`Open WhatsApp chat with ${task.name}`}
               hitSlop={6}
@@ -96,9 +98,9 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
                 pressed && styles.contactButtonPressed,
               ]}
             >
-              <Icon source="whatsapp" size={15} color="#16A34A" />
+              <Icon source="whatsapp" size={15} color={palette.success} />
             </Pressable>
-            <Pressable
+            <Pressable preserveLayout
               accessibilityRole="link"
               accessibilityLabel={`Call ${task.name}`}
               hitSlop={6}
@@ -109,7 +111,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
                 pressed && styles.contactButtonPressed,
               ]}
             >
-              <Icon source="phone" size={14} color="#2563EB" />
+              <Icon source="phone" size={14} color={palette.primary} />
             </Pressable>
           </View>
         </View>
@@ -138,7 +140,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
 
       {isVerificationPending ? (
         <View style={styles.verificationPendingBadge}>
-          <Icon source="clock-alert-outline" size={12} color="#B45309" />
+          <Icon source="clock-alert-outline" size={12} color={palette.warning} />
           <Text style={styles.verificationPendingText}>{task.historyLoadState === 'loading' ? 'Checking verification...' : task.historyLoadState === 'error' ? 'History refresh failed' : 'Verification Pending'}</Text>
         </View>
       ) : null}
@@ -169,7 +171,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
             <Text style={styles.assignedTo}>{assignedTo || '—'}</Text>
           </View>
         ) : !isRemovedLead ? (
-          <Pressable
+          <Pressable preserveLayout
             accessibilityRole="button"
             accessibilityLabel={`Update meeting for ${task.name}`}
             accessibilityState={{ disabled: isVerificationPending }}
@@ -186,7 +188,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
               pressed && styles.contactButtonPressed,
             ]}
           >
-            <Icon source="calendar-edit" size={12} color="#FFFFFF" />
+            <Icon source="calendar-edit" size={12} color={palette.white} />
             <Text style={styles.updateMeetingText}>Update Meeting</Text>
           </Pressable>
         ) : null}
@@ -219,11 +221,11 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   kindMarker: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFF0E8' },
-  clientKindMarker: { backgroundColor: '#ECFDF5' },
-  kindMarkerText: { color: '#C2410C', fontSize: 11, fontWeight: '900' },
-  clientKindMarkerText: { color: '#0F766E' },
+  clientKindMarker: { backgroundColor: palette.successSoft },
+  kindMarkerText: { color: '#C2410C', fontSize: fontTokens.small, fontWeight: '900' },
+  clientKindMarkerText: { color: palette.teal },
   nameAction: { minWidth: 0, flex: 1 },
-  name: { minWidth: 0, flex: 1, color: theme.colors.text, fontSize: 13, lineHeight: 18, fontWeight: '900' },
+  name: { minWidth: 0, flex: 1, color: theme.colors.text, fontSize: fontTokens.body, lineHeight: 18, fontWeight: '900' },
   contactActions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   contactButton: {
     width: 25,
@@ -243,7 +245,7 @@ const styles = StyleSheet.create({
   },
   callButton: {
     borderColor: '#BFDBFE',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: palette.blueSoft,
   },
   contactButtonPressed: {
     opacity: 0.6,
@@ -255,9 +257,9 @@ const styles = StyleSheet.create({
   highlightedStageText: { fontSize: 9, lineHeight: 12, letterSpacing: 0.25, textTransform: 'uppercase' },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   assignedBlock: { flex: 1, minWidth: 0, gap: 3 },
-  assignedTo: { color: theme.colors.text, fontSize: 10, lineHeight: 14, fontWeight: '700' },
+  assignedTo: { color: theme.colors.text, fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '700' },
   locationCopy: { minWidth: 0, flex: 1 },
-  location: { minWidth: 0, flex: 1, color: theme.colors.muted, fontSize: 10, fontWeight: '700' },
+  location: { minWidth: 0, flex: 1, color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '700' },
   clientMeetingSummary: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 999, backgroundColor: '#F0FDFA' },
   clientMeetingSummaryText: { fontSize: 8, lineHeight: 10, fontWeight: '900' },
   verificationPendingBadge: {
@@ -272,7 +274,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FCD9A3',
   },
-  verificationPendingText: { color: '#B45309', fontSize: 8, lineHeight: 10, fontWeight: '900' },
+  verificationPendingText: { color: palette.warning, fontSize: 8, lineHeight: 10, fontWeight: '900' },
   remarks: {
     minHeight: 30,
     justifyContent: 'center',
@@ -316,7 +318,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     borderWidth: 1,
     borderRadius: 7,
-    shadowColor: '#0F172A',
+    shadowColor: palette.text,
     shadowOpacity: 0.12,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 2 },
@@ -324,7 +326,7 @@ const styles = StyleSheet.create({
   },
   updateMeetingButtonDisabled: { opacity: 0.5 },
   updateMeetingText: {
-    color: '#FFFFFF',
+    color: palette.white,
     fontSize: 8,
     lineHeight: 10,
     fontWeight: '900',

@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../../../testUtils/uiTestModules.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -8,7 +9,7 @@ class FakeAnimatedValue{constructor(initial){this.initial=initial}setValue(){}in
 const element=(type,props)=>typeof type==='function'?type(props):({type,props});
 const dependencies={react:{createElement:(type,props,...children)=>element(type,{...props,children:children.length===1?children[0]:children}),memo:component=>component,useId:()=>String(++id),useState:initial=>initial===0?[chartWidth,value=>{chartWidth=value}]:[hoveredStatus,value=>{hoveredStatus=typeof value==='function'?value(hoveredStatus):value;}],useRef:initial=>({current:initial}),useEffect:effect=>animationEffects.push(effect)},'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'Fragment'},'react-native':{Animated:{Value:FakeAnimatedValue,View:'AnimatedView',timing:(_value,config)=>{animationConfigs.push(config);return{start(){},stop(){}}}},Easing:{out:easing=>easing,cubic:'cubic'},Pressable:'Pressable',ScrollView:'ScrollView',View:'View',Text:'Text',StyleSheet:{create:styles=>styles},useWindowDimensions:()=>({width})},'react-native-paper':{Icon:'Icon'},'react-native-svg':{__esModule:true,default:'Svg',Circle:'Circle',Defs:'Defs',LinearGradient:'LinearGradient',Path:'Path',Stop:'Stop'}};
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-const exported={};new Function('require','exports',output)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},exported);
+const exported={};new Function('require','exports',output)(withUiModules(name=>{assert.ok(name in dependencies,name);return dependencies[name];}),exported);
 const trend={points:[{month:'2026-08',label:"Aug '26",count:1},{month:'2026-09',label:"Sep '26",count:2},{month:'2026-10',label:"Oct '26",count:2},{month:'2026-11',label:"Nov '26",count:3}],growth:100};
 const model={status:{total:4,twice:1,once:1,notMet:1,visitedNotMet:1},clients:trend,meetings:trend};
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}

@@ -1,3 +1,4 @@
+import { fontTokens } from '../../../../theme/designTokens';
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { theme } from '../../../../theme/theme';
@@ -44,7 +45,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     lineHeight: 18,
     fontWeight: '900',
     letterSpacing: -0.1,

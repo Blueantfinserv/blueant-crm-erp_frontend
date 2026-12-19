@@ -1,5 +1,9 @@
+import { fontTokens } from '../../../theme/designTokens';
+import { Surface } from '../../../components/ui/Surface';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
+import { Input as TextInput } from '../../../components/ui/Input';
 import { AuthButton } from '../../../components/AuthButton';
 import { AuthInput } from '../../../components/AuthInput';
 import { theme } from '../../../theme/theme';
@@ -110,7 +114,7 @@ export function AddFollowupScreen({
 
 export function LeadSummaryCard() {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <Text style={styles.sectionTitle}>Prospect Summary</Text>
       <View style={styles.summaryGrid}>
         <SummaryField label="Prospect Name" value={leadInfo.customerName} />
@@ -119,7 +123,7 @@ export function LeadSummaryCard() {
         <SummaryField label="Assigned Sales Manager" value={leadInfo.assignedSalesManager} />
         <SummaryField label="Current Prospect Status" status={leadInfo.leadStatus} />
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -135,7 +139,7 @@ export function FollowupForm({
   onTouch: (field: 'type' | 'date' | 'time') => void;
 }) {
   return (
-    <View style={styles.card}>
+    <Surface preserveLayout style={styles.card}>
       <Text style={styles.sectionTitle}>Follow-up Form</Text>
       <View style={styles.formGrid}>
         <FollowupTypeSelector
@@ -164,7 +168,7 @@ export function FollowupForm({
         <ReminderSelector value={value.reminder} onSelect={(reminder) => onChange({ ...value, reminder })} />
         <NotesField value={value.notes} onChangeText={(notes) => onChange({ ...value, notes })} />
       </View>
-    </View>
+    </Surface>
   );
 }
 
@@ -183,7 +187,7 @@ export function FollowupTypeSelector({
       <Text style={styles.label}>Follow-up Type</Text>
       <View style={styles.optionRow}>
         {options.map((option) => (
-          <Pressable key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
+          <Pressable preserveLayout key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
             <Text style={[styles.optionText, value === option && styles.optionTextActive]}>{option}</Text>
           </Pressable>
         ))}
@@ -230,7 +234,7 @@ export function PrioritySelector({ value, onSelect }: { value: string; onSelect:
   return (
     <SelectorField label="Priority">
       {options.map((option) => (
-        <Pressable key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
+        <Pressable preserveLayout key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
           <Text style={[styles.optionText, value === option && styles.optionTextActive]}>{option}</Text>
         </Pressable>
       ))}
@@ -243,7 +247,7 @@ export function ReminderSelector({ value, onSelect }: { value: string; onSelect:
   return (
     <SelectorField label="Reminder">
       {options.map((option) => (
-        <Pressable key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
+        <Pressable preserveLayout key={option} onPress={() => onSelect(option)} style={[styles.optionChip, value === option && styles.optionChipActive]}>
           <Text style={[styles.optionText, value === option && styles.optionTextActive]}>{option}</Text>
         </Pressable>
       ))}
@@ -255,7 +259,7 @@ export function NotesField({ value, onChangeText }: { value: string; onChangeTex
   return (
     <View style={[styles.fieldBlock, styles.notesBlock]}>
       <Text style={styles.label}>Notes</Text>
-      <TextInput
+      <TextInput preserveLayout
         value={value}
         onChangeText={onChangeText}
         placeholder="Add call objectives, meeting notes or next actions..."
@@ -330,7 +334,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   successBox: {
@@ -342,7 +346,7 @@ const styles = StyleSheet.create({
   },
   successText: {
     color: '#059669',
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   card: {
@@ -354,7 +358,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   summaryGrid: {
@@ -372,7 +376,7 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
@@ -389,7 +393,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: theme.colors.secondary,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
   optionRow: {
@@ -411,7 +415,7 @@ const styles = StyleSheet.create({
   },
   optionText: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '700',
   },
   optionTextActive: {
@@ -419,7 +423,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: theme.colors.error,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '600',
   },
   notesBlock: {

@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), ts = require('typescript');
@@ -18,7 +19,7 @@ function renderAssignedFilter(openFilter, query = '', { verified = true, records
     return {};
   };
   const component = {};
-  new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, imports);
+  new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, withUiModules(imports));
   const tree = component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange() {} });
   const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : Array.isArray(node) ? node.map(text).join('') : text(node.props?.children);
   return text(tree);
@@ -99,11 +100,11 @@ test('SC filter includes displayed SCs whose historical backend role is RM, with
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(constants);
   const utils = {}, filters = {}, data = {};
   const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorUtils.ts'))(utils, () => constants);
-  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorFilters.ts'))(filters, () => utils);
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorUtils.ts'))(utils, withUiModules(() => constants));
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorFilters.ts'))(filters, withUiModules(() => utils));
   const answers = {};
   new Function('exports', compile('src/screens/salesCoordinator/clientVerificationAnswers.ts'))(answers);
-  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorData.ts'))(data, name => name.endsWith('/coordinatorUtils') ? utils : name.endsWith('/clientVerificationAnswers') ? answers : { clientMeetingApi: {} });
+  new Function('exports', 'require', compile('src/screens/salesCoordinator/coordinatorData.ts'))(data, withUiModules(name => name.endsWith('/coordinatorUtils') ? utils : name.endsWith('/clientVerificationAnswers') ? answers : { clientMeetingApi: {} }));
   const entries = [
     ['Monika Soni', 'RM', 'MS1202'], ['Divya Gupta', 'RM', 'DG1906'], ['Rahul Kumar', 'RM', 'RK'], ['Atul', 'SM', 'AK'],
   ].map(([name, role, code], index) => ({ meetingCode: 'M' + index, clientCode: 'C' + index, clientId: index,

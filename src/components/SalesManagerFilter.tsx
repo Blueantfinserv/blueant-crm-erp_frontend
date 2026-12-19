@@ -1,5 +1,9 @@
+import { fontTokens } from '../theme/designTokens';
+import { Surface } from './ui/Surface';
+import { DropdownTrigger, DropdownOption } from './ui/DropdownControls';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button as Pressable } from './ui/Button';
 import { Icon } from 'react-native-paper';
 import type { SalesHierarchyMember } from '../api/meeting';
 
@@ -15,21 +19,21 @@ export function SalesManagerFilter({ members, value, onChange, allLabel = 'All S
     setPosition({ top: Math.max(12, Math.min(y + h + 6, height - 330)), left: Math.max(12, Math.min(x, width - popupWidth - 12)), width: popupWidth });
   });
   return <View ref={anchor} collapsable={false} style={styles.anchor}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Filter by sales manager" accessibilityState={{ expanded: !!position }} onPress={open} style={[styles.trigger, !!value && styles.activeTrigger]}>
+    <DropdownTrigger preserveLayout accessibilityRole="button" accessibilityLabel="Filter by sales manager" accessibilityState={{ expanded: !!position }} onPress={open} style={[styles.trigger, !!value && styles.activeTrigger]}>
       <Icon source="account-filter-outline" size={18} color="#15944A" /><Text numberOfLines={1} style={styles.label}>{selected?.employeeName || selected?.employeeCode || allLabel}</Text><Icon source={position ? 'chevron-up' : 'chevron-down'} size={19} color="#58718D" />
-    </Pressable>
+    </DropdownTrigger>
     <Modal transparent visible={!!position} animationType="none" onRequestClose={close}>
       <View style={styles.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close sales manager filter" style={StyleSheet.absoluteFill} onPress={close} />
-        {position ? <View accessibilityViewIsModal style={[styles.menu, position, { maxHeight: Math.min(310, height - 24) }]}>
+        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close sales manager filter" style={StyleSheet.absoluteFill} onPress={close} />
+        {position ? <Surface preserveLayout accessibilityViewIsModal style={[styles.menu, position, { maxHeight: Math.min(310, height - 24) }]}>
           <Text style={styles.heading}>Sales Manager</Text>
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>
-            {options.map(option => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === value }} onPress={() => { onChange(option.id); close(); }} style={[styles.option, option.id === value && styles.selected]}>
+            {options.map(option => <DropdownOption preserveLayout key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === value }} onPress={() => { onChange(option.id); close(); }} style={[styles.option, option.id === value && styles.selected]}>
               <Text style={[styles.optionText, option.id === value && styles.selectedText]}>{option.label}</Text>{option.id === value ? <Icon source="check" size={18} color="#15944A" /> : null}
-            </Pressable>)}
+            </DropdownOption>)}
             {!options.length ? <Text style={styles.empty}>No sales managers found</Text> : null}
           </ScrollView>
-        </View> : null}
+        </Surface> : null}
       </View>
     </Modal>
   </View>;
@@ -37,10 +41,10 @@ export function SalesManagerFilter({ members, value, onChange, allLabel = 'All S
 const styles = StyleSheet.create({
   anchor: { width: '100%' }, overlay: { flex: 1 },
   trigger: { height: 34, paddingHorizontal: 10, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FFF', borderRadius: 10, borderWidth: 1, borderColor: '#D8E3F2' }, activeTrigger: { borderColor: '#86D5A4', backgroundColor: '#F4FCF7' },
-  label: { flex: 1, color: '#203654', fontSize: 13, fontWeight: '600' },
+  label: { flex: 1, color: '#203654', fontSize: fontTokens.body, fontWeight: '600' },
   menu: { position: 'absolute', padding: 8, borderWidth: 1, borderColor: '#DDE8E1', borderRadius: 14, backgroundColor: '#FFF', boxShadow: '0 8px 30px rgba(20,45,35,0.16)' },
-  heading: { paddingHorizontal: 8, paddingVertical: 6, color: '#65788C', fontSize: 11, fontWeight: '700' },
+  heading: { paddingHorizontal: 8, paddingVertical: 6, color: '#65788C', fontSize: fontTokens.small, fontWeight: '700' },
   options: { flexShrink: 1 },
   option: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: 8, marginBottom: 2 }, selected: { backgroundColor: '#EAF8EF' },
-  optionText: { flex: 1, fontSize: 13, color: '#34465B' }, selectedText: { color: '#128341', fontWeight: '700' }, empty: { padding: 14, fontSize: 13, color: '#71849A' },
+  optionText: { flex: 1, fontSize: fontTokens.body, color: '#34465B' }, selectedText: { color: '#128341', fontWeight: '700' }, empty: { padding: 14, fontSize: fontTokens.body, color: '#71849A' },
 });

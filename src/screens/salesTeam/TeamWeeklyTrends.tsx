@@ -1,3 +1,5 @@
+import { fontTokens } from '../../theme/designTokens';
+import { Surface } from '../../components/ui/Surface';
 import { FilterActiveOutline } from '../../components/FilterActiveOutline';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -44,18 +46,18 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
   return <View style={[styles.row, stacked && styles.stacked]}>
     <View style={[styles.section, styles.trendSection, !!taskCard && styles.narrowTrendSection, stacked && styles.mobileTrendSection]}>
       <View style={[styles.trendStack, stacked && styles.mobileTrendStack]}>
-      <View style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard]}>
+      <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard]}>
         {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
           : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
         {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
-      </View>
-      <View style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
+      </Surface>
+      <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
         {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
           : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
         {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
-      </View>
+      </Surface>
       </View>
     </View>
     {taskCard ? <View style={[styles.section, styles.teamPanel, stacked && styles.mobileTeamPanel]}>
@@ -112,12 +114,12 @@ const styles = StyleSheet.create({
   compactTrendCard: { flex: 1, minHeight: 0, paddingVertical: 8, paddingHorizontal: 12 },
   graphSection: { flex: 1, minHeight: 220, height: 326, maxHeight: 326, overflow: 'hidden' },
   mobileGraphSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, maxHeight: 296 },
-  error: { marginTop: 6, color: '#B91C1C', fontSize: 11 },
+  error: { marginTop: 6, color: '#B91C1C', fontSize: fontTokens.small },
   trend: { flex: 1, minWidth: 0 },
   trendHeader: { minHeight: 24, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 5 },
   headingCopy: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, flexShrink: 1 },
   dateRange: { color: '#718096', fontSize: 8, lineHeight: 11, fontWeight: '600', flexShrink: 1 },
-  trendTitle: { color: '#10172B', fontSize: 11, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
+  trendTitle: { color: '#10172B', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   skeletonBody: { minWidth: 0 },
   skeletonScroll: { width: '100%' },
   monthLabels: { flexDirection: 'row', marginTop: 5 },

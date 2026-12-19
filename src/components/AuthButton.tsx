@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { fontTokens } from '../theme/designTokens';
+import { ActivityIndicator, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Button as Pressable } from './ui/Button';
 import { theme } from '../theme/theme';
 
 type Props = {
@@ -12,7 +14,7 @@ type Props = {
 
 export function AuthButton({ title, onPress, variant = 'primary', disabled, loading, style }: Props) {
   return (
-    <Pressable
+    <Pressable preserveLayout
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
@@ -43,8 +45,8 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.985 }], opacity: 0.95 },
   disabled: { opacity: 0.65 },
   content: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { color: theme.colors.surface, fontWeight: '800', fontSize: 16 },
+  text: { color: theme.colors.surface, fontWeight: '800', fontSize: fontTokens.bodyLarge },
   secondaryText: { color: theme.colors.text },
   ghostText: { color: theme.colors.primary },
-  arrow: { color: theme.colors.surface, fontWeight: '800', fontSize: 18, marginLeft: 4 },
+  arrow: { color: theme.colors.surface, fontWeight: '800', fontSize: fontTokens.heading, marginLeft: 4 },
 });

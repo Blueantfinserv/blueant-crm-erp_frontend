@@ -1,5 +1,8 @@
+import { Surface } from '../components/ui/Surface';
+import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { Path, Svg } from 'react-native-svg';
 import { Icon } from 'react-native-paper';
 import { shellColors } from '../constants/shellColors';
@@ -42,6 +45,7 @@ export function TopNavigation({
   const { isDark, toggleMode } = useAppTheme();
   const { width } = useWindowDimensions();
   const isCompact = width < 768;
+  const teamLeaderMobileMenu = isCompact && user?.role === 'SM_TL';
   const usesSalesPersonMenu = salesPersonMenu !== undefined;
   const [openMenu, setOpenMenu] = useState<'navigation' | 'profile' | null>(null);
   const [profileVisible, setProfileVisible] = useState(false);
@@ -103,7 +107,7 @@ export function TopNavigation({
         </>
       ) : null}
 
-      <Pressable accessibilityRole="button" accessibilityLabel="Go to dashboard" onPress={handleLogoPress} disabled={!onLogoPress} style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Go to dashboard" onPress={handleLogoPress} disabled={!onLogoPress} style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
         <Image nativeID="blueant-app-logo" source={brandAsset} style={[styles.brandLogo, isCompact && styles.brandLogoCompact]} resizeMode="contain" />
         {!isCompact ? <Text style={styles.date}>{currentDate}</Text> : null}
       </Pressable>
@@ -111,13 +115,16 @@ export function TopNavigation({
       {isCompact || usesSalesPersonMenu ? (
         <View style={styles.actions}>
           <ThemeToggle isDark={isDark} onToggle={toggleMode} compact={isCompact} />
-          <Pressable onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact]}>
+          <Pressable preserveLayout onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact]}>
             <Text style={styles.icon}>🔔</Text>
           </Pressable>
-          {!hideNavigation && <Pressable
+          {(!hideNavigation || teamLeaderMobileMenu) && <Pressable preserveLayout
             accessibilityRole="button"
             accessibilityLabel="Open menu"
-            onPress={() => setOpenMenu((current) => current === 'navigation' ? null : 'navigation')}
+            onPress={() => setOpenMenu((current) => {
+              const menu = teamLeaderMobileMenu ? 'profile' : 'navigation';
+              return current === menu ? null : menu;
+            })}
             style={[styles.iconButton, isCompact && styles.iconButtonCompact, styles.hamburgerButton]}
           >
             <View style={styles.hamburgerLines}>
@@ -132,7 +139,7 @@ export function TopNavigation({
           {tabs.map((tab) => {
             const active = tab.key === activeTab;
             return (
-              <Pressable key={tab.key} onPress={() => onTabPress(tab)} style={[styles.tab, active && styles.tabActive]}>
+              <Pressable preserveLayout key={tab.key} onPress={() => onTabPress(tab)} style={[styles.tab, active && styles.tabActive]}>
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab.label}</Text>
               </Pressable>
             );
@@ -145,10 +152,10 @@ export function TopNavigation({
       {!isCompact && !usesSalesPersonMenu ? (
         <View style={styles.actions}>
           <ThemeToggle isDark={isDark} onToggle={toggleMode} />
-          <Pressable onPress={onNotificationsPress} style={styles.iconButton}>
+          <Pressable preserveLayout onPress={onNotificationsPress} style={styles.iconButton}>
             <Text style={styles.icon}>🔔</Text>
           </Pressable>
-          <Pressable
+          <Pressable preserveLayout
             onPress={() => setOpenMenu((current) => current === 'profile' ? null : 'profile')}
             style={styles.iconButton}
           >
@@ -159,8 +166,8 @@ export function TopNavigation({
 
       <Modal visible={openMenu !== null} transparent animationType="none" onRequestClose={closeMenu}>
         <View style={styles.modalBackdrop}>
-          <Pressable accessibilityLabel="Close menu" onPress={closeMenu} style={StyleSheet.absoluteFill} />
-          <View nativeID="blueant-navigation-menu" style={[styles.dropdown, isCompact && styles.dropdownCompact]}>
+          <Pressable preserveLayout accessibilityLabel="Close menu" onPress={closeMenu} style={StyleSheet.absoluteFill} />
+          <Surface preserveLayout nativeID="blueant-navigation-menu" style={[styles.dropdown, isCompact && styles.dropdownCompact]}>
             {openMenu === 'navigation' ? (
               <>
                 {(salesPersonMenu ?? tabs).map((item) => {
@@ -171,7 +178,7 @@ export function TopNavigation({
                   const disabled = isSalesPersonMenu && Boolean((item as { disabled?: boolean }).disabled);
                   const active = !isSalesPersonMenu && tab.key === activeTab;
                   return (
-                    <Pressable
+                    <Pressable preserveLayout
                       key={key}
                       disabled={disabled}
                       onPress={() => {
@@ -192,7 +199,7 @@ export function TopNavigation({
                 {salesPersonMenu !== undefined ? (
                   <>
                     <View style={styles.dropdownDivider} />
-                    <Pressable onPress={handleLogout} style={styles.dropdownItem}>
+                    <Pressable preserveLayout onPress={handleLogout} style={styles.dropdownItem}>
                       <Text style={[styles.dropdownLabel, styles.logoutLabel]}>Logout</Text>
                     </Pressable>
                   </>
@@ -200,22 +207,22 @@ export function TopNavigation({
               </>
             ) : (
               <>
-                <Pressable onPress={handleProfilePress} style={styles.dropdownItem}>
+                <Pressable preserveLayout onPress={handleProfilePress} style={styles.dropdownItem}>
                   <Text style={styles.dropdownLabel}>My Profile</Text>
                 </Pressable>
                 <View style={styles.dropdownDivider} />
-                <Pressable onPress={handleLogout} style={styles.dropdownItem}>
+                <Pressable preserveLayout onPress={handleLogout} style={styles.dropdownItem}>
                   <Text style={[styles.dropdownLabel, styles.logoutLabel]}>Logout</Text>
                 </Pressable>
               </>
             )}
-          </View>
+          </Surface>
         </View>
       </Modal>
 
       <Modal visible={profileVisible} transparent animationType="fade" onRequestClose={() => setProfileVisible(false)}>
-        <Pressable style={styles.profileModalBackdrop} onPress={() => setProfileVisible(false)}>
-          <Pressable nativeID="blueant-profile-card" style={[styles.profileModalCard, isCompact && styles.profileModalCardCompact]} onPress={(event) => event.stopPropagation()}>
+        <Pressable preserveLayout style={styles.profileModalBackdrop} onPress={() => setProfileVisible(false)}>
+          <Pressable preserveLayout nativeID="blueant-profile-card" style={[styles.profileModalCard, isCompact && styles.profileModalCardCompact]} onPress={(event) => event.stopPropagation()}>
             <View style={styles.profileHeader}>
               {user?.profileImage ? (
                 <Image source={{ uri: user.profileImage }} style={styles.profileImage} />
@@ -228,7 +235,7 @@ export function TopNavigation({
                 <Text style={styles.profileModalTitle}>My Profile</Text>
                 {user?.fullName ? <Text style={styles.profileName}>{user.fullName}</Text> : null}
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close profile" onPress={() => setProfileVisible(false)} style={styles.profileCloseButton}>
+              <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close profile" onPress={() => setProfileVisible(false)} style={styles.profileCloseButton}>
                 <Text style={styles.profileCloseText}>×</Text>
               </Pressable>
             </View>
@@ -255,7 +262,7 @@ function ThemeToggle({ isDark, onToggle, compact = false }: { isDark: boolean; o
 
   const travelDistance = compact ? 16 : 20;
   return (
-    <Pressable
+    <Pressable preserveLayout
       accessibilityRole="switch"
       accessibilityLabel="Dark mode"
       accessibilityState={{ checked: isDark }}
@@ -311,7 +318,7 @@ const styles = StyleSheet.create({
   },
   date: {
     color: theme.colors.subtle,
-    fontSize: 11,
+    fontSize: fontTokens.small,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -387,7 +394,7 @@ const styles = StyleSheet.create({
   },
   dropdownLabel: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
   dropdownLabelActive: {
@@ -418,7 +425,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#1E3A8A',
@@ -465,7 +472,7 @@ const styles = StyleSheet.create({
   },
   profileModalTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '900',
   },
   profileCloseButton: {
@@ -474,7 +481,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: palette.violetSoft,
   },
   profileCloseText: {
     color: theme.colors.primary,
@@ -507,7 +514,7 @@ const styles = StyleSheet.create({
   profileName: {
     marginTop: 3,
     color: theme.colors.muted,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   profileDetails: {
@@ -536,14 +543,14 @@ const styles = StyleSheet.create({
   },
   profileFieldLabel: {
     color: '#8A9AB2',
-    fontSize: 10,
+    fontSize: fontTokens.caption,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
   profileFieldValue: {
     marginTop: 2,
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   dropdownDivider: {
@@ -568,7 +575,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: theme.colors.muted,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   tabTextActive: {

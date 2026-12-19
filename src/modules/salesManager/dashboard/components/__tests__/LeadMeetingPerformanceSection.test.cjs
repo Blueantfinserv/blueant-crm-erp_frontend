@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -43,10 +44,10 @@ const dependencies = {
     },
   },
 };
-new Function('require', 'exports', output)((name) => {
+new Function('require', 'exports', output)(withUiModules((name) => {
   assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
   return dependencies[name];
-}, components);
+}), components);
 
 const createTree = (
   onOpenList = () => {},

@@ -1,9 +1,10 @@
+import { Button as Pressable } from './src/components/ui/Button';
 import { BusinessGeneratedListScreen } from './src/screens/dashboard/BusinessGeneratedListScreen';
 import type { BusinessEntry, BusinessPeriod } from './src/screens/dashboard/businessGenerated';
 import type { Tab as CoordinatorTab } from './src/screens/salesCoordinator/coordinatorTypes';
 import { TABS as COORDINATOR_TABS } from './src/screens/salesCoordinator/coordinatorConstants';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, SafeAreaView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, SafeAreaView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { en, registerTranslation } from 'react-native-paper-dates';
 import { AuthProvider } from './src/context/AuthProvider';
@@ -826,8 +827,8 @@ function AppShell() {
           animationType="fade"
           onRequestClose={() => setLeadForm(null)}
         >
-          <Pressable style={styles.newLeadBackdrop} onPress={() => setLeadForm(null)}>
-            <Pressable style={styles.newLeadModal} onPress={() => {}}>
+          <Pressable preserveLayout style={styles.newLeadBackdrop} onPress={() => setLeadForm(null)}>
+            <Pressable preserveLayout style={styles.newLeadModal} onPress={() => {}}>
               {leadForm ? (
                 <LeadWorkflowForm
                   key={`${leadForm.type}-${leadForm.lead?.id ?? 'new'}-${backendRole ?? 'unknown'}`}
@@ -842,8 +843,8 @@ function AppShell() {
           </Pressable>
         </Modal>
         <Modal transparent visible={Boolean(clientMeetingTask)} animationType="fade" onRequestClose={() => setClientMeetingTask(null)}>
-          <Pressable style={styles.newLeadBackdrop} onPress={() => setClientMeetingTask(null)}>
-            <Pressable style={styles.newLeadModal} onPress={() => {}}>
+          <Pressable preserveLayout style={styles.newLeadBackdrop} onPress={() => setClientMeetingTask(null)}>
+            <Pressable preserveLayout style={styles.newLeadModal} onPress={() => {}}>
               {clientMeetingTask ? <ClientMeetingScheduleForm client={clientMeetingTask} onClose={() => setClientMeetingTask(null)} onSuccess={(cycle) => { clientHistoryReloadCycle.current = cycle; setClientMeetingTask(null); setSalesTaskScreenKey((current) => current + 1); }} /> : null}
             </Pressable>
           </Pressable>

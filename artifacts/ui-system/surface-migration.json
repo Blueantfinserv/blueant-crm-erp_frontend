@@ -1,0 +1,150 @@
+[
+  {
+    "file": "src/components/AuthInput.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/ClientMeetingScheduleForm.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/ComingSoon.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/PwaInstallPrompt.web.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/SalesManagerFilter.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/superAdminDashboard/AdditionalPerformanceSection.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/superAdminDashboard/AnalyticsCard.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/superAdminDashboard/CurrentWeekPerformanceSection.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/components/superAdminDashboard/InsightCard.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/layout/TopNavigation.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/leads/details/LeadDetailsComponents.tsx",
+    "nodes": 9
+  },
+  {
+    "file": "src/modules/leads/followup/FollowupScreen.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/modules/leads/LeadComponents.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/reports/components/ReportFiltersSection.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/DashboardListScreen.tsx",
+    "nodes": 3
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/LeadMeetingPerformanceSection.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/MeetingStatusTrendsSection.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/SalesActivityCard.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/salesManager/tasks/SalesManagerLeadDetailScreen.tsx",
+    "nodes": 6
+  },
+  {
+    "file": "src/modules/salesManager/tasks/SalesManagerTasksScreen.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/teamMapping/TeamMappingLayout.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/modules/usersRoles/UsersRolesComponents.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/screens/auth/login/LoginShared.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/CrmAssignedToDropdown.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/screens/CrmClientDetailsDialog.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/CrmFamilyManager.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/screens/CrmOnboardingScreen.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/dashboard/BusinessGeneratedListScreen.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/ClientVerificationWorkspace.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/VerificationForms.tsx",
+    "nodes": 3
+  },
+  {
+    "file": "src/screens/SalesCoordinatorScreen.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/salesTeam/TeamMeetingsCard.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/screens/salesTeam/TeamWeeklyTrends.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/SalesTeamJoinedLeadsScreen.tsx",
+    "nodes": 2
+  },
+  {
+    "file": "src/screens/SalesTeamMeetingCountScreen.tsx",
+    "nodes": 3
+  },
+  {
+    "file": "src/screens/SalesTeamMeetingsScreen.tsx",
+    "nodes": 1
+  },
+  {
+    "file": "src/screens/SalesTeamProspectsScreen.tsx",
+    "nodes": 1
+  }
+]

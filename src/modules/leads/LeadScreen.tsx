@@ -1,3 +1,4 @@
+import { fontTokens } from '../../theme/designTokens';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AuthButton } from '../../components/AuthButton';
 import { theme } from '../../theme/theme';
@@ -108,7 +109,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   statsGrid: {
@@ -133,7 +134,7 @@ const styles = StyleSheet.create({
   tableHeaderText: {
     flex: 1,
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
   },
   paginationText: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   paginationPill: {
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
   },
   paginationPillText: {
     color: theme.colors.text,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '700',
   },
   paginationPillTextActive: {

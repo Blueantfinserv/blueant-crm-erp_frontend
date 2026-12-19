@@ -1,15 +1,7 @@
+import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, Image, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button as Pressable } from './ui/Button';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { theme } from '../theme/theme';
 import { helpSections } from '../data/help';
@@ -36,7 +28,7 @@ const navItems: Array<{
 
 export function FooterLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} style={({ pressed }) => [styles.footerLinkWrap, pressed && styles.pressed]}>
+    <Pressable preserveLayout onPress={onPress} hitSlop={10} style={({ pressed }) => [styles.footerLinkWrap, pressed && styles.pressed]}>
       <Text style={styles.footerLink}>{label}</Text>
     </Pressable>
   );
@@ -149,7 +141,7 @@ export function LegalDocsLayout({
   };
 
   const openDrawerButton = (
-    <Pressable
+    <Pressable preserveLayout
       onPress={() => setDrawerOpen((current) => !current)}
       style={({ pressed }) => [styles.menuButton, pressed && styles.menuButtonPressed]}
       hitSlop={10}
@@ -168,7 +160,7 @@ export function LegalDocsLayout({
           {navItems.map((item) => {
             const active = item.key === kind;
             return (
-              <Pressable
+              <Pressable preserveLayout
                 key={item.key}
                 onPress={() => navigate(item.key)}
                 style={({ pressed }) => [
@@ -224,7 +216,7 @@ export function LegalDocsLayout({
                   <Image source={brandAsset} style={styles.brandLogoMobile} resizeMode="contain" />
                 </View>
 
-                <Pressable onPress={onBackToLogin} style={styles.backButton}>
+                <Pressable preserveLayout onPress={onBackToLogin} style={styles.backButton}>
                   <Text style={styles.backButtonText}>← Back to Login</Text>
                 </Pressable>
               </View>
@@ -247,7 +239,7 @@ export function LegalDocsLayout({
               </View>
 
               <View style={styles.headerActions}>
-                <Pressable onPress={onBackToLogin} style={styles.backButton}>
+                <Pressable preserveLayout onPress={onBackToLogin} style={styles.backButton}>
                   <Text style={styles.backButtonText}>← Back to Login</Text>
                 </Pressable>
               </View>
@@ -281,7 +273,7 @@ export function LegalDocsLayout({
 
       {isMobile && drawerOpen ? (
         <View style={styles.drawerOverlay}>
-          <Pressable style={styles.drawerBackdrop} onPress={() => setDrawerOpen(false)} />
+          <Pressable preserveLayout style={styles.drawerBackdrop} onPress={() => setDrawerOpen(false)} />
           <Animated.View
             style={[
               styles.drawer,
@@ -337,7 +329,7 @@ const styles = StyleSheet.create({
   mobileHeaderWrap: { gap: 10 },
   mobileHeaderTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   mobileHeaderCopy: { alignSelf: 'flex-end', minWidth: 0, paddingTop: 1, marginLeft: 'auto', paddingRight: 10 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: '#15213A' },
+  headerTitle: { fontSize: fontTokens.title, fontWeight: '800', color: '#15213A' },
   headerActions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   headerActionsMobile: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   backButton: {
@@ -388,7 +380,7 @@ const styles = StyleSheet.create({
   leftPanelMobile: { flex: 1, width: '100%', borderRightWidth: 0 },
   leftScroll: { flex: 1, minHeight: 0 },
   leftScrollContent: { padding: 18, paddingBottom: 14, flexGrow: 1, minHeight: '100%' },
-  sidebarTitle: { fontSize: 13, fontWeight: '800', color: '#8091B3', marginBottom: 8, letterSpacing: 0.6 },
+  sidebarTitle: { fontSize: fontTokens.body, fontWeight: '800', color: '#8091B3', marginBottom: 8, letterSpacing: 0.6 },
   navList: { gap: 8 },
   navItem: {
     flexDirection: 'row',
@@ -404,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF8EC',
     borderWidth: 1,
     borderColor: '#F8E1B1',
-    shadowColor: '#B45309',
+    shadowColor: palette.warning,
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
@@ -428,15 +420,15 @@ const styles = StyleSheet.create({
   },
   navIconWrapMobile: { width: 30, height: 30, borderRadius: 10 },
   navIconWrapActive: { backgroundColor: '#F59E0B', borderWidth: 1, borderColor: '#F59E0B' },
-  navIcon: { color: '#5B6E9B', fontSize: 16, fontWeight: '900' },
+  navIcon: { color: '#5B6E9B', fontSize: fontTokens.bodyLarge, fontWeight: '900' },
   navIconActive: { color: '#fff' },
   navTextWrap: { flex: 1, minWidth: 0 },
   navTextWrapMobile: { flexShrink: 1 },
-  navLabel: { color: theme.colors.text, fontWeight: '800', fontSize: 12, lineHeight: 14, flexWrap: 'wrap' },
+  navLabel: { color: theme.colors.text, fontWeight: '800', fontSize: fontTokens.bodySmall, lineHeight: 14, flexWrap: 'wrap' },
   navLabelActive: { color: '#9A5B00' },
   navHint: { color: '#8A97B2', fontSize: 12.5, marginTop: 3 },
   navHintActive: { color: '#B1791C' },
-  navChevron: { color: '#97A4BE', fontSize: 24, lineHeight: 24, fontWeight: '300' },
+  navChevron: { color: '#97A4BE', fontSize: fontTokens.title, lineHeight: 24, fontWeight: '300' },
   navChevronActive: { color: '#F59E0B' },
   divider: { width: 1, backgroundColor: '#E8EDF5' },
 
@@ -455,21 +447,21 @@ const styles = StyleSheet.create({
   topStripePink: { flex: 0.3, backgroundColor: '#FF3D8D' },
   topStripeOrange: { flex: 0.15, backgroundColor: '#FF9B2F' },
   contentMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 },
-  contentKicker: { color: theme.colors.primary, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
-  contentUpdated: { color: theme.colors.subtle, fontSize: 12, fontWeight: '600' },
+  contentKicker: { color: theme.colors.primary, fontSize: fontTokens.bodySmall, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  contentUpdated: { color: theme.colors.subtle, fontSize: fontTokens.bodySmall, fontWeight: '600' },
 
   sectionList: { gap: 0 },
   sectionRow: { flexDirection: 'row', gap: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#EDF2FA' },
   rowIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: '#FFF4DD', alignItems: 'center', justifyContent: 'center' },
-  rowIconText: { color: '#F59E0B', fontSize: 18, fontWeight: '900' },
+  rowIconText: { color: '#F59E0B', fontSize: fontTokens.heading, fontWeight: '900' },
   rowBody: { flex: 1, minWidth: 0 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: '#15213A', marginBottom: 8 },
   bodyStack: { gap: 8 },
-  bodyText: { color: theme.colors.muted, lineHeight: 21, fontSize: 14 },
+  bodyText: { color: theme.colors.muted, lineHeight: 21, fontSize: fontTokens.bodyMedium },
   bulletRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   bulletDot: { width: 6, height: 6, borderRadius: 999, marginTop: 8, backgroundColor: theme.colors.primary },
-  bulletText: { flex: 1, color: theme.colors.muted, lineHeight: 21, fontSize: 14 },
-  contactLabel: { color: '#94A3B8', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  bulletText: { flex: 1, color: theme.colors.muted, lineHeight: 21, fontSize: fontTokens.bodyMedium },
+  contactLabel: { color: palette.subtle, fontSize: fontTokens.bodySmall, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   contactValue: { color: '#15213A', fontSize: 15, fontWeight: '600', lineHeight: 22 },
 
   drawerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 20 },
@@ -490,6 +482,6 @@ const styles = StyleSheet.create({
   menuLine: { width: 16, height: 2, borderRadius: 999, backgroundColor: '#D97706' },
 
   footerLinkWrap: { paddingVertical: 2 },
-  footerLink: { color: theme.colors.muted, fontSize: 13, fontWeight: '600' },
+  footerLink: { color: theme.colors.muted, fontSize: fontTokens.body, fontWeight: '600' },
   pressed: { opacity: 0.7 },
 });

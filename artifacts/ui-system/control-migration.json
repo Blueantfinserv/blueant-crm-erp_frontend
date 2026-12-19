@@ -1,0 +1,274 @@
+[
+  {
+    "file": "src/components/AuthButton.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/components/AuthInput.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/components/Checkbox.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/components/ClientMeetingScheduleForm.tsx",
+    "controls": 10
+  },
+  {
+    "file": "src/components/CustomDateRangeFilter.tsx",
+    "controls": 7
+  },
+  {
+    "file": "src/components/LegalPage.tsx",
+    "controls": 6
+  },
+  {
+    "file": "src/components/PasswordInput.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/components/PwaInstallPrompt.web.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/components/SalesManagerFilter.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/components/superAdminDashboard/DashboardStates.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/components/superAdminDashboard/FilterBar.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/layout/ModuleMenu.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/layout/NavigationTabs.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/layout/Sidebar.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/layout/TopNavigation.tsx",
+    "controls": 15
+  },
+  {
+    "file": "src/modules/leads/details/LeadDetailsComponents.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/leads/details/LeadDetailsScreen.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/leads/followup/FollowupScreen.tsx",
+    "controls": 4
+  },
+  {
+    "file": "src/modules/leads/LeadComponents.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/modules/reports/components/ReportFiltersSection.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/modules/reports/components/ReportSidebarFilters.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/modules/reports/ReportsScreen.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/ClientContactCycleChart.tsx",
+    "controls": 4
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/DashboardListScreen.tsx",
+    "controls": 6
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/DashboardListsSection.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/LeadMeetingPerformanceSection.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/MeetingStatusTrendsSection.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/SalesActivityCard.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/salesManager/dashboard/components/TodayOverviewCard.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/modules/salesManager/tasks/components/FilterDropdown.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/salesManager/tasks/components/SalesTaskCard.tsx",
+    "controls": 6
+  },
+  {
+    "file": "src/modules/salesManager/tasks/SalesManagerLeadDetailScreen.tsx",
+    "controls": 11
+  },
+  {
+    "file": "src/modules/salesManager/tasks/SalesManagerTasksScreen.tsx",
+    "controls": 9
+  },
+  {
+    "file": "src/modules/teamMapping/TeamMappingLayout.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/modules/usersRoles/UsersRolesComponents.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/modules/usersRoles/UsersRolesLayout.tsx",
+    "controls": 7
+  },
+  {
+    "file": "src/screens/auth/login/LoginFormSections.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/screens/ClientWorkFollowScreen.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/screens/CrmAssignedToDropdown.tsx",
+    "controls": 5
+  },
+  {
+    "file": "src/screens/CrmClientDetailsDialog.tsx",
+    "controls": 12
+  },
+  {
+    "file": "src/screens/CrmFamilyManager.tsx",
+    "controls": 22
+  },
+  {
+    "file": "src/screens/CrmOnboardingScreen.tsx",
+    "controls": 36
+  },
+  {
+    "file": "src/screens/dashboard/BusinessGeneratedListScreen.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/screens/dashboard/BusinessGeneratedWidgets.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/DashboardScreen.tsx",
+    "controls": 6
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/AssignedLeads.tsx",
+    "controls": 16
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/ClientVerificationWorkspace.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/CoordinatorCalendars.tsx",
+    "controls": 8
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/CoordinatorControls.tsx",
+    "controls": 5
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/LeadHistory.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/MeetingDetails.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/MeetingTable.tsx",
+    "controls": 12
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/MobileDetailSection.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/MobileMeetingCards.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/MobileWorkspaceHeader.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/NotVerifyButton.tsx",
+    "controls": 3
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/VerificationActionButton.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/VerificationForms.tsx",
+    "controls": 13
+  },
+  {
+    "file": "src/screens/salesCoordinator/components/VerifiedMeetingsExportButton.tsx",
+    "controls": 5
+  },
+  {
+    "file": "src/screens/SalesCoordinatorScreen.tsx",
+    "controls": 8
+  },
+  {
+    "file": "src/screens/salesTeam/TeamJoinedLeadsGraph.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/salesTeam/TeamMeetingsCard.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/salesTeam/TeamProspectMeetingCount.tsx",
+    "controls": 1
+  },
+  {
+    "file": "src/screens/SalesTeamJoinedLeadsScreen.tsx",
+    "controls": 2
+  },
+  {
+    "file": "src/screens/SalesTeamLeaderDashboard.tsx",
+    "controls": 5
+  },
+  {
+    "file": "src/screens/SalesTeamMeetingCountScreen.tsx",
+    "controls": 5
+  },
+  {
+    "file": "src/screens/SalesTeamMeetingsScreen.tsx",
+    "controls": 6
+  },
+  {
+    "file": "src/screens/SalesTeamProspectsScreen.tsx",
+    "controls": 6
+  }
+]

@@ -37,3 +37,12 @@ test('Indexed latest meetings preserve ID precedence and code fallback when eith
   ]);
   assert.deepEqual(rows.map(row => row.clientCreatedDate), ['2026-12-11', '2026-12-12']);
 });
+
+
+test('custom conversion bounds override today, remain inclusive and retain manager/search constraints',()=>{
+ const rows=[{clientName:'Client A',clientCreatedDate:'2026-11-01',assignedSalesPersonId:10},{clientName:'Client B',clientCreatedDate:'2026-11-30',assignedSalesPersonId:10},{clientName:'Client C',clientCreatedDate:'2026-12-01',assignedSalesPersonId:10}];
+ const range={fromDate:'2026-11-01',toDate:'2026-11-30'};
+ assert.equal(filterTeamCreatedClients(rows,'today','2026-12-16','10','Client',range).length,2);
+ assert.equal(filterTeamCreatedClients(rows,'today','2026-12-16','20','',range).length,0);
+ assert.deepEqual(filterTeamCreatedClients(rows,'today','2026-12-16','10','Client B',range).map(row=>row.clientName),['Client B']);
+});

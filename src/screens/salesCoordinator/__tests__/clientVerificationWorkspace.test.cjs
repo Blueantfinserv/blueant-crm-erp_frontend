@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +16,7 @@ function renderWorkspace(width, role, coordinates = true) {
     if (name === 'react-native-paper') return { Icon: 'Icon' };
     return { employeeRoleLabels: () => role === 'SC' ? { person: 'Sales Coordinator', id: 'Sales Coordinator ID' } : { person: 'Relationship Manager', id: 'RM ID' }, maskedMobile: value => value ? '98******40' : '—', mapUrlFor: () => coordinates ? 'https://maps.google.com/?q=1,2' : null, show: value => value == null || value === '' ? '—' : String(value) };
   };
-  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/ClientVerificationWorkspace.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText)(imports, exports);
+  new Function('require', 'exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/ClientVerificationWorkspace.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText)(withUiModules(imports), exports);
   const render = () => { cursor = 0; return exports.ClientVerificationWorkspace({ meeting: { clientName: 'Client', employeeName: 'Assigned employee', employeeCode: 'E1', meetingMode: 'PHYSICAL', meetingCode: 'CLM1', mobileNumber: '9876543240' }, fields: 'FORM', categories: 'CATEGORIES', amounts: 'AMOUNTS', footer: 'SUBMIT', onClose: () => { closed = true; } }); };
   const tree = render();
   function nodes(node) { if (!node || typeof node !== 'object') return []; if (Array.isArray(node)) return node.flatMap(nodes); return [node, ...nodes(node.props?.children)]; }

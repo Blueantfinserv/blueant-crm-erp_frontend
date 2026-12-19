@@ -1,8 +1,10 @@
+import { fontTokens } from '../theme/designTokens';
 import type { BusinessEntry, BusinessPeriod } from './dashboard/businessGenerated';
 import { useClientCreatedMetrics } from './dashboard/useClientCreatedMetrics';
 import { meetingTargets } from './dashboard/dashboardTargets';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button as Pressable } from '../components/ui/Button';
 import { dashboardGreeting, nextGreetingDelay } from '../modules/salesManager/dashboard/greeting';
 import { isOverdueTaskDate, previousVerifiedMeetingDate, taskLastUpdatedDate } from '../modules/salesManager/tasks/overdueTasks';
 import { theme } from '../theme/theme';
@@ -574,8 +576,8 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
       </View>
 
       <Modal visible={datePicker.openField !== null} transparent animationType="fade" onRequestClose={closeDatePicker}>
-        <Pressable style={styles.modalBackdrop} onPress={closeDatePicker}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
+        <Pressable preserveLayout style={styles.modalBackdrop} onPress={closeDatePicker}>
+          <Pressable preserveLayout style={styles.modalCard} onPress={() => {}}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Select {datePicker.openField === 'from' ? 'Start' : 'End'} Date</Text>
@@ -587,10 +589,10 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
                 </Text>
               </View>
               <View style={styles.monthControls}>
-                <Pressable onPress={() => shiftViewedMonth(-1)} style={styles.monthButton}>
+                <Pressable preserveLayout onPress={() => shiftViewedMonth(-1)} style={styles.monthButton}>
                   <Text style={styles.monthButtonText}>‹</Text>
                 </Pressable>
-                <Pressable onPress={() => shiftViewedMonth(1)} style={styles.monthButton}>
+                <Pressable preserveLayout onPress={() => shiftViewedMonth(1)} style={styles.monthButton}>
                   <Text style={styles.monthButtonText}>›</Text>
                 </Pressable>
               </View>
@@ -606,7 +608,7 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
               {calendarDays.map((day, index) => {
                 const isEmpty = !day;
                 return (
-                  <Pressable
+                  <Pressable preserveLayout
                     key={day ? day : `empty-${index}`}
                     disabled={isEmpty}
                     onPress={() => selectCalendarDay(day)}
@@ -618,7 +620,7 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
               })}
             </View>
             <View style={styles.modalActions}>
-              <Pressable onPress={closeDatePicker} style={styles.secondaryButton}>
+              <Pressable preserveLayout onPress={closeDatePicker} style={styles.secondaryButton}>
                 <Text style={styles.secondaryButtonText}>Cancel</Text>
               </Pressable>
             </View>
@@ -652,8 +654,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
   },
-  greetingTextTablet: { fontSize: 28, lineHeight: 38 },
-  greetingTextMobile: { fontSize: 24, lineHeight: 32 },
+  greetingTextTablet: { fontSize: fontTokens.display, lineHeight: 38 },
+  greetingTextMobile: { fontSize: fontTokens.title, lineHeight: 32 },
   greetingTextNarrow: { fontSize: 22, lineHeight: 30 },
   container: {
     flex: 1,
@@ -716,12 +718,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: theme.colors.text,
-    fontSize: 18,
+    fontSize: fontTokens.heading,
     fontWeight: '800',
   },
   modalSubtitle: {
     color: theme.colors.muted,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
   monthControls: {
@@ -750,7 +752,7 @@ const styles = StyleSheet.create({
     width: 40,
     textAlign: 'center',
     color: theme.colors.subtle,
-    fontSize: 12,
+    fontSize: fontTokens.bodySmall,
     fontWeight: '800',
   },
   calendarGrid: {
@@ -771,7 +773,7 @@ const styles = StyleSheet.create({
   },
   dayText: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '700',
   },
   modalActions: {
@@ -786,7 +788,7 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '800',
   },
   legacyTitle: {
@@ -796,12 +798,12 @@ const styles = StyleSheet.create({
   },
   legacySubtitle: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '600',
   },
   legacyText: {
     color: theme.colors.muted,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     lineHeight: 22,
     fontWeight: '600',
   },

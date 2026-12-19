@@ -1,4 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { fontTokens } from '../../../theme/designTokens';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../components/ui/Button';
 import { theme } from '../../../theme/theme';
 import {
   ActivityTimeline,
@@ -29,7 +31,7 @@ export function LeadDetailsScreen({
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.shell}>
-        <Pressable onPress={onBack} style={styles.backButton}>
+        <Pressable preserveLayout onPress={onBack} style={styles.backButton}>
           <Text style={styles.backButtonText}>Back</Text>
         </Pressable>
         <LeadHeader
@@ -72,7 +74,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     color: theme.colors.text,
-    fontSize: 14,
+    fontSize: fontTokens.bodyMedium,
     fontWeight: '700',
   },
 });

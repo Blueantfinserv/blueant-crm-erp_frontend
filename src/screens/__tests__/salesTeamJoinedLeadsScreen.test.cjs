@@ -12,13 +12,14 @@ const meetings = [{ meetingCode: 'M1' }];
 const selectorCalls = [];
 let viewportWidth = 1200;
 const screen = loadTs('src/screens/SalesTeamJoinedLeadsScreen.tsx', {
-  react: { useMemo: fn => fn() },
+  react: { useMemo: fn => fn(), useState: initial => [initial, () => {}] },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
   'react-native': Object.assign(Object.fromEntries(['ActivityIndicator', 'FlatList', 'Pressable', 'Text', 'View'].map(type => [type, type])), {
     StyleSheet: { create: styles => styles },
     useWindowDimensions: () => ({ width: viewportWidth }),
   }),
   'react-native-paper': { Icon: 'Icon' },
+  '../components/CustomDateRangeFilter': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
   '../modules/salesManager/tasks/components/SalesTaskCard': { SalesTaskCard: 'SalesTaskCard' },
   './salesTeam/teamJoinedLeadSelectors': {
     buildTeamJoinedLeadDetails: (...args) => {

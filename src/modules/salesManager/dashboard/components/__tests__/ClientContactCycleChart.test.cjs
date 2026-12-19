@@ -1,3 +1,4 @@
+const { withUiModules } = require('../../../../../testUtils/uiTestModules.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,7 +23,7 @@ function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
     'react-native-paper': { Icon: 'Icon' },
     'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path', Circle: 'Circle', Line: 'Line', Rect: 'Rect', Defs: 'Defs', RadialGradient: 'RadialGradient', LinearGradient: 'SvgGradient', Stop: 'Stop', Text: 'SvgText', TSpan: 'TSpan' },
   };
-  new Function('require', 'exports', output)(name => { assert.ok(deps[name], name); return deps[name]; }, exports);
+  new Function('require', 'exports', output)(withUiModules(name => { assert.ok(deps[name], name); return deps[name]; }), exports);
   const render = () => {
     const nodes = [];
     function visit(node) {
@@ -71,7 +72,7 @@ test('empty and unavailable periods do not display a misleading percentage', () 
   }
 });
 const paceFunctions = {};
-new Function('require', 'exports', output)(name => name === 'react-native' ? { StyleSheet: { create: x => x } } : {}, paceFunctions);
+new Function('require', 'exports', output)(withUiModules(name => name === 'react-native' ? { StyleSheet: { create: x => x } } : {}), paceFunctions);
 test('expected pace includes today and respects past, future, end dates and leap years', () => {
   const pace = paceFunctions.getContactCyclePace;
   const december = pace(5, new Date(2026, 11, 9));

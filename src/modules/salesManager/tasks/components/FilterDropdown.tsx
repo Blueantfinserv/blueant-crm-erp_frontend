@@ -1,4 +1,6 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { DropdownTrigger, DropdownOption } from '../../../../components/ui/DropdownControls';
+import { ScrollView, Text, View } from 'react-native';
+import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../../theme/theme';
 import { styles } from '../salesManagerTasksStyles';
@@ -30,7 +32,7 @@ export function FilterDropdown<T extends string>({
 }: DropdownProps<T>) {
   return (
     <View style={[styles.dropdownRoot, compactWidth && styles.dropdownRootCompact]}>
-      <Pressable
+      <DropdownTrigger preserveLayout
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ expanded: open }}
@@ -39,7 +41,7 @@ export function FilterDropdown<T extends string>({
       >
         <Text numberOfLines={1} style={styles.dropdownValue}>{taskFilterLabel(value)}</Text>
         <Icon source={open ? 'chevron-up' : 'chevron-down'} size={19} color={theme.colors.muted} />
-      </Pressable>
+      </DropdownTrigger>
 
       {open ? (
         <ScrollView
@@ -51,7 +53,7 @@ export function FilterDropdown<T extends string>({
           {options.map((option) => {
             const selected = option === value;
             return (
-              <Pressable
+              <DropdownOption preserveLayout
                 key={option}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -64,7 +66,7 @@ export function FilterDropdown<T extends string>({
               >
                 <Text style={[styles.optionText, selected && styles.selectedOptionText]}>{taskFilterLabel(option)}</Text>
                 {selected ? <Icon source="check" size={17} color={theme.colors.primary} /> : null}
-              </Pressable>
+              </DropdownOption>
             );
           })}
         </ScrollView>

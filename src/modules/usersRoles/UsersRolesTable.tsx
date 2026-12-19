@@ -1,3 +1,4 @@
+import { fontTokens } from '../../theme/designTokens';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../../theme/theme';
 import { UsersRoleRow } from './usersRolesData';
@@ -38,7 +39,7 @@ const styles = StyleSheet.create({
   cell: {
     flex: 1,
     color: theme.colors.text,
-    fontSize: 13,
+    fontSize: fontTokens.body,
     fontWeight: '600',
   },
 });

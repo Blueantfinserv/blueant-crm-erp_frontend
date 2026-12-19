@@ -1,5 +1,7 @@
+import { palette, fontTokens } from '../../theme/designTokens';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Button as Pressable } from '../../components/ui/Button';
 import { Trend } from '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
 import { Icon } from 'react-native-paper';
 import { BUSINESS_CATEGORIES, netTrendAmount, type BusinessEntry, type BusinessPeriod } from './businessGenerated';
@@ -18,10 +20,10 @@ export function BusinessGeneratedSummary({ model, role, onOpen }: { model: Busin
   const weekly = cumulativeBusinessTargets(role, model.entries);
   const targetFor = (period: BusinessPeriod) => period === 'WTD' ? (model.ready ? weekly : { sip: null, lumpsum: null }) : businessTargets(role, period);
   return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
-    <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color="#2563EB" size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
+    <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color={palette.primary} size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
     <View style={styles.amounts}>
-      {model.periods.map(item => <Pressable key={item.period}
+      {model.periods.map(item => <Pressable preserveLayout key={item.period}
         style={({ pressed }) => [styles.amountCell, pressed && styles.amountCellPressed]}
         onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
         disabled={!model.ready} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
@@ -60,26 +62,26 @@ export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: Bu
   </View>;
 }
 const styles = StyleSheet.create({
-  summaryAmount: { width: '100%', minWidth: 0, fontSize: 18, lineHeight: 23, textAlign: 'center' },
+  summaryAmount: { width: '100%', minWidth: 0, fontSize: fontTokens.heading, lineHeight: 23, textAlign: 'center' },
   amountCellPressed: { backgroundColor: '#E3ECFF' },
-  summary: { minWidth: 0, height: 112, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#BDD2FF', borderLeftWidth: 4, borderLeftColor: '#2563EB', borderRadius: 15, backgroundColor: '#F1F6FF', gap: 2 },
+  summary: { minWidth: 0, height: 112, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#BDD2FF', borderLeftWidth: 4, borderLeftColor: palette.primary, borderRadius: 15, backgroundColor: '#F1F6FF', gap: 2 },
   identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   businessIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3ECFF', alignItems: 'center', justifyContent: 'center' },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { fontSize: 13, fontWeight: '800', color: '#10172B', flexShrink: 1 },
-  refresh: { fontSize: 11, color: '#2563EB', fontWeight: '700', padding: 5 },
-  netLabel: { fontSize: 10, fontWeight: '700', color: '#64748B' }, netAmount: { fontSize: 18, lineHeight: 23, fontWeight: '900', color: '#16A34A' },
+  title: { fontSize: fontTokens.body, fontWeight: '800', color: '#10172B', flexShrink: 1 },
+  refresh: { fontSize: fontTokens.small, color: palette.primary, fontWeight: '700', padding: 5 },
+  netLabel: { fontSize: fontTokens.caption, fontWeight: '700', color: palette.muted }, netAmount: { fontSize: fontTokens.heading, lineHeight: 23, fontWeight: '900', color: palette.success },
   amounts: { flex: 1, flexDirection: 'row', gap: 5, paddingTop: 2 },
-  amountCell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 2, borderWidth: 1, borderColor: '#DCE7F8', borderRadius: 9, backgroundColor: '#FFFFFF' },
-  periodLabel: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: '#17233C' },
+  amountCell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 2, borderWidth: 1, borderColor: '#DCE7F8', borderRadius: 9, backgroundColor: palette.white },
+  periodLabel: { fontSize: fontTokens.small, lineHeight: 16, fontWeight: '700', color: '#17233C' },
   targetBreakdown: { alignSelf: 'stretch', marginHorizontal: 4, marginTop: 1, paddingTop: 2, gap: 1, borderTopWidth: 1, borderTopColor: '#E2EAF6' },
   targetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
-  targetLabel: { flex: 1, minWidth: 0, fontSize: 7, lineHeight: 9, fontWeight: '600', color: '#64748B' },
-  targetValue: { fontSize: 8, lineHeight: 9, fontWeight: '700', color: '#334155' },
-  category: { fontSize: 11, fontWeight: '700', color: '#17233C' },
-  note: { fontSize: 9, lineHeight: 14, color: '#64748B' }, error: { color: '#B91C1C', fontSize: 11 },
+  targetLabel: { flex: 1, minWidth: 0, fontSize: 7, lineHeight: 9, fontWeight: '600', color: palette.muted },
+  targetValue: { fontSize: 8, lineHeight: 9, fontWeight: '700', color: palette.textBody },
+  category: { fontSize: fontTokens.small, fontWeight: '700', color: '#17233C' },
+  note: { fontSize: 9, lineHeight: 14, color: palette.muted }, error: { color: '#B91C1C', fontSize: fontTokens.small },
   trend: { flex: 1, minWidth: 0, gap: 7 },
   backdrop: { flex: 1, backgroundColor: '#0F172A66', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  dialog: { width: '100%', maxWidth: 620, maxHeight: '85%', padding: 18, gap: 12, borderRadius: 18, backgroundColor: '#FFFFFF' },
-  transaction: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  dialog: { width: '100%', maxWidth: 620, maxHeight: '85%', padding: 18, gap: 12, borderRadius: 18, backgroundColor: palette.white },
+  transaction: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: palette.border },
 });

@@ -1,3 +1,5 @@
+import { Surface } from '../../../components/ui/Surface';
+import { palette, fontTokens } from '../../../theme/designTokens';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LoginImage } from './LoginImage';
@@ -179,7 +181,7 @@ export function LoginCard({
   };
 
   return (
-    <View style={[styles.card, isCompact && styles.cardCompact, isDense && styles.cardDense]}>
+    <Surface preserveLayout style={[styles.card, isCompact && styles.cardCompact, isDense && styles.cardDense]}>
       <View style={styles.topAccent}>
         <View style={[styles.topAccentSegment, styles.topAccentBlue]} />
         <View style={[styles.topAccentSegment, styles.topAccentPurple]} />
@@ -187,12 +189,12 @@ export function LoginCard({
         <View style={[styles.topAccentSegment, styles.topAccentOrange]} />
       </View>
 
-      <View style={[styles.panel, isDense && styles.panelDense]}>
+      <Surface preserveLayout style={[styles.panel, isDense && styles.panelDense]}>
         <View style={styles.titleRow}>
           <Text style={styles.cardTitle}>{mode === 'login' ? 'Login' : 'Activate Your Account'}</Text>
           <Text style={styles.sparkle}>{'\u2726'}</Text>
         </View>
-      </View>
+      </Surface>
 
       <View style={[styles.scrollArea, isDense && styles.scrollAreaDense]}>
         {mode === 'login' ? (
@@ -248,7 +250,7 @@ export function LoginCard({
         )}
       </View>
 
-    </View>
+    </Surface>
   );
 }
 
@@ -343,7 +345,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#2563EB',
+    shadowColor: palette.primary,
     shadowOpacity: 0.18,
     shadowRadius: 28,
     shadowOffset: { width: 0, height: 16 },
@@ -371,9 +373,9 @@ const styles = StyleSheet.create({
   scrollArea: { flexShrink: 1 },
   scrollAreaDense: { gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sparkle: { color: '#F59E0B', fontSize: 16, fontWeight: '900' },
-  cardTitle: { color: theme.colors.text, fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5 },
-  cardSubtitle: { color: theme.colors.muted, fontSize: 12, lineHeight: 17 },
+  sparkle: { color: '#F59E0B', fontSize: fontTokens.bodyLarge, fontWeight: '900' },
+  cardTitle: { color: theme.colors.text, fontSize: fontTokens.title, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5 },
+  cardSubtitle: { color: theme.colors.muted, fontSize: fontTokens.bodySmall, lineHeight: 17 },
   form: { gap: 8 },
   activationForm: { gap: 4 },
   emailOtpRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -382,12 +384,12 @@ const styles = StyleSheet.create({
   sendOtpButton: { minHeight: 36, paddingHorizontal: 10 },
   activationSubmitButton: { minHeight: 42 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  forgot: { color: theme.colors.primary, fontSize: 13, fontWeight: '700' },
-  error: { color: theme.colors.error, fontWeight: '600', fontSize: 13 },
-  success: { color: theme.colors.success, fontWeight: '700', fontSize: 13 },
+  forgot: { color: theme.colors.primary, fontSize: fontTokens.body, fontWeight: '700' },
+  error: { color: theme.colors.error, fontWeight: '600', fontSize: fontTokens.body },
+  success: { color: theme.colors.success, fontWeight: '700', fontSize: fontTokens.body },
   activateLink: { alignItems: 'center', gap: 6, paddingTop: 2 },
-  activatePrompt: { color: theme.colors.muted, fontSize: 10, fontWeight: '500' },
-  activateAction: { color: theme.colors.primary, fontSize: 13, fontWeight: '800' },
+  activatePrompt: { color: theme.colors.muted, fontSize: fontTokens.caption, fontWeight: '500' },
+  activateAction: { color: theme.colors.primary, fontSize: fontTokens.body, fontWeight: '800' },
   linkPressed: { opacity: 0.8 },
   logoRow: { alignItems: 'flex-start' },
   logoImage: { width: 180, height: 56 },
@@ -400,7 +402,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 0,
     overflow: 'hidden',
-    shadowColor: '#0F172A',
+    shadowColor: palette.text,
     shadowOpacity: 0.05,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 10 },
@@ -426,14 +428,14 @@ const styles = StyleSheet.create({
   featureIconMission: { backgroundColor: 'rgba(217, 119, 6, 0.12)', borderColor: 'rgba(217, 119, 6, 0.24)' },
   featureIconVision: { backgroundColor: 'rgba(8, 145, 178, 0.10)', borderColor: 'rgba(8, 145, 178, 0.18)' },
   featureLogo: { width: 32, height: 32 },
-  featureIconText: { color: '#1D4ED8', fontSize: 16, fontWeight: '900' },
+  featureIconText: { color: '#1D4ED8', fontSize: fontTokens.bodyLarge, fontWeight: '900' },
   featureCopy: { flex: 1, minWidth: 0 },
-  featureTitle: { color: '#13203A', fontSize: 14, fontWeight: '700', marginBottom: 3, letterSpacing: -0.3 },
-  featureTitleUltra: { fontSize: 16, marginBottom: 4, letterSpacing: -0.45 },
+  featureTitle: { color: '#13203A', fontSize: fontTokens.bodyMedium, fontWeight: '700', marginBottom: 3, letterSpacing: -0.3 },
+  featureTitleUltra: { fontSize: fontTokens.bodyLarge, marginBottom: 4, letterSpacing: -0.45 },
   featureTitleMission: { color: '#9A3412' },
   featureTitleVision: { color: '#0F3D57' },
-  featureDescription: { color: '#5E6E7F', fontSize: 12, lineHeight: 17, fontWeight: '600', letterSpacing: 0 },
-  featureDescriptionUltra: { fontSize: 13, lineHeight: 19 },
+  featureDescription: { color: '#5E6E7F', fontSize: fontTokens.bodySmall, lineHeight: 17, fontWeight: '600', letterSpacing: 0 },
+  featureDescriptionUltra: { fontSize: fontTokens.body, lineHeight: 19 },
   featureDescriptionMission: { color: '#9A3412' },
   featureDescriptionVision: { color: '#4B6472' },
 });
