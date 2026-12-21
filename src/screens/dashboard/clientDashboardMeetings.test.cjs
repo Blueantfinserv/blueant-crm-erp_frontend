@@ -29,13 +29,13 @@ test('bulk dashboard reads every page with at most three concurrent page workers
 
 test('RM lead meetings are paginated, employee scoped, and included alongside client meetings', async () => {
   const calls = [];
-  const load = loader(async () => ({ content: [{ meetingCode: 'C1', clientCode: 'C', assignedEmployeeCode: 'RM1' }] }),
+  const load = loader(async () => ({ content: [{ meetingCode: 'C1', clientCode: 'C', assignedEmployeeCode: 'RM1', createdAt: '2026-12-18T10:20:30', verifiedAt: '2026-12-18T12:30:40' }] }),
     async (filter, page, size, signal) => {
       assert.deepEqual(filter, { employeeCodes: ['RM1'] });
       assert.equal(size, 100); assert.ok(signal);
       calls.push(page);
       return { data: { totalPages: 2, content: [
-        { meetingCode: `L${page}`, leadId: 42, employeeCode: 'RM1', meetingConducted: 'CONDUCTED', meetingDate: '2026-12-18' },
+        { meetingCode: `L${page}`, leadId: 42, employeeCode: 'RM1', meetingConducted: 'CONDUCTED', meetingDate: '2026-12-18', updatedAt: '2026-12-18T11:22:33', verifiedAt: '2026-12-18T14:55:00' },
         { meetingCode: 'OTHER', employeeCode: 'SC2', leadId: 9 },
       ] } };
     });
@@ -45,6 +45,10 @@ test('RM lead meetings are paginated, employee scoped, and included alongside cl
   assert.equal(records[1].clientCode, 'lead:42');
   assert.equal(records[1].assignedEmployeeCode, 'RM1');
   assert.equal(records[1].meetingDate, '2026-12-18');
+  assert.equal(records[0].createdAt, '2026-12-18T10:20:30');
+  assert.equal(records[0].verifiedAt, '2026-12-18T12:30:40');
+  assert.equal(records[1].updatedAt, '2026-12-18T11:22:33');
+  assert.equal(records[1].verifiedAt, '2026-12-18T14:55:00');
 });
 
 test('lead meeting failures fail the combined read instead of displaying client-only zero totals', async () => {

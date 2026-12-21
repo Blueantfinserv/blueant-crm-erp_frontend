@@ -5,6 +5,7 @@ import type { DashboardListCard, DashboardListPeriod } from '../../modules/sales
 import { useClientDashboardData } from './useClientDashboardData';
 import { mapClientBaseToSalesTask, mapLeadToSalesTask } from '../../modules/salesManager/tasks/taskMappers';
 import type { SalesTask } from '../../modules/salesManager/tasks/types/tasks';
+import { getConductedMeetingTime } from './conductedMeetingTime';
 
 export function ClientConductedMeetingListScreen({ list, employeeCode, initialPeriod, meetingNumber, onBack, onOpenDetails }: {
   list: DashboardListCard;
@@ -27,7 +28,7 @@ export function ClientConductedMeetingListScreen({ list, employeeCode, initialPe
       if (!frequency && !date) return [];
       const item = toConductedMeetingListItem(meeting, 'thisMonth', frequency
         ? `At least ${meetingNumber} meetings conducted`
-        : formatter.format(new Date(`${date}T12:00:00`)));
+        : `${formatter.format(new Date(`${date}T12:00:00`))} · ${getConductedMeetingTime(meeting) ?? '--:--'}`);
       return [{ ...item, mobileNumber: meeting.mobileNumber,
         detailsTask: meeting.leadId != null || meeting.leadCode ? mapLeadToSalesTask({
           leadId: meeting.leadId, leadCode: meeting.leadCode, clientName: meeting.clientName,

@@ -239,6 +239,7 @@ export type CreateClientMeetingRequest = {
 };
 
 export type ClientMeetingResponse = {
+  createdAt?: string;
   businessItems?: ClientBusinessItemDto[];
   panNumber?: string;
   meetingRemarks?: string;
@@ -280,6 +281,7 @@ export type ClientMeetingResponse = {
 };
 
 export type ClientMeetingVerificationResponse = {
+  createdAt?: string;
   personName?: string;
   position?: string;
   newMeetingDate?: string;

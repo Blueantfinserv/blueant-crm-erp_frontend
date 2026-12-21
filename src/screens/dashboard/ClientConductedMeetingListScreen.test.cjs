@@ -11,7 +11,10 @@ new Function('require', 'exports', compile(path.join(__dirname, '../../modules/s
   () => ({ meetingTitleOrder: () => 1 }), selectors,
 );
 let snapshot;
+const meetingTime = {};
+new Function('require', 'exports', compile(path.join(__dirname, 'conductedMeetingTime.ts')))(() => ({}), meetingTime);
 const dependencies = {
+  './conductedMeetingTime': meetingTime,
   react: { useMemo: read => read() },
   '../../modules/salesManager/tasks/taskMappers': { mapClientBaseToSalesTask: client => ({ taskKind: 'CLIENT', clientCode: client.clientCode, name: client.clientName }), mapLeadToSalesTask: lead => ({ taskKind: 'LEAD', leadId: lead.leadId, name: lead.clientName }) },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
@@ -33,6 +36,17 @@ const meeting = (code, client, extra = {}) => ({ meetingCode: code, clientCode: 
 const render = (id, extra = {}) => screen.ClientConductedMeetingListScreen({
   list: { id, title: 'Meetings', items: [] }, employeeCode: 'RM1', onBack() {}, ...extra,
 }).props;
+
+test('conducted rows show PC time for verified meetings and submission time for pending ones', () => {
+  snapshot = { meetingsReady: true, meetingError: null, meetings: [
+    meeting('V1', 'A', { verificationStatus: 'VERIFIED', verifiedAt: '2026-12-03T09:12:56Z', updatedAt: '2026-12-03T08:00:00Z' }),
+    meeting('P1', 'B', { verificationStatus: 'PENDING', createdAt: '2026-12-03T10:25:33', meetingTime: '08:00:00' }),
+  ] };
+  const items = render('meeting-done-list').list.items;
+  assert.match(items[0].dateLabel, /03 Dec 2026 · 14:42$/);
+  assert.match(items[1].dateLabel, /03 Dec 2026 · 10:25$/);
+  assert.equal(items[0].dateValue, '2026-12-03');
+});
 
 test('lead meetings open lead details instead of treating synthetic identities as client codes', () => {
   snapshot = { meetingsReady: true, meetingError: null, meetings: [meeting('LM1', 'lead:42', { leadId: 42, clientName: 'Lead prospect', meetingDate: '2026-12-18' })] };

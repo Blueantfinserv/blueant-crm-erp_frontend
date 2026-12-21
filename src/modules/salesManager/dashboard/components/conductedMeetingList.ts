@@ -12,6 +12,14 @@ export function matchesConductedMeetingDateRange(value: string | undefined, from
 }
 
 export type ConductedMeetingRecord = {
+  verifiedAt?: string;
+  meetingVerificationDate?: string;
+  verifiedByPc?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  lastModifiedDate?: string;
+  workflowUpdatedAt?: string;
+  verification?: { verificationStatus?: string; verifiedAt?: string; verifiedBy?: string } | null;
   assignedEmployeeId?: number;
   id?: number;
   meetingCode?: string;
