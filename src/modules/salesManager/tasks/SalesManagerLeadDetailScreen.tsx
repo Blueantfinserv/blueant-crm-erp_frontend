@@ -73,7 +73,7 @@ const clientProfileSections = (profile: ClientProfileResponse) => [
   {
     title: 'Source & Application', icon: 'file-document-edit-outline', fields: [
       { label: 'Client Source', value: displayProfileValue(profile.clientSource) }, { label: 'Source Description', value: displayProfileValue(profile.sourceDescription) },
-      { label: 'Application Received', value: displayProfileValue(profile.applicationReceivedDate) }, { label: 'Application Mode', value: displayProfileValue(profile.applicationMode) },
+      { label: 'Application Received', value: displayProfileValue(profile.applicationReceivedDate) },
       { label: 'Client Report Date', value: displayProfileValue(profile.clientReportDate) },
     ],
   },
@@ -228,8 +228,9 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
     && Number.isFinite(lead.coordinates.longitude);
   const mapQuery = hasCoordinates
     ? `${lead.coordinates.latitude},${lead.coordinates.longitude}`
-    : lead.locationText;
+    : isClient ? clientProfile?.clinicAddress?.trim() || clientProfile?.residentialAddress?.trim() || lead.locationText : lead.locationText;
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const hasClientLocation = hasCoordinates || Boolean(mapQuery?.trim() && !/^(no[t]?[ _]?(provided|captured)|location unavailable)$/i.test(mapQuery.trim()));
 
   useEffect(() => {
     if (isClient) {
@@ -363,6 +364,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 <Icon source="whatsapp" size={isMobile ? 12 : 15} color={palette.white} />
                 <Text style={[styles.heroActionText, isMobile && styles.mobileHeroActionText]}>WhatsApp</Text>
               </Pressable>
+              {isClient ? <Pressable preserveLayout accessibilityRole="link" accessibilityLabel={hasClientLocation ? `Open location for ${lead.name} in Google Maps` : 'Client location unavailable'} disabled={!hasClientLocation} onPress={() => { if (hasClientLocation) void Linking.openURL(mapUrl); }} style={[styles.heroAction, isMobile && styles.mobileHeroAction, !hasClientLocation && { opacity: 0.45 }]}><Icon source="map-marker-outline" size={isMobile ? 15 : 19} color={palette.white} /></Pressable> : null}
               {onUpdateMeeting ? <Pressable preserveLayout
                 accessibilityRole="button"
                 accessibilityLabel={isVerificationPending ? 'Verification pending' : `Update meeting for ${lead.name}`}
@@ -452,6 +454,10 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                   </View>;
                 })}</View>
               </View>)}
+              {hideCrmClientExtras ? <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
+                <View style={styles.clientProfileHeading}><Icon source="information-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Other Important Information</Text></View>
+                {crmEdit ? <TextInput preserveLayout accessibilityLabel="Other Important Information" multiline value={crmEdit.draft.applicationMode ?? clientProfile.applicationMode ?? ''} onChangeText={value => crmEdit.onChange('applicationMode', value)} placeholder="Other Important Information" placeholderTextColor={palette.subtle} style={[styles.otherInformationText, styles.inlineProfileEditInput, styles.crmOtherInformationInput]} /> : <Text selectable style={styles.otherInformationText}>{clientProfile.applicationMode?.trim() || 'Not provided'}</Text>}
+              </View> : null}
               <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
                 <View style={styles.clientProfileHeading}><Icon source="account-heart-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Nominee Details</Text></View>
                 {clientProfile.nominees?.length ? <View style={[styles.clientProfileGrid, splitClientRemarks && styles.compactProfileGrid]}>{clientProfile.nominees.flatMap((nominee, nomineeIndex) => [
@@ -535,7 +541,14 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
               isMobile && styles.mobilePanel,
               isMobile && styles.mobileLocationPanel,
               splitClientRemarks && styles.compactLocationPanel,
+              isClient && styles.otherInformationPanel,
             ]}>
+              {isClient ? <>
+                <SectionHeading compact={splitClientRemarks} icon="information-outline" title="Other Important Information" subtitle="Additional client information" />
+                <ScrollView style={styles.otherInformationBody}>
+                  {crmEdit ? <TextInput preserveLayout accessibilityLabel="Other Important Information" multiline value={crmEdit.draft.applicationMode ?? clientProfile?.applicationMode ?? ''} onChangeText={value => crmEdit.onChange('applicationMode', value)} placeholder="Other Important Information" placeholderTextColor={palette.subtle} style={[styles.otherInformationText, styles.inlineProfileEditInput]} /> : <Text selectable style={styles.otherInformationText}>{clientProfileLoading ? 'Loading client information...' : clientProfileError && !clientProfile ? clientProfileError : clientProfile?.applicationMode?.trim() || 'Not provided'}</Text>}
+                </ScrollView>
+              </> : <>
               <SectionHeading compact={splitClientRemarks} icon="map-marker-radius-outline" title="Location" subtitle="Saved meeting location" />
               <Pressable preserveLayout
                 accessibilityRole="link"
@@ -566,8 +579,9 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 <Icon source="map-outline" size={16} color="#EA580C" />
                 <Text style={styles.mapButtonText}>Open in Maps</Text>
               </Pressable>
+              </>}
             </Surface>
-            {splitClientRemarks ? <View style={styles.splitRemarksStack}>
+            {!hideCrmClientExtras && (splitClientRemarks ? <View style={styles.splitRemarksStack}>
             <Surface preserveLayout style={[styles.panel, styles.remarksPanel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
               <SectionHeading compact={splitClientRemarks} icon="text-box-outline" title="Latest Remarks" subtitle={`Updated ${lead.lastUpdated}`} />
               <View style={[styles.remarksCard, splitClientRemarks && styles.compactRemarksCard]}>
@@ -594,7 +608,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                 <Text style={styles.remarksText}>{lead.remarks}</Text>
               </View>
             </Surface>
-            )}
+            ))}
           </View> : null}
         </View>
 
@@ -697,6 +711,10 @@ const styles = StyleSheet.create({
   infoPanel: { minWidth: 300, flex: 2 },
   rightColumn: { minWidth: 260, flex: 1, gap: 14 },
   locationPanel: { height: 218, flexGrow: 0, flexShrink: 0, gap: 10, padding: 14, overflow: 'hidden' },
+  otherInformationPanel: { height: 218, minHeight: 218 },
+  otherInformationBody: { flex: 1, minHeight: 0, padding: 12, borderRadius: 12, backgroundColor: '#FAF8FF' },
+  otherInformationText: { color: '#475569', fontSize: fontTokens.small, lineHeight: 18, fontWeight: '600' },
+  crmOtherInformationInput: { minHeight: 110, textAlignVertical: 'top' },
   mobileLocationPanel: { height: 'auto', minHeight: 205 },
   remarksPanel: { flex: 1 },
   splitRemarksStack: { flex: 1, gap: 14 },

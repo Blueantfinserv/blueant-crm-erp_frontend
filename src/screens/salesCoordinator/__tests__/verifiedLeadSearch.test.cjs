@@ -7,6 +7,22 @@ const create=exported.createVerifiedLeadSearch;
 const flush=()=>new Promise(done=>setImmediate(done));
 const complete=(code,more={})=>({meetingCode:code,clientName:'Arpit',mobileNumber:'9999999999',employeeName:'Rajat',employeeCode:'RG1108',meetingDate:'2026-11-24',nextMeetingDate:null,meetingConducted:'CONDUCTED',aloneWith:'SELF',leadStatus:'WORK_IN_PROGRESS',verifiedBy:'PC1',verifiedAt:'2026-11-25T10:00:00',verificationStatus:'VERIFIED',...more});
 
+test('PC verification Joined answer overrides the original lead meeting value', () => {
+ const record=exported.normalizeVerifiedLeadRecord(complete('M1',{
+  aloneWith:'SELF',
+  meetingWith:'SELF',
+  verification:{verificationStatus:'VERIFIED',meetingWith:'SOMEONE_ELSE'},
+ }));
+ assert.equal(record.aloneWith,'SOMEONE');
+ assert.equal(record.meetingWith,'SOMEONE_ELSE');
+
+ const canonical=exported.normalizeVerifiedLeadRecord(complete('M2',{
+  aloneWith:'SELF',
+  verification:{verificationStatus:'VERIFIED',aloneWith:'SELF',meetingWith:'SOMEONE_ELSE'},
+ }));
+ assert.equal(canonical.aloneWith,'SELF');
+});
+
 test('Verified prospect Details reads only the selected meeting, normalizes full details and leaves list records unchanged', async () => {
  const selected={meetingCode:'BA-MTG-1',leadId:7,leadCode:'L7',clientName:'Prospect',nextMeetingDate:null,verificationStatus:'VERIFIED',profession:'DOCTOR'};
  const before=structuredClone(selected),calls=[],controller=new AbortController();

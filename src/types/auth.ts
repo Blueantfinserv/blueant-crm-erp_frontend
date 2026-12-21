@@ -3,6 +3,7 @@ export const AUTH_ROLES = [
   'ADMIN',
   'BUSINESS_HEAD',
   'SALES_MANAGER',
+  'RM_TL',
   'SM_TL',
   'SM_HEAD',
   'SALES_COORDINATOR',
@@ -16,6 +17,7 @@ export type AuthRole = (typeof AUTH_ROLES)[number];
 
 export const normalizeAuthRole = (value: string): AuthRole | null => {
   const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, '_').replace(/^ROLE_/, '');
+  if (normalized === 'RELATIONSHIP_MANAGER_TEAM_LEADER') return 'RM_TL';
   if (normalized === 'SALES_MANAGER_TEAM_LEADER') return 'SM_TL';
   if (normalized === 'SALES_MANAGER_HEAD') return 'SM_HEAD';
   return AUTH_ROLES.find((role) => role === normalized) ?? null;

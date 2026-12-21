@@ -15,6 +15,12 @@ type Detail = MeetingResponse & PlanDateFields & {
   verifiedAt?: string;
   verification?: Partial<Omit<MeetingResponse, 'meetingTiming'>> & PlanDateFields & { verifiedAt?: string; meetingTiming?: string | LocalTime };
 };
+const normalizeJoinedAnswer = (value?: string) => {
+  const normalized = value?.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (normalized === 'SELF' || normalized === 'ALONE') return 'SELF';
+  if (['SOMEONE', 'SOMEONE_ELSE', 'WITH_SOMEONE'].includes(normalized ?? '')) return 'SOMEONE';
+  return value;
+};
 const readPlanDate = (record: PlanDateFields & { nextMeetingDate?: string }) => {
   for (const key of ['nextMeetingDate', 'nextPlanDate', 'nextFollowupDate'] as const) {
     if (Object.prototype.hasOwnProperty.call(record, key) && record[key] !== undefined) return { found: true, value: record[key] };
@@ -26,7 +32,9 @@ export const normalizeLeadMeetingFields = (value: MeetingResponse): MeetingRespo
   const date = readPlanDate(detail);
   const verificationDate = verification ? readPlanDate(verification) : { found: false, value: undefined };
   const nextPlan = date.found ? date : verificationDate;
-  const aloneWith = verification?.aloneWith ?? detail.aloneWith ?? verification?.meetingWith ?? detail.meetingWith;
+  const aloneWith = normalizeJoinedAnswer(
+    verification?.aloneWith ?? verification?.meetingWith ?? detail.aloneWith ?? detail.meetingWith,
+  );
   return {
     ...detail,
     ...(nextPlan.found ? { nextMeetingDate: nextPlan.value } : {}),
@@ -47,7 +55,9 @@ export const normalizeVerifiedLeadRecord = (value: MeetingResponse): MeetingResp
   return { ...normalized, ...answers,
     ...(typeof meetingTiming === 'string' ? { meetingTiming } : {}),
     employeeName: detail.employeeName ?? detail.assignedEmployeeFullName ?? detail.assignedEmployeeName,
-    aloneWith: verification?.aloneWith ?? normalized.aloneWith ?? verification?.meetingWith ?? normalized.meetingWith,
+    aloneWith: normalizeJoinedAnswer(
+      verification?.aloneWith ?? verification?.meetingWith ?? normalized.aloneWith ?? normalized.meetingWith,
+    ),
     verificationStatus: verification?.verificationStatus ?? detail.verificationStatus,
     verifiedBy: verification?.verifiedBy ?? detail.verifiedBy,
     meetingVerificationDate: verification?.verifiedAt ?? detail.verifiedAt ?? detail.meetingVerificationDate,

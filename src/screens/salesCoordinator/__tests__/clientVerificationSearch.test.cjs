@@ -5,7 +5,7 @@ const fs = require('node:fs'), ts = require('typescript');
 const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const exported = {}; new Function('exports', output)(exported);
 
-function renderAssignedFilter(openFilter, query = '', { verified = true, records, filters = {}, directoryNames = [] } = {}) {
+function renderAssignedFilterTree(openFilter, query = '', { verified = true, records, filters = {}, directoryNames = [], onFiltersChange = () => {} } = {}) {
   const constants = {};
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
   let stateIndex = 0;
@@ -13,6 +13,7 @@ function renderAssignedFilter(openFilter, query = '', { verified = true, records
     if (name === 'react') return { memo: value => value, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => { const index = stateIndex++; return [index === 0 ? openFilter : index === 2 ? query : index === 3 ? directoryNames : value, () => {}]; } };
     if (name === 'react/jsx-runtime') return require(name);
     if (name === 'react-native') return { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', TextInput: 'Input', View: 'View', useWindowDimensions: () => ({ width: 1400 }) };
+    if (name.endsWith('/CustomDateRangeFilter')) return { CustomDateRangeFilter: 'CustomDateRangeFilter' };
     if (name.endsWith('/coordinatorConstants')) return constants;
     if (name.endsWith('/coordinatorUtils')) return { meetingRole: row => row.employeeRole, show: value => String(value ?? '') };
     if (name.endsWith('/salesCoordinatorStyles')) return { styles: {} };
@@ -20,9 +21,26 @@ function renderAssignedFilter(openFilter, query = '', { verified = true, records
   };
   const component = {};
   new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, withUiModules(imports));
-  const tree = component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange() {} });
+  return component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange });
+}
+
+function renderAssignedFilter(openFilter, query = '', options = {}) {
+  const tree = renderAssignedFilterTree(openFilter, query, options);
   const text = node => node == null || typeof node === 'boolean' ? '' : typeof node !== 'object' ? String(node) : Array.isArray(node) ? node.map(text).join('') : text(node.props?.children);
   return text(tree);
+}
+
+function findNode(tree, type) {
+  if (!tree || typeof tree !== 'object') return undefined;
+  if (Array.isArray(tree)) {
+    for (const child of tree) {
+      const found = findNode(child, type);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (tree.type === type) return tree;
+  return findNode(tree.props?.children, type);
 }
 
 test('Verified Assigned To includes existing SC names even when the current page contains only SM records', () => {
@@ -171,4 +189,20 @@ test('Verified meeting type options include every standard stage on a lead-only 
  const expected=['Intro Meeting','1st Meeting','2nd Meeting','3rd Meeting','4th Meeting','5th Meeting','6th Meeting','7th Meeting','8th Meeting','9th Meeting','10th Meeting','Client Meeting'];
  const positions=expected.map(value=>text.indexOf(value));assert.ok(positions.every(position=>position>=0));
  assert.ok(positions.slice(1).every((position,index)=>position>positions[index]));
+});
+
+test('Verified Meeting Date opens the shared custom range picker and keeps the existing range filter format', () => {
+  let update;
+  const tree = renderAssignedFilterTree(null, '', {
+    filters: { meetingDate: 'range:2026-11-01,2026-11-30', employeeName: 'Rajat' },
+    onFiltersChange: next => { update = next; },
+  });
+  const picker = findNode(tree, 'CustomDateRangeFilter');
+  assert.ok(picker);
+  assert.deepEqual(picker.props.value, { from: '2026-11-01', to: '2026-11-30' });
+  picker.props.onChange({ from: '2026-12-01', to: '2026-12-21' });
+  assert.deepEqual(update({ meetingDate: 'range:2026-11-01,2026-11-30', employeeName: 'Rajat' }), {
+    meetingDate: 'range:2026-12-01,2026-12-21',
+    employeeName: 'Rajat',
+  });
 });

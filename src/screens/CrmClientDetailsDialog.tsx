@@ -58,9 +58,12 @@ const profileEditSections: Array<{ title: string; fields: EditField[] }> = [
       { key: 'clientSource', label: 'Client Source' },
       { key: 'sourceDescription', label: 'Source Description', multiline: true },
       { key: 'applicationReceivedDate', label: 'Application Received Date' },
-      { key: 'applicationMode', label: 'Application Mode' },
       { key: 'clientReportDate', label: 'Client Report Date' },
     ],
+  },
+  {
+    title: 'Other Important Information',
+    fields: [{ key: 'applicationMode', label: 'Other Important Information', multiline: true }],
   },
   {
     title: 'Investment Details',

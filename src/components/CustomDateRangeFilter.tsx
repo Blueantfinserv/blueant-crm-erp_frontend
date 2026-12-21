@@ -1,5 +1,5 @@
 import { palette, fontTokens } from '../theme/designTokens';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button as Pressable } from './ui/Button';
 import { Icon } from 'react-native-paper';
@@ -7,17 +7,18 @@ import { InlineCalendar } from '../screens/salesCoordinator/components/Coordinat
 
 export type CustomDateRange = { from: string; to: string };
 // Extracted from DashboardListScreen: reuse the existing range calendar and actions.
-export function CustomDateRangeFilter({ value, onChange, compact = false }: { compact?: boolean; value: CustomDateRange | null; onChange: (range: CustomDateRange | null) => void }) {
+export function CustomDateRangeFilter({ value, onChange, compact = false, renderTrigger }: { compact?: boolean; value: CustomDateRange | null; onChange: (range: CustomDateRange | null) => void; renderTrigger?: (open: () => void) => ReactNode }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [draftRange, setDraftRange] = useState<CustomDateRange>({ from: '', to: '' });
   const [dateTarget, setDateTarget] = useState<'from' | 'to'>('from');
+  const openCalendar = () => { setDraftRange(value ?? { from: '', to: '' }); setDateTarget('from'); setCalendarOpen(true); };
   return <>
-    <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={value ? `Custom Date Range: ${value.from} to ${value.to}` : 'Choose custom date range'} accessibilityState={{ selected: Boolean(value) }}
-      onPress={() => { setDraftRange(value ?? { from: '', to: '' }); setDateTarget('from'); setCalendarOpen(true); }}
+    {renderTrigger ? renderTrigger(openCalendar) : <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={value ? `Custom Date Range: ${value.from} to ${value.to}` : 'Choose custom date range'} accessibilityState={{ selected: Boolean(value) }}
+      onPress={openCalendar}
       style={[styles.periodButton, { minHeight: 36, backgroundColor: value ? palette.teal : '#F0FDFA', borderColor: palette.teal, maxWidth: '100%', flexShrink: 1 }, compact && { minWidth: 0, flex: 1, flexBasis: 0, paddingHorizontal: 2, paddingVertical: 6 }]}>
       <Icon source="calendar-month-outline" size={16} color={value ? palette.white : palette.teal} />
       <Text numberOfLines={1} style={[styles.periodText, { flexShrink: 1, color: value ? palette.white : palette.teal }, compact && { fontSize: 8, lineHeight: 10 }]}>{compact ? 'Custom' : value ? `${value.from} to ${value.to}` : 'Custom Date Range'}</Text>
-    </Pressable>
+    </Pressable>}
       <Modal transparent visible={calendarOpen} animationType="fade" onRequestClose={() => setCalendarOpen(false)}>
         <Pressable preserveLayout style={styles.rangeBackdrop} onPress={() => setCalendarOpen(false)}>
           <Pressable preserveLayout style={styles.rangeCard} onPress={(event) => event.stopPropagation()}>

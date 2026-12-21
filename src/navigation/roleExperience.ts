@@ -14,6 +14,8 @@ const roleExperienceMap: Record<AuthRole, FrontendExperience> = {
   ADMIN: 'ADMIN',
   BUSINESS_HEAD: 'UNAVAILABLE',
   SALES_MANAGER: 'SALES_MANAGER',
+  // RM_TL sign-in is enabled; its dedicated dashboard is intentionally not wired yet.
+  RM_TL: 'UNAVAILABLE',
   SM_TL: 'UNAVAILABLE',
   SM_HEAD: 'UNAVAILABLE',
   // Sales Coordinators use the shared individual sales workspace.

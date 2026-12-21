@@ -62,6 +62,12 @@ const roleNavigationConfig: Partial<Record<AuthRole, RoleNavigationConfig>> = {
       { key: 'leads', label: 'Prospects', route: 'leads' },
     ],
   },
+  RM_TL: {
+    role: 'RM_TL',
+    title: 'RM Team Leader',
+    subtitle: 'The RM Team Leader dashboard will be enabled separately.',
+    menuItems: [],
+  },
   RELATIONSHIP_MANAGER: {
     role: 'RELATIONSHIP_MANAGER',
     title: 'Relationship Manager Dashboard',

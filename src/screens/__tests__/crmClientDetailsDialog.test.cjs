@@ -120,7 +120,7 @@ test('shared screen uses supplied CRM data without starting RM/SC-only history o
   '/clientMeeting':{clientMeetingApi:{getProfile:()=>{profileCalls++;return Promise.resolve(client);}}},
   '/theme':{theme:{shadow:{card:{}}}},
  });
- const profile={...client,investmentTypes:['SIP'],nominees:[],documents:[]};
+ const profile={...client,investmentTypes:['SIP'],nominees:[],documents:[],applicationMode:'Additional_information\nFollow up next week'};
  const props={lead:{id:'C1',taskKind:'CLIENT',clientCode:'C1',name:'Amit',phone:'9999911111',taskLabel:'CLIENT',locationText:'Noida',coordinates:{latitude:0,longitude:0},remarks:'note',lastUpdated:'20 Nov'},onBack:()=>{},embedded:true,clientDetails:{profile,profileLoading:false,profileError:null,history:snapshot}};
  const tree=h.render('SalesManagerLeadDetailScreen',props);
  assert.deepEqual(historyCodes,[undefined]);assert.equal(profileCalls,0);
@@ -128,6 +128,16 @@ test('shared screen uses supplied CRM data without starting RM/SC-only history o
  assert.equal(find(tree,n=>n.props?.accessibilityLabel==='Update meeting for Amit'),null);
  assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Personal & Address'));
  assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Investment Details'));
+ assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Other Important Information'));
+ assert.ok(find(tree,n=>n.type==='Text'&&n.props.children===profile.applicationMode));
+ assert.ok(find(tree,n=>n.props?.accessibilityLabel==='Open location for Amit in Google Maps'));
+ assert.equal(find(tree,n=>n.props?.title==='Location'),null);
+ const writes=[];
+ const editable=h.render('SalesManagerLeadDetailScreen',{...props,crmEdit:{draft:{applicationMode:'Edited client notes'},onChange:(...args)=>writes.push(args)}});
+ const otherInfoInput=find(editable,n=>n.props?.accessibilityLabel==='Other Important Information');
+ assert.equal(otherInfoInput.props.multiline,true);
+ otherInfoInput.props.onChangeText('New notes');
+ assert.deepEqual(writes,[['applicationMode','New notes']]);
  const rm={...props,embedded:false,clientDetails:undefined,onUpdateMeeting:()=>updated++};
  const rmTree=h.render('SalesManagerLeadDetailScreen',rm);
  assert.equal(historyCodes.at(-1),'C1');assert.equal(profileCalls,1);
