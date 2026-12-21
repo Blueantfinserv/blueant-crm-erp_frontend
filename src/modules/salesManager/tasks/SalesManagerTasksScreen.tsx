@@ -3,7 +3,7 @@ import { palette } from '../../../theme/designTokens';
 import { VirtualizedTaskList } from './components/VirtualizedTaskList';
 import { ActivityIndicator, Linking, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
-import { Input as TextInput } from '../../../components/ui/Input';
+import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { theme } from '../../../theme/theme';
 import { useAppTheme } from '../../../theme/ThemeProvider';
@@ -65,10 +65,7 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
 
             <View style={[styles.filters, isMobile && !allTaskMode && !future3DaysTaskMode && !allLeadsMode && styles.mobileFilters]}>
               <View style={[styles.searchContainer, searchFocused && styles.searchContainerFocused, isMobile && !allTaskMode && !future3DaysTaskMode && !allLeadsMode && styles.mobileSearch, (allTaskMode || future3DaysTaskMode || allLeadsMode) && styles.allTaskSearch]}>
-                <View style={styles.searchIcon}>
-                  <Icon source="magnify" size={18} color={theme.colors.primary} />
-                </View>
-                <TextInput preserveLayout
+                <SearchField leadingIcon="magnify" leadingIconContainerStyle={styles.searchIcon} leadingIconColor={theme.colors.primary}
                   value={search}
                   onChangeText={setSearch}
                   onFocus={() => setSearchFocused(true)}
@@ -76,13 +73,10 @@ export function SalesManagerTasksScreen({ active = true, historyCycle, onCreateN
                   placeholder={allTaskMode || taskToDoMode || todaysTaskMode || pendingTaskMode || future3DaysTaskMode || allLeadsMode ? 'Search by name, mobile or code' : 'Search by name or mobile number'}
                   placeholderTextColor={theme.colors.subtle}
                   returnKeyType="search"
-                  style={styles.searchInput}
+                  inputStyle={styles.searchInput}
+                  onClear={() => setSearch('')}
+                  clearAccessibilityLabel="Clear search"
                 />
-                {search ? (
-                  <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
-                    <Icon source="close-circle" size={18} color={theme.colors.subtle} />
-                  </Pressable>
-                ) : null}
               </View>
 
               {allTaskMode ? (

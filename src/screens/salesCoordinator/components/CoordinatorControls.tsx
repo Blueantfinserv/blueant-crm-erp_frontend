@@ -4,7 +4,7 @@ import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import { useEffect,useRef,useState,type MutableRefObject } from 'react';
 import { ActivityIndicator, Animated, Easing, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
-import { Input as TextInput } from '../../../components/ui/Input';
+import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { popupStyles,styles } from '../../salesCoordinatorStyles';
 import { PAGE_SIZE } from '../coordinatorConstants';
@@ -82,10 +82,10 @@ export function Metric({ icon, value, label, tone }: { icon: string; value: numb
 export function TaskToolbar({ search, onSearch, status, onStatus }: { search: string; onSearch: (value: string) => void; status: 'ALL' | 'TODAY' | 'PENDING'; onStatus: (value: 'ALL' | 'TODAY' | 'PENDING') => void }) {
   const compact = useWindowDimensions().width < 760;
   if (compact) return <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-    <TextInput preserveLayout value={search} onChangeText={onSearch} placeholder="Search name or number" placeholderTextColor={palette.subtle} accessibilityLabel="Search sales person tasks" style={[styles.filterInput, { flex: 1, minWidth: 0, width: undefined, height: 40, fontSize: fontTokens.bodySmall }]} />
+    <SearchField value={search} onChangeText={onSearch} placeholder="Search name or number" placeholderTextColor={palette.subtle} accessibilityLabel="Search sales person tasks" inputStyle={[styles.filterInput, { flex: 1, minWidth: 0, width: undefined, height: 40, fontSize: fontTokens.bodySmall }]} />
     <View style={{ width: 110, flexShrink: 0 }}><VerificationDropdown label="Filter tasks" value={status} onChange={(value) => { if (value === 'ALL' || value === 'TODAY' || value === 'PENDING') onStatus(value); }} options={[{ label: 'All tasks', value: 'ALL' }, { label: 'Today', value: 'TODAY' }, { label: 'Pending', value: 'PENDING' }]} /></View>
   </View>;
-  return <View style={[styles.taskToolbar, styles.taskToolbarHeader, compact && { width: '100%', alignItems: 'stretch', flexDirection: 'column', gap: 8 }]}><TextInput preserveLayout value={search} onChangeText={onSearch} placeholder="Search lead name or number" placeholderTextColor={palette.subtle} style={[styles.filterInput, compact && { width: '100%', minHeight: 40, fontSize: fontTokens.body }]} /><View style={[styles.chips, compact && { width: '100%' }]}>{(['ALL', 'TODAY', 'PENDING'] as const).map((value) => <Pressable preserveLayout key={value} onPress={() => onStatus(value)} style={[styles.chip, compact && { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' }, status === value && styles.chipActive]}><Text style={[styles.chipText, status === value && styles.chipTextActive]}>{value === 'ALL' ? 'ALL TASKS' : `${value} TASKS`}</Text></Pressable>)}</View></View>;
+  return <View style={[styles.taskToolbar, styles.taskToolbarHeader, compact && { width: '100%', alignItems: 'stretch', flexDirection: 'column', gap: 8 }]}><SearchField value={search} onChangeText={onSearch} placeholder="Search lead name or number" placeholderTextColor={palette.subtle} inputStyle={[styles.filterInput, compact && { width: '100%', minHeight: 40, fontSize: fontTokens.body }]} /><View style={[styles.chips, compact && { width: '100%' }]}>{(['ALL', 'TODAY', 'PENDING'] as const).map((value) => <Pressable preserveLayout key={value} onPress={() => onStatus(value)} style={[styles.chip, compact && { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' }, status === value && styles.chipActive]}><Text style={[styles.chipText, status === value && styles.chipTextActive]}>{value === 'ALL' ? 'ALL TASKS' : `${value} TASKS`}</Text></Pressable>)}</View></View>;
 }
 
 export function State({ message, loading = false, progress = 0, percentageStep = 1, onProgressComplete, simple = false }: { simple?: boolean; message: string; loading?: boolean; progress?: number; percentageStep?: number; onProgressComplete?: () => void }) {

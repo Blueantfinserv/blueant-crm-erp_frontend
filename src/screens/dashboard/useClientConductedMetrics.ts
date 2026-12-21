@@ -9,10 +9,10 @@ import { buildClientContactCycles } from './clientContactCycles';
 export function useClientConductedMetrics(enabled: boolean, employeeCode?: string, userId?: string | number) {
   const source = useClientDashboardData(enabled, employeeCode);
   const records = source.meetings;
-  const clients = source.clients;
+  const clients = (source.performanceClients ?? source.clients);
   const ready = source.meetingsReady;
   const error = source.meetingError;
-  const contactCycles = useMemo(() => buildClientContactCycles(clients, records, employeeCode, ready && source.clientsReady && !error && !source.clientError), [clients, records, employeeCode, ready, source.clientsReady, error, source.clientError]);
+  const contactCycles = useMemo(() => buildClientContactCycles(clients, records, employeeCode, ready && (source.performanceClientsReady ?? source.clientsReady) && !error && !(source.performanceClientError ?? source.clientError)), [clients, records, employeeCode, ready, (source.performanceClientsReady ?? source.clientsReady), error, (source.performanceClientError ?? source.clientError)]);
   const metrics = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -31,9 +31,9 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
     return Array.from({ length: 10 }, (_, index) => ready
       ? getClientsByConductedMeetingCount(scoped, index + 1).length : null);
   }, [records, employeeCode, ready, error]);
-  const status = useMemo(() => ready && source.clientsReady
+  const status = useMemo(() => ready && (source.performanceClientsReady ?? source.clientsReady)
     ? getClientMeetingStatus(clients, records, employeeCode)
-    : { total: null, twice: null, once: null, notMet: null }, [clients, records, employeeCode, ready, error, source.clientsReady, source.clientError]);
+    : { total: null, twice: null, once: null, notMet: null }, [clients, records, employeeCode, ready, error, (source.performanceClientsReady ?? source.clientsReady), (source.performanceClientError ?? source.clientError)]);
   const meetingTrend = useMemo(() => {
     const now = new Date();
     const meetings = filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode);
@@ -50,5 +50,5 @@ export function useClientConductedMetrics(enabled: boolean, employeeCode?: strin
   const totalMeetingCount = useMemo(() => ready
     ? filterConductedMeetingsForEmployee(mergeConductedMeetings(records), employeeCode).length
     : null, [records, employeeCode, ready]);
-  return { metrics, error, contactCycles, cycleError: source.clientError ?? error, statusError: source.clientError ?? error, meetingCounts, totalMeetingCount, status, meetingTrend };
+  return { metrics, error, contactCycles, cycleError: (source.performanceClientError ?? source.clientError) ?? error, statusError: (source.performanceClientError ?? source.clientError) ?? error, meetingCounts, totalMeetingCount, status, meetingTrend };
 }

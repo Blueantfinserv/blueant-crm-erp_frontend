@@ -73,21 +73,35 @@ export function buildMonthlyTrend(dates: readonly (string | undefined)[], ready:
 
 export function getWeeklyTrendRange(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 77);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 357);
   return { fromDate: dateKey(start), toDate: dateKey(now) };
 }
+
+const ordinal = (value: number) => {
+  const suffix = value % 100 >= 11 && value % 100 <= 13
+    ? 'th'
+    : value % 10 === 1 ? 'st' : value % 10 === 2 ? 'nd' : value % 10 === 3 ? 'rd' : 'th';
+  return `${value}${suffix}`;
+};
+
+const weekLabel = (start: Date) => {
+  const representative = new Date(start);
+  representative.setDate(representative.getDate() + 3);
+  const weekOfMonth = Math.ceil(representative.getDate() / 7);
+  return `${representative.toLocaleString('en-US', { month: 'short' })} ${ordinal(weekOfMonth)} week`;
+};
 
 export function buildWeeklyTrend(dates: readonly (string | undefined)[], ready: boolean, now = new Date()): TrendSeries {
   const today = dateKey(now);
   const currentWeekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   currentWeekStart.setDate(currentWeekStart.getDate() - ((currentWeekStart.getDay() + 6) % 7));
-  const weeks = Array.from({ length: 12 }, (_, index) => {
+  const weeks = Array.from({ length: 52 }, (_, index) => {
     const start = new Date(currentWeekStart);
-    start.setDate(start.getDate() - (11 - index) * 7);
+    start.setDate(start.getDate() - (51 - index) * 7);
     return {
       start: dateKey(start),
       end: dateKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)),
-      label: `Week ${index + 1}`,
+      label: weekLabel(start),
     };
   });
   const normalizedDates = dates.map(calendarDate);
@@ -101,7 +115,7 @@ export function buildWeeklyTrend(dates: readonly (string | undefined)[], ready: 
       count: ready ? totals[index] : null,
     })),
     growth: ready
-      ? periodGrowth(totals.slice(6).reduce((a, b) => a + b, 0), totals.slice(0, 6).reduce((a, b) => a + b, 0))
+      ? periodGrowth(totals.slice(26).reduce((a, b) => a + b, 0), totals.slice(0, 26).reduce((a, b) => a + b, 0))
       : null,
   };
 }

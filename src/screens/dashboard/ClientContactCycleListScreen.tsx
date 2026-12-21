@@ -1,11 +1,23 @@
 import { useMemo } from 'react';
 import { DashboardListScreen } from '../../modules/salesManager/dashboard/components/DashboardListScreen';
 import { toConductedMeetingListItem } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
-import { mapClientBaseToSalesTask } from '../../modules/salesManager/tasks/taskMappers';
+import { mapClientBaseToSalesTask, mapLeadToSalesTask } from '../../modules/salesManager/tasks/taskMappers';
+import type { ClientWorkFollowResponse } from '../../types/crm';
 import type { SalesTask } from '../../modules/salesManager/tasks/types/tasks';
 import type { DashboardListCard, DashboardListSelection } from '../../modules/salesManager/dashboard/types/dashboard';
 import { getClientContactCycleDetails } from './clientContactCycles';
 import { useClientDashboardData } from './useClientDashboardData';
+
+function detailsTaskFor(client: ClientWorkFollowResponse, index: number) {
+  const code = client.clientCode ?? '';
+  if (code.startsWith('lead:') || code.startsWith('lead-code:')) return mapLeadToSalesTask({
+    leadId: code.startsWith('lead:') ? Number(code.slice(5)) : undefined,
+    leadCode: code.startsWith('lead-code:') ? code.slice(10) : undefined,
+    clientName: client.clientName, mobileNumber: client.mobileNumber,
+    assignedEmployeeCode: client.assignedSalesPersonCode,
+  }, index);
+  return mapClientBaseToSalesTask(client, index);
+}
 
 export function ClientContactCycleListScreen({ selection, employeeCode, onBack, onOpenDetails }: {
   selection: NonNullable<DashboardListSelection['contactCycle']>;
@@ -14,18 +26,18 @@ export function ClientContactCycleListScreen({ selection, employeeCode, onBack, 
   onOpenDetails?: (task: SalesTask) => void;
 }) {
   const source = useClientDashboardData(true, employeeCode);
-  const ready = source.clientsReady && source.meetingsReady;
-  const error = source.clientError ?? source.meetingError;
-  const group = useMemo(() => getClientContactCycleDetails(source.clients, source.meetings, employeeCode, selection.periodIndex, new Date(), selection.year),
-    [source.clients, source.meetings, employeeCode, selection.periodIndex, selection.year]);
+  const ready = (source.performanceClientsReady ?? source.clientsReady) && source.meetingsReady;
+  const error = (source.performanceClientError ?? source.clientError) ?? source.meetingError;
+  const group = useMemo(() => getClientContactCycleDetails((source.performanceClients ?? source.clients), source.meetings, employeeCode, selection.periodIndex, new Date(), selection.year),
+    [(source.performanceClients ?? source.clients), source.meetings, employeeCode, selection.periodIndex, selection.year]);
   const items = useMemo(() => {
     if (!ready) return [];
     if (selection.metric === 'total') return group.meetings.map((meeting, index) => {
       const item = toConductedMeetingListItem(meeting, 'lastMonth', meeting.meetingDate?.slice(0, 10) ?? 'Date unavailable');
-      const client = source.clients.find(client => (meeting.clientCode && client.clientCode === meeting.clientCode)
+      const client = (source.performanceClients ?? source.clients).find(client => (meeting.clientCode && client.clientCode === meeting.clientCode)
         || (meeting.clientId != null && client.clientId === meeting.clientId));
       return { ...item, id: `${item.id}:${index}`, secondaryText: [meeting.clientCode, meeting.meetingTitle].filter(Boolean).join(' | '),
-        detailsTask: client ? mapClientBaseToSalesTask(client, index) : undefined };
+        detailsTask: client ? detailsTaskFor(client, index) : undefined };
     });
     const clients = selection.metric === 'unique' ? group.metClients : group.notMetClients;
     const latestDates = new Map<string, string>();
@@ -47,10 +59,10 @@ export function ClientContactCycleListScreen({ selection, employeeCode, onBack, 
         : 'Not met in this period',
       dateValue: selection.metric === 'unique' ? date : undefined,
       period: 'lastMonth' as const,
-      detailsTask: mapClientBaseToSalesTask(client, index),
+      detailsTask: detailsTaskFor(client, index),
     };
     });
-  }, [ready, group, selection.metric, source.clients]);
+  }, [ready, group, selection.metric, (source.performanceClients ?? source.clients)]);
   const title = selection.metric === 'total' ? 'Total Meeting' : selection.metric === 'unique' ? 'Unique Meeting' : 'Not Met';
   const card: DashboardListCard = {
     id: 'client-contact-cycle-list', title: `${title} | ${group.label} ${selection.year}`,

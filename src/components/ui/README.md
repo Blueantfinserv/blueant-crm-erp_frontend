@@ -5,6 +5,7 @@ keep chart series, workflow status colors and branding distinct.
 
 - `Button`: primary, secondary, ghost, danger, success and hold; small/medium/large.
 - `Input`: controlled or uncontrolled React Native input with forwarded refs.
+- `SearchField`: shared search input with optional leading icon, accessory and clear action; filtering stays with the caller. Use it for search queries instead of composing an input and icon in each screen.
 - `DropdownTrigger` / `DropdownOption`: shared appearance and accessibility, with
   selection, opening, filtering and positioning owned by the existing caller.
 - `Surface`: shared card/panel appearance.

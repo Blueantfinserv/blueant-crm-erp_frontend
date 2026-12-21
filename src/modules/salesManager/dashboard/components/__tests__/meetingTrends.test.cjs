@@ -80,18 +80,17 @@ test('shared trend helper preserves SM month range and point calculation for tea
  assert.equal(trend.growth,100);
 });
 
-test('weekly trends use the last 12 Monday-based weeks and accept legacy client dates',()=>{
+test('weekly trends use the last 52 Monday-based weeks and label the week within its month',()=>{
  const weekNow=new Date(2026,11,16,12);
- assert.deepEqual(getWeeklyTrendRange(weekNow),{fromDate:'2026-09-28',toDate:'2026-12-16'});
+ assert.deepEqual(getWeeklyTrendRange(weekNow),{fromDate:'2025-12-22',toDate:'2026-12-16'});
  const trend=buildWeeklyTrend(['2026-09-28','2026:12- 15','2026-12-17','2026:02- 30'],true,weekNow);
- assert.equal(trend.points.length,12);
- assert.deepEqual(trend.points.map(point=>point.month),[
-  '2026-09-28','2026-10-05','2026-10-12','2026-10-19','2026-10-26','2026-11-02',
-  '2026-11-09','2026-11-16','2026-11-23','2026-11-30','2026-12-07','2026-12-14',
- ]);
- assert.deepEqual(trend.points.map(point=>point.label),Array.from({length:12},(_,index)=>`Week ${index+1}`));
- assert.deepEqual(trend.points.map(point=>point.count),[1,0,0,0,0,0,0,0,0,0,0,1]);
- assert.equal(trend.growth,0);
+ assert.equal(trend.points.length,52);
+ assert.equal(trend.points[0].month,'2025-12-22');
+ assert.equal(trend.points.at(-1).month,'2026-12-14');
+ assert.equal(trend.points[8].label,'Feb 3rd week');
+ assert.equal(trend.points[40].count,1);
+ assert.equal(trend.points[51].count,1);
+ assert.equal(trend.growth,null);
  assert.ok(buildWeeklyTrend([],false,weekNow).points.every(point=>point.count===null));
 });
 

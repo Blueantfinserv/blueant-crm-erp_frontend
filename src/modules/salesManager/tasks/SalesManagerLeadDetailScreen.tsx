@@ -1,6 +1,6 @@
 import { Surface } from '../../../components/ui/Surface';
 import { palette, fontTokens } from '../../../theme/designTokens';
-import { meetingVerificationDisplay } from './meetingVerificationDisplay';
+import { getVerifiedConductedMeetingCount, meetingConductedDisplay, meetingStageLabelForCount, meetingVerificationDisplay } from './meetingVerificationDisplay';
 import { sortedClientHistory } from '../../../utils/clientHistorySelectors';
 import { useAuth } from '../../../context/AuthContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -204,6 +204,8 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
   const meetingHistory = useMemo(() => isClient
     ? sortedClientHistory(clientHistory.history ?? []) as unknown as MeetingResponse[]
     : prospectHistory, [isClient, clientHistory.history, prospectHistory]);
+  const verifiedConductedMeetingCount = getVerifiedConductedMeetingCount(meetingHistory);
+  const completedStageLabel = meetingStageLabelForCount(verifiedConductedMeetingCount);
   const rejectedMeeting = meetingHistory.find(meeting => meetingVerificationDisplay(meeting).status === 'REJECTED');
   const rejectedVerification = rejectedMeeting ? meetingVerificationDisplay(rejectedMeeting) : undefined;
   const historyLoading = isClient ? Boolean(lead.clientCode) && clientHistory.history === undefined && !clientHistory.error : prospectHistoryLoading;
@@ -348,7 +350,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
 
             <View style={[styles.stagePill, isMobile && styles.mobileStagePill]}>
               <View style={styles.stageDot} />
-              <Text style={styles.stagePillText}>{lead.taskLabel}</Text>
+              <Text style={styles.stagePillText}>{!isClient && !historyLoading && !historyError && completedStageLabel ? completedStageLabel : lead.taskLabel}</Text>
             </View>
 
             <View style={[styles.heroActions, isMobile && styles.mobileHeroActions]}>
@@ -597,10 +599,10 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
         </View>
 
         {!hideCrmClientExtras ? <Surface preserveLayout style={[styles.panel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>
-          <SectionHeading compact={splitClientRemarks} icon="history" title="Meeting History" subtitle={historyLoading ? 'Loading meeting history...' : `${meetingHistory.length} meeting${meetingHistory.length === 1 ? '' : 's'} recorded`} />
+          <SectionHeading compact={splitClientRemarks} icon="history" title="Meeting History" subtitle={historyLoading ? 'Loading meeting history...' : `${verifiedConductedMeetingCount} meeting${verifiedConductedMeetingCount === 1 ? '' : 's'} recorded`} />
           {isClient && clientHistory.history !== undefined && historyError ? <Text accessibilityRole="alert" style={[styles.historyStateText, styles.historyError]}>Refresh failed. Showing previously loaded history. {historyError}</Text> : null}
           {isClient && clientHistory.history !== undefined && clientHistory.loading ? <Text style={styles.historyStateText}>Refreshing meeting history...</Text> : null}
-          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color={palette.violet} /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color={palette.danger} /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const verification = meetingVerificationDisplay(meeting); const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={styles.historyTop}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><Text style={[styles.historyStatus, verification.status === 'REJECTED' && styles.historyRejected]}>{verification.label ?? (isClient ? clientMeeting.meetingConducted ?? clientMeeting.meetingStatus ?? 'SCHEDULED' : meeting.meetingStatus ?? 'SCHEDULED')}</Text></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{verification.reason ? <Text style={[styles.historyRemarks, { color: palette.dangerStrong }]}>Not verified reason: {verification.reason}</Text> : null}{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color={palette.subtle} /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
+          {historyLoading ? <View style={styles.historyState}><ActivityIndicator size="small" color={palette.violet} /><Text style={styles.historyStateText}>Loading meeting history...</Text></View> : historyError && !(isClient && clientHistory.history !== undefined) ? <View style={styles.historyState}><Icon source="alert-circle-outline" size={18} color={palette.danger} /><Text style={[styles.historyStateText, styles.historyError]}>{historyError}</Text></View> : meetingHistory.length ? <View style={styles.historyList}>{meetingHistory.map((meeting, index) => { const clientMeeting = meeting as unknown as ClientMeetingResponse; const verification = meetingVerificationDisplay(meeting); const conducted = meetingConductedDisplay(meeting); const remarks = meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion; const time = isClient ? clientMeeting.meetingTime : meeting.meetingTime; const nextPlan = isClient ? clientMeeting.nextPlanDate : meeting.nextMeetingDate; const verificationLabel = verification.label ?? 'Pending Verification'; return <View key={meeting.meetingCode ?? `${meeting.id ?? index}`} style={[styles.historyRow, splitClientRemarks && styles.compactHistoryRow]}><View style={styles.historyDot} /><View style={styles.historyCopy}><View style={[styles.historyTop, isMobile && styles.mobileHistoryTop]}><Text style={styles.historyTitle}>{isClient ? `Client Meeting${clientMeeting.meetingNumber ? ` ${clientMeeting.meetingNumber}` : ''}` : meeting.meetingTitle ?? meeting.meetingType ?? 'Meeting'}</Text><View style={[styles.historyStatusRow, isMobile && styles.mobileHistoryStatusRow]}><Text numberOfLines={1} style={[styles.historyStatus, verification.status === 'REJECTED' && styles.historyRejected]}>{verificationLabel}</Text><Text numberOfLines={1} style={[styles.historyStatus, conducted.conducted ? styles.historyConducted : styles.historyNotConducted]}>{conducted.label}</Text></View></View><Text style={styles.historyMeta}>{meeting.meetingDate ?? 'Date not available'}{meetingTimeText(time) ? ` · ${meetingTimeText(time)}` : ''}</Text>{verification.reason ? <Text style={[styles.historyRemarks, { color: palette.dangerStrong }]}>Not verified reason: {verification.reason}</Text> : null}{remarks ? <Text style={styles.historyRemarks}>Remarks: {remarks}</Text> : null}{nextPlan ? <Text style={styles.historyNext}>Next plan: {nextPlan}</Text> : null}</View></View>; })}</View> : <View style={styles.historyState}><Icon source="calendar-blank-outline" size={18} color={palette.subtle} /><Text style={styles.historyStateText}>No meeting history is available for this {isClient ? 'client' : 'prospect'}.</Text></View>}
         </Surface> : null}
       </ScrollView>
     </View>
@@ -757,7 +759,12 @@ const styles = StyleSheet.create({
   historyTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   historyTitle: { minWidth: 0, flex: 1, color: '#1E1B4B', fontSize: fontTokens.small, fontWeight: '900' },
   historyRejected: { color: palette.dangerStrong, backgroundColor: palette.dangerSoft },
-  historyStatus: { maxWidth: '42%', overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 99, color: '#5B21B6', fontSize: 7, fontWeight: '900', backgroundColor: '#EDE9FE' },
+  historyStatus: { flexShrink: 0, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 99, color: '#5B21B6', fontSize: 7, fontWeight: '900', backgroundColor: '#EDE9FE' },
+  historyStatusRow: { flexDirection: 'row', flexShrink: 0, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  mobileHistoryTop: { flexDirection: 'column', alignItems: 'flex-start', gap: 5 },
+  mobileHistoryStatusRow: { justifyContent: 'flex-start', flexWrap: 'wrap' },
+  historyConducted: { color: '#166534', backgroundColor: '#DCFCE7' },
+  historyNotConducted: { color: '#9A3412', backgroundColor: '#FFEDD5' },
   historyMeta: { marginTop: 4, color: palette.muted, fontSize: 9, fontWeight: '700' },
   historyRemarks: { marginTop: 5, color: '#475569', fontSize: fontTokens.caption, lineHeight: 15, fontWeight: '600' },
   historyNext: { marginTop: 3, color: palette.primary, fontSize: 9, fontWeight: '800' },

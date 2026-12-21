@@ -8,9 +8,11 @@ const mocks = {
   react: { forwardRef: render => render },
   'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { Pressable: 'Pressable', TextInput: 'TextInput', View: 'View', Text: 'Text', ActivityIndicator: 'Spinner' },
+  'react-native-paper': { Icon: 'Icon' },
 };
 const { Button } = loadTs('src/components/ui/Button.tsx', mocks);
 const { Input } = loadTs('src/components/ui/Input.tsx', mocks);
+const { SearchField } = loadTs('src/components/ui/SearchField.tsx', mocks);
 const { Surface } = loadTs('src/components/ui/Surface.tsx', mocks);
 const { Badge } = loadTs('src/components/ui/Badge.tsx', mocks);
 const { DropdownOption } = loadTs('src/components/ui/DropdownControls.tsx', mocks);
@@ -54,6 +56,43 @@ test('input migration preserves value, cursor, focus ref, validation and keyboar
   assert.equal(node.props.ref, ref);
   assert.equal(node.props.secureTextEntry, true);
   assert.equal(node.props.value, '123');
+});
+
+test('search field shares icon, input and clear action without owning query behavior', () => {
+  const onChangeText = () => {}, onClear = () => {}, accessory = { type: 'Close', props: {} };
+  const children = SearchField({
+    value: 'blueant',
+    onChangeText,
+    accessibilityLabel: 'Search clients',
+    leadingIcon: 'magnify',
+    leadingIconColor: '#123456',
+    inputStyle: { minHeight: 34 },
+    trailingAccessory: accessory,
+    onClear,
+    clearAccessibilityLabel: 'Clear client search',
+  }).props.children;
+
+  assert.equal(children.length, 4);
+  assert.equal(children[0].type, 'Icon');
+  assert.equal(children[0].props.source, 'magnify');
+  assert.equal(children[1].type.name, 'Input');
+  assert.equal(children[1].props.preserveLayout, true);
+  assert.equal(children[1].props.value, 'blueant');
+  assert.equal(children[1].props.onChangeText, onChangeText);
+  assert.equal(children[1].props.style.minHeight, 34);
+  assert.equal(children[2], accessory);
+  assert.equal(children[3].type.name, 'Button');
+  assert.equal(children[3].props.accessibilityLabel, 'Clear client search');
+  assert.equal(children[3].props.onPress, onClear);
+});
+
+test('search field hides clear action for an empty query and forwards the input ref', () => {
+  const ref = { current: null };
+  const children = SearchField({ value: '', accessibilityLabel: 'Search records' }, ref).props.children.filter(Boolean);
+  assert.equal(children.length, 1);
+  assert.equal(children[0].type.name, 'Input');
+  assert.equal(children[0].props.ref, ref);
+  assert.equal(children[0].props.value, '');
 });
 
 test('surface and badge compatibility mode add no containers or dimensions', () => {

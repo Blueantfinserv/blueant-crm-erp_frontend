@@ -4,7 +4,7 @@ import { palette, fontTokens } from '../theme/designTokens';
 import { useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 
 export function CrmAssignedToDropdown({ value, options, onChange }: {
@@ -36,12 +36,11 @@ export function CrmAssignedToDropdown({ value, options, onChange }: {
         top: Math.max(12, Math.min(position?.y ?? 12, height - menuHeight - 12)),
       }]}>
         <View style={styles.searchRow}>
-          <Icon source="magnify" size={19} color={palette.muted} />
-          <TextInput preserveLayout accessibilityLabel="Search assigned employee" value={search} onChangeText={setSearch}
-            placeholder="Search employee" placeholderTextColor={palette.subtle} style={styles.search} />
-          <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close employee dropdown" onPress={close} hitSlop={8}>
+          <SearchField leadingIcon="magnify" leadingIconSize={19} leadingIconColor={palette.muted} accessibilityLabel="Search assigned employee" value={search} onChangeText={setSearch}
+            placeholder="Search employee" placeholderTextColor={palette.subtle} inputStyle={styles.search}
+            trailingAccessory={<Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close employee dropdown" onPress={close} hitSlop={8}>
             <Icon source="close" size={18} color={palette.muted} />
-          </Pressable>
+          </Pressable>} />
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: Math.max(70, menuHeight - 60) }}>
           {['', ...options.filter(name => name.toLowerCase().includes(search.trim().toLowerCase()))].map(name => {

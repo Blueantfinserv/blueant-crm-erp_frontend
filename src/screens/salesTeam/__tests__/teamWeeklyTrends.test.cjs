@@ -2,19 +2,30 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadTs } = require('./loadTs.cjs');
 
-const series = { points: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${index + 1}`, label: `Week ${index + 1}`, count: null })), growth: null };
+const series = { points: Array.from({ length: 52 }, (_, index) => ({ month: `2026-${index + 1}`, label: `Week ${index + 1}`, count: null })), growth: null };
+const hookState = [];
+let hookIndex = 0;
 function render(props, width = 1400) {
   const component = loadTs('src/screens/salesTeam/TeamWeeklyTrends.tsx', {
+    react: { useState: initial => {
+      const index = hookIndex++;
+      if (!(index in hookState)) hookState[index] = initial;
+      return [hookState[index], value => {
+        hookState[index] = typeof value === 'function' ? value(hookState[index]) : value;
+      }];
+    } },
     'react/jsx-runtime': { jsx: (type, value) => ({ type, props: value }), jsxs: (type, value) => ({ type, props: value }) },
-    'react-native': { ScrollView: 'ScrollView', StyleSheet: { create: value => value }, Text: 'Text', View: 'View', useWindowDimensions: () => ({ width }) },
+    'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View', useWindowDimensions: () => ({ width }) },
     'react-native-paper': { Icon: 'Icon' },
     '../../components/LoadingSkeleton': { LoadingSkeleton: 'LoadingSkeleton', SkeletonBlock: 'SkeletonBlock' },
     '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection': { Trend: 'Trend' },
     '../../components/FilterActiveOutline': { FilterActiveOutline: 'FilterActiveOutline' },
     './TeamJoinedLeadsGraph': { TeamJoinedLeadsGraph: 'TeamJoinedLeadsGraph' },
   }).TeamWeeklyTrends;
+  hookIndex = 0;
   return component({ clients: series, meetings: series, clientError: null, meetingError: null, ...props });
 }
+render.resetState = () => { hookState.length = 0; hookIndex = 0; };
 function nodes(tree) {
   if (!tree || typeof tree !== 'object') return [];
   if (Array.isArray(tree)) return tree.flatMap(nodes);
@@ -41,7 +52,8 @@ test('trend cards stack at mobile widths and retain readable chart sizing', () =
   assert.ok(tree.props.style.some(style => style?.flexDirection === 'column'));
   const trends = all.filter(node => node.type === 'Trend');
   assert.equal(trends.length, 2);
-  assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 56 && node.props.horizontalScroll));
+  assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 56 && !node.props.horizontalScroll));
+  assert.ok(trends.every(node => node.props.showValues === false && typeof node.props.onSelectPoint === 'function'));
   assert.equal(tree.props.children.filter(Boolean).length, 2);
   assert.equal(tree.props.children[0].props.children.props.children.length, 2);
   assert.equal(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.mobile, true);
@@ -59,7 +71,7 @@ test('trend cards and joined-leads graph have separate desktop and mobile sectio
   assert.ok(desktopTrendStack.props.children.every(card => card.props.style.some(style => style?.flex === 1 && style.minHeight === 0)));
   assert.ok(desktopLayout[1].props.style.some(style => style?.flex === 1 && style.minHeight === 220));
   const trends = nodes(desktopLayout).filter(node => node.type === 'Trend');
-  assert.ok(trends.every(node => node.props.chartHeight === 84));
+  assert.ok(trends.every(node => node.props.chartHeight === 96));
 
   const mobileLayout = render({
     clientLoading: false,
@@ -104,13 +116,12 @@ test('trend cards hide week captions, reduce values, show date ranges, and reser
   assert.equal(all.find(node => node.type === 'TeamJoinedLeadsGraph').props.onSelectMember, onOpenJoinedLeads);
 });
 
-test('mobile trend loading skeletons also scroll horizontally through all twelve weeks', () => {
+test('mobile trend loading skeletons fit all 52 weeks without horizontal scrolling or value placeholders', () => {
   const all = nodes(render({ clientLoading: true, meetingLoading: true }, 360));
-  const scrolls = all.filter(node => node.type === 'ScrollView');
-  assert.equal(scrolls.length, 2);
-  assert.ok(scrolls.every(node => node.props.horizontal && node.props.showsHorizontalScrollIndicator));
-  assert.ok(scrolls.every(node => node.props.children.type === 'LoadingSkeleton'
-    && node.props.children.props.style.some(style => style?.width === 624)));
+  assert.equal(all.filter(node => node.type === 'ScrollView').length, 0);
+  const skeletons = all.filter(node => node.type === 'LoadingSkeleton');
+  assert.equal(skeletons.length, 2);
+  assert.ok(skeletons.every(node => node.props.children.props.children.length === 52));
   assert.equal(all.filter(node => node.type === 'Text' && /^Week \d/.test(node.props.children ?? '')).length, 0);
 });
 
@@ -135,4 +146,63 @@ test('only the two trend cards display filter outlines when a salesperson is sel
  const teamPanel=filtered.props.children[1];
  assert.equal(nodes(teamPanel).filter(node=>node.type==='FilterActiveOutline').length,0);
  assert.equal(nodes(render({filterActive:false},1400)).filter(node=>node.type==='FilterActiveOutline').length,0);
+});
+
+test('selecting a week in either mobile trend highlights both series and shows both counts', () => {
+  render.resetState();
+  const points = Array.from({ length: 52 }, (_, index) => ({
+    month: (() => {
+      const date = new Date(2025, 11, 22 + index * 7);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    })(),
+    label: index === 8 ? 'Feb 3rd week' : `Week ${index + 1}`,
+    count: index + 10,
+  }));
+  const clients = { points, growth: null };
+  const meetings = { points: points.map(point => ({ ...point, count: point.count * 2 })), growth: null };
+  const initial = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  const initialTrends = initial.filter(node => node.type === 'Trend');
+  initialTrends[1].props.onSelectPoint(meetings.points[8]);
+
+  const selected = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  const trends = selected.filter(node => node.type === 'Trend');
+  assert.equal(trends.length, 2);
+  assert.ok(trends.every(node => node.props.selectedPointMonth === '2026-02-16'));
+  assert.equal(trends[0].props.selectedPointDetail, undefined);
+  assert.equal(trends[1].props.selectedPointDetail, 'Feb 3rd week · Meetings: 36');
+  assert.ok(trends.every(node => node.props.showValues === false && !node.props.horizontalScroll));
+});
+
+test('hovering one team trend keeps the tooltip isolated to that chart', () => {
+  render.resetState();
+  const points = Array.from({ length: 52 }, (_, index) => ({
+    month: `2026-${index + 1}`,
+    label: index === 8 ? 'Feb 3rd week' : `Week ${index + 1}`,
+    count: index + 10,
+  }));
+  const clients = { points, growth: null };
+  const meetings = { points: points.map(point => ({ ...point, count: point.count * 2 })), growth: null };
+
+  const initial = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  initial.filter(node => node.type === 'Trend')[0].props.onHoverPoint(points[8]);
+
+  const hoveredClients = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  const clientTrends = hoveredClients.filter(node => node.type === 'Trend');
+  assert.equal(clientTrends[0].props.hoveredPointMonth, '2026-9');
+  assert.equal(clientTrends[0].props.hoveredPointDetail, 'Feb 3rd week · Clients: 18');
+  assert.equal(clientTrends[0].props.tooltip.title, 'Feb 3rd');
+  assert.equal(clientTrends[0].props.tooltip.label, 'Clients');
+  assert.equal(clientTrends[0].props.tooltip.value, '18');
+  assert.equal(clientTrends[1].props.hoveredPointMonth, null);
+  assert.equal(clientTrends[1].props.hoveredPointDetail, undefined);
+
+  render.resetState();
+  const initialMeetings = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  initialMeetings.filter(node => node.type === 'Trend')[1].props.onHoverPoint(meetings.points[8]);
+  const hoveredMeetings = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
+  const meetingTrends = hoveredMeetings.filter(node => node.type === 'Trend');
+  assert.equal(meetingTrends[0].props.hoveredPointMonth, null);
+  assert.equal(meetingTrends[0].props.hoveredPointDetail, undefined);
+  assert.equal(meetingTrends[1].props.hoveredPointMonth, '2026-9');
+  assert.equal(meetingTrends[1].props.hoveredPointDetail, 'Feb 3rd week · Meetings: 36');
 });

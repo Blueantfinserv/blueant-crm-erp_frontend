@@ -5,6 +5,7 @@ import { createElement, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Input as TextInput } from '../../../components/ui/Input';
+import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { useAppTheme } from '../../../theme/ThemeProvider';
 import type { LeadResponse } from '../../../types/lead';
@@ -60,7 +61,7 @@ export function HeaderLeadFilters({ leads, coordinatorFilter, setCoordinatorFilt
   const openDateRange = () => { setDraftDateRange(dateRange); setDateTarget(null); setDatePickerVisible(true); };
   return <>
     <View style={[styles.headerLeadFilters, compact && styles.headerLeadFiltersCompact]}>
-      <TextInput preserveLayout value={search} onChangeText={setSearch} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, compact && styles.headerSearchCompact]} />
+      <SearchField value={search} onChangeText={setSearch} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" inputStyle={[styles.headerSearch, compact && styles.headerSearchCompact]} />
       {compact ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Toggle assigned lead filters" accessibilityState={{ expanded: filtersExpanded }} onPress={() => setFiltersExpanded(value => !value)} style={assignedMobile.filterToggle}><Icon source="filter-variant" size={16} color="#4338CA" /><Text style={assignedMobile.filterLabel}>Filters{[Boolean(dateRange.from || dateRange.to), Boolean(coordinatorFilter), Boolean(salesPersonFilter)].filter(Boolean).length ? ` (${[Boolean(dateRange.from || dateRange.to), Boolean(coordinatorFilter), Boolean(salesPersonFilter)].filter(Boolean).length})` : ''}</Text><Icon source={filtersExpanded ? 'chevron-up' : 'chevron-down'} size={17} color="#4338CA" /></Pressable> : null}
       {compact && filtersExpanded ? <View style={assignedMobile.filtersRow}>
         <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Assigned date filter: ${rangeLabel}`} onPress={openDateRange} style={assignedMobile.dateFilter}><Icon source="calendar-month-outline" size={14} color="#6366F1" /><Text numberOfLines={1} style={assignedMobile.dateFilterText}>{dateRange.from || dateRange.to ? 'Dates set' : 'Date'}</Text><Icon source="chevron-down" size={13} color="#6366F1" /></Pressable>

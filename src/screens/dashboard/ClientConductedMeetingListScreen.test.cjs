@@ -13,7 +13,7 @@ new Function('require', 'exports', compile(path.join(__dirname, '../../modules/s
 let snapshot;
 const dependencies = {
   react: { useMemo: read => read() },
-  '../../modules/salesManager/tasks/taskMappers': { mapClientBaseToSalesTask: client => ({ taskKind: 'CLIENT', clientCode: client.clientCode, name: client.clientName }) },
+  '../../modules/salesManager/tasks/taskMappers': { mapClientBaseToSalesTask: client => ({ taskKind: 'CLIENT', clientCode: client.clientCode, name: client.clientName }), mapLeadToSalesTask: lead => ({ taskKind: 'LEAD', leadId: lead.leadId, name: lead.clientName }) },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
   '../../modules/salesManager/dashboard/components/DashboardListScreen': { DashboardListScreen: 'List' },
   '../../modules/salesManager/dashboard/components/conductedMeetingList': selectors,
@@ -33,6 +33,14 @@ const meeting = (code, client, extra = {}) => ({ meetingCode: code, clientCode: 
 const render = (id, extra = {}) => screen.ClientConductedMeetingListScreen({
   list: { id, title: 'Meetings', items: [] }, employeeCode: 'RM1', onBack() {}, ...extra,
 }).props;
+
+test('lead meetings open lead details instead of treating synthetic identities as client codes', () => {
+  snapshot = { meetingsReady: true, meetingError: null, meetings: [meeting('LM1', 'lead:42', { leadId: 42, clientName: 'Lead prospect', meetingDate: '2026-12-18' })] };
+  const props = render('meeting-done-list');
+  assert.equal(props.list.items.length, 1);
+  assert.equal(props.list.items[0].dateValue, '2026-12-18');
+  assert.deepEqual(props.list.items[0].detailsTask, { taskKind: 'LEAD', leadId: 42, name: 'Lead prospect' });
+});
 
 test('conducted list uses ready bulk data immediately without waiting for directory/history or prospect loads', () => {
   snapshot = { meetingsReady: true, clientsReady: false, loading: true, clientError: 'Directory unavailable', meetingError: null,

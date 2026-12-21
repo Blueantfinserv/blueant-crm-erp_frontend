@@ -5,14 +5,21 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensio
 import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend } from '../meetingTrends';
+import type { MeetingStatusCategory, MeetingTrends, MonthlyTrend, TrendPoint } from '../meetingTrends';
 
 const dash = '\u2014';
-function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialChartWidth, children }: {
+export type TrendTooltipData = {
+  title: string;
+  dateRange: string;
+  label: 'Clients' | 'Meetings';
+  value: string;
+};
+function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialChartWidth, onChartLayout, children }: {
   animationKey: string;
   accessibilityLabel: string;
   style: object;
   initialChartWidth?: number;
+  onChartLayout?: (width: number) => void;
   children: ReactNode;
 }) {
   const [measuredWidth, setMeasuredWidth] = useState(0);
@@ -34,7 +41,10 @@ function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialCh
   return <View
     accessible
     accessibilityLabel={accessibilityLabel}
-    onLayout={({ nativeEvent }) => setMeasuredWidth(nativeEvent.layout.width)}
+    onLayout={({ nativeEvent }) => {
+      setMeasuredWidth(nativeEvent.layout.width);
+      onChartLayout?.(nativeEvent.layout.width);
+    }}
     style={style}
   >
     <Animated.View testID="trend-reveal" style={[styles.chartReveal, { width: revealWidth }]}>
@@ -43,7 +53,7 @@ function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialCh
   </View>;
 }
 
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false, showPointLabels = true, valueFontSize }: {
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false, showPointLabels = true, showValues = true, showChartDetails = false, valueFontSize, selectedPointMonth, selectedPointDetail, hoveredPointMonth, hoveredPointDetail, tooltip, onSelectPoint, onHoverPoint }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
@@ -54,20 +64,61 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   chartHeight?: number;
   horizontalScroll?: boolean;
   showPointLabels?: boolean;
+  showValues?: boolean;
+  showChartDetails?: boolean;
   valueFontSize?: number;
+  selectedPointMonth?: string | null;
+  selectedPointDetail?: string;
+  hoveredPointMonth?: string | null;
+  hoveredPointDetail?: string;
+  tooltip?: TrendTooltipData | null;
+  onSelectPoint?: (point: TrendPoint) => void;
+  onHoverPoint?: (point: TrendPoint | null) => void;
 }) {
   const width = useWindowDimensions().width;
+  const [chartWidth, setChartWidth] = useState(0);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const id = `trend-${useId().replace(/[^a-z0-9]/gi, '')}`;
   const ready = data.points.every(point => point.count !== null);
+  const selectedPointIndex = data.points.findIndex(point => point.month === selectedPointMonth);
+  const externalHoveredIndex = data.points.findIndex(point => point.month === hoveredPointMonth);
+  const activeHoveredIndex = hoveredPointMonth ? externalHoveredIndex : hoveredIndex;
+  const selectPointAtIndex = (index: number) => {
+    if (data.points.length) onSelectPoint?.(data.points[Math.max(0, Math.min(data.points.length - 1, index))]);
+  };
+  const indexFromLocation = (locationX: number) => {
+    const position = Number.isFinite(locationX) ? Math.max(0, locationX) : 0;
+    const index = chartWidth > 0
+      ? Math.round(position / chartWidth * data.points.length - 0.5)
+      : 0;
+    return Math.max(0, Math.min(data.points.length - 1, index));
+  };
+  const selectPointAt = (locationX: number) => {
+    const index = indexFromLocation(locationX);
+    selectPointAtIndex(index);
+  };
+  const hoverPointAt = (locationX: number) => {
+    if (!data.points.length) return;
+    const index = indexFromLocation(locationX);
+    setHoveredIndex(index);
+    onHoverPoint?.(data.points[index]);
+  };
+  const clearHover = () => {
+    setHoveredIndex(null);
+    onHoverPoint?.(null);
+  };
   const maximum = Math.max(1, ...data.points.map(point => point.count ?? 0));
   const hasNegative = data.points.some(point => (point.count ?? 0) < 0);
   const minimum = Math.min(0, ...data.points.map(point => point.count ?? 0));
   const signedMaximum = Math.max(0, ...data.points.map(point => point.count ?? 0));
   const signedRange = Math.max(1, signedMaximum - minimum);
+  const tickStep = Math.max(1, Math.ceil(maximum / 4));
+  const scaleMaximum = showChartDetails ? tickStep * 4 : maximum;
+  const axisPoints = data.points.filter((_, index) => index === 0 || index === data.points.length - 1 || index % Math.max(1, Math.ceil((data.points.length - 1) / (stacked ? 3 : 5))) === 0);
   const ys = data.points.map(point => hasNegative
     ? 20 + (signedMaximum - (point.count ?? 0)) / signedRange * 60
-    : 72 - (point.count ?? 0) / maximum * 44);
-  const fillBaseline = hasNegative ? 20 + signedMaximum / signedRange * 60 : 98;
+    : showChartDetails ? 88 - (point.count ?? 0) / scaleMaximum * 76 : 72 - (point.count ?? 0) / maximum * 44);
+  const fillBaseline = hasNegative ? 20 + signedMaximum / signedRange * 60 : showChartDetails ? 88 : 98;
   const xs = ys.map((_, index) => (index + 0.5) * 300 / ys.length);
   const line = ys.length ? `M 6 ${ys[0] + 2} L ${xs[0]} ${ys[0]}${ys.slice(1).map((y, index) => {
     const middle = (xs[index] + xs[index + 1]) / 2;
@@ -75,24 +126,77 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   }).join('')} L 294 ${ys[ys.length - 1] - 2}` : '';
   const chartContent = ready || (showEmptyLine && data.points.every(point => point.count === null)) ? <>
     <Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
-      <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.35} /><Stop offset="1" stopColor={color} stopOpacity={0.04} /></LinearGradient></Defs>
+      <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.48} /><Stop offset="0.55" stopColor={color} stopOpacity={0.20} /><Stop offset="1" stopColor={color} stopOpacity={0.08} /></LinearGradient></Defs>
+      {showChartDetails ? <>
+        {[0, 1, 2, 3, 4].map(tick => <Path key={`grid-${tick}`} d={`M 0 ${12 + tick * 19} H 300`} fill="none" stroke="#DCE5F1" strokeWidth={0.6} strokeDasharray={tick === 4 ? undefined : '3 3'} />)}
+        {axisPoints.map(point => <Path key={point.month} d={`M ${xs[data.points.indexOf(point)]} 12 V 88`} fill="none" stroke="#E8EEF7" strokeWidth={0.5} strokeDasharray="2 4" />)}
+      </> : null}
       <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
       <Path d={line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />
     </Svg>
-    {ys.map((y, index) => <View testID="trend-point" pointerEvents="none" key={index} style={[styles.point, { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }]} />)}
+    {ys.map((y, index) => <View testID="trend-point" pointerEvents="none" key={index} style={[
+      styles.point,
+      data.points[index].month === selectedPointMonth && styles.selectedPoint,
+      index !== selectedPointIndex && index !== activeHoveredIndex && (!showChartDetails || !axisPoints.includes(data.points[index])) && styles.hiddenPoint,
+      { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color },
+    ]} />)}
+    {onSelectPoint && data.points.length ? <Pressable
+      preserveLayout
+      testID="trend-point-selector"
+      accessibilityRole="adjustable"
+      accessibilityLabel={`${title} trend. Select a week to show client and meeting counts.`}
+      accessibilityValue={{
+        min: 0,
+        max: data.points.length - 1,
+        now: selectedPointIndex < 0 ? 0 : selectedPointIndex,
+        text: selectedPointIndex < 0 ? 'No week selected' : data.points[selectedPointIndex].label,
+      }}
+      accessibilityActions={[{ name: 'increment', label: 'Next week' }, { name: 'decrement', label: 'Previous week' }]}
+      onAccessibilityAction={event => {
+        const index = selectedPointIndex < 0 ? 0 : selectedPointIndex;
+        if (event.nativeEvent.actionName === 'increment') selectPointAtIndex(index + 1);
+        if (event.nativeEvent.actionName === 'decrement') selectPointAtIndex(index - 1);
+      }}
+      onHoverIn={event => hoverPointAt(event.nativeEvent.offsetX)}
+      onPointerMove={event => hoverPointAt(event.nativeEvent.offsetX)}
+      onHoverOut={clearHover}
+      onPress={event => selectPointAt(event.nativeEvent.locationX)}
+      style={styles.pointTouchTarget}
+    /> : null}
   </> : null;
-  const chartStyle = [styles.chart, stacked && styles.mobileChart, chartHeight !== undefined && { height: chartHeight }];
+  const tooltipContent = ready ? <>
+    {tooltip ? <View pointerEvents="none" style={[styles.trendTooltip, onSelectPoint && styles.compactTooltip, { borderColor: color }]}>
+      <View style={onSelectPoint && styles.compactTooltipCopy}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.trendTooltipTitle}>{tooltip.title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.trendTooltipDate}>{tooltip.dateRange}</Text>
+      </View>
+      <View style={styles.trendTooltipMetrics}>
+        <View style={styles.trendTooltipMetric}><View style={[styles.trendTooltipDot, { backgroundColor: color }]} /><Text style={styles.trendTooltipMetricLabel}>{tooltip.label}</Text><Text style={styles.trendTooltipMetricValue}>{tooltip.value}</Text></View>
+      </View>
+    </View> : (hoveredPointDetail || selectedPointDetail || (activeHoveredIndex ?? -1) >= 0) ? <View pointerEvents="none" style={[styles.trendTooltip, { borderColor: color }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.trendTooltipText}>{hoveredPointDetail ?? selectedPointDetail ?? (() => {
+        const point = activeHoveredIndex == null ? undefined : data.points[activeHoveredIndex];
+        return point ? `${point.label}: ${point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}` : '';
+      })()}</Text>
+    </View> : null}
+  </> : null;
+  const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
+  const chartStyle = [styles.chart, stacked && styles.mobileChart, { height: plotHeight }];
   const accessibilityLabel = data.points.map(point => `${point.label}: ${point.count ?? 'unavailable'}`).join(', ');
   const animationKey = data.points.map(point => `${point.month}:${point.count}`).join('|');
   const scrollContentWidth = Math.max(width - 48, data.points.length * 52);
   const trendData = <>
-    <View style={[styles.monthLabels, horizontalScroll && { width: scrollContentWidth }]}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
+    {showPointLabels || showValues ? <View style={[styles.monthLabels, horizontalScroll && { width: scrollContentWidth }]}>{data.points.map(point => <View key={point.month} style={styles.monthCell}>
       {showPointLabels ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.month, dense && styles.denseMonth]}>{point.label}</Text> : null}
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount, stacked && styles.mobileMonthCount, valueFontSize !== undefined && { fontSize: valueFontSize, lineHeight: valueFontSize + 4 }]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text>
-    </View>)}</View>
+      {showValues ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthCount, dense && styles.denseMonthCount, stacked && styles.mobileMonthCount, valueFontSize !== undefined && { fontSize: valueFontSize, lineHeight: valueFontSize + 4 }]}>{point.count === null ? dash : formatValue ? formatValue(point.count) : point.count.toLocaleString('en-IN')}</Text> : null}
+    </View>)}</View> : null}
+    {onSelectPoint ? <View pointerEvents="none" style={styles.tooltipRow}>{tooltipContent}</View> : tooltipContent}
+    <View style={showChartDetails && styles.detailedPlot}>
+    {showChartDetails && ready ? <View pointerEvents="none" style={[styles.yAxis, { height: plotHeight }]}>{[0, 1, 2, 3, 4].map(tick => <Text key={tick} style={[styles.axisLabel, { position: 'absolute', right: 0, top: `${12 + tick * 19}%`, transform: [{ translateY: -5 }] }]}>{hasNegative ? (signedMaximum - (signedRange * tick / 4)).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : ((4 - tick) * tickStep).toLocaleString('en-IN')}</Text>)}</View> : null}
     {animate && ready
-      ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined}>{chartContent}</AnimatedTrendChart>
-      : <View accessible accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle}>{chartContent}</View>}
+      ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined} onChartLayout={setChartWidth}>{chartContent}</AnimatedTrendChart>
+      : <View accessible accessibilityLabel={accessibilityLabel} onLayout={({ nativeEvent }) => setChartWidth(nativeEvent.layout.width)} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle}>{chartContent}</View>}
+    </View>
   </>;
   return <View style={[styles.trend, stacked && styles.stackedTrend]}>
     <View style={[styles.trendHeader, compact && styles.trendHeaderCompact]}>
@@ -262,9 +366,27 @@ const styles = StyleSheet.create({
   monthCount: { color: '#10172B', fontSize: fontTokens.headingLarge, lineHeight: 26, fontWeight: '900' },
   denseMonthCount: { fontSize: fontTokens.body, lineHeight: 17 },
   mobileMonthCount: { fontSize: 15, lineHeight: 19 },
-  chart: { width: '100%', height: 64, marginTop: -2 },
+  chart: { width: '100%', height: 64, marginTop: -2, position: 'relative' },
+  detailedPlot: { marginLeft: 30, marginTop: 5 },
+  yAxis: { position: 'absolute', left: -30, top: -2, width: 24 },
+  axisLabel: { color: '#8492A8', fontSize: 8, lineHeight: 11, fontWeight: '600' },
   trendScroll: { width: '100%' },
   chartReveal: { height: '100%', overflow: 'hidden' },
   mobileChart: { height: 56 },
   point: { position: 'absolute', width: 9, height: 9, borderRadius: 5, borderWidth: 2, backgroundColor: palette.white, transform: [{ translateX: -4.5 }, { translateY: -4.5 }] },
+  hiddenPoint: { opacity: 0 },
+  selectedPoint: { width: 13, height: 13, borderRadius: 7, borderWidth: 3, transform: [{ translateX: -6.5 }, { translateY: -6.5 }] },
+  pointTouchTarget: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'transparent' },
+  tooltipRow: { height: 40, position: 'relative', marginBottom: 4 },
+  compactTooltip: { height: 36, width: 180, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
+  compactTooltipCopy: { flex: 1, minWidth: 0 },
+  trendTooltip: { position: 'absolute', top: 2, right: 2, width: 96, height: 58, zIndex: 2, borderWidth: 1, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 5, backgroundColor: palette.white, shadowColor: '#365DA8', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 5, elevation: 3 },
+  trendTooltipText: { color: '#10172B', fontSize: 9, lineHeight: 13, fontWeight: '800', textAlign: 'center' },
+  trendTooltipTitle: { color: '#10172B', fontSize: 10, lineHeight: 13, fontWeight: '900', textAlign: 'center' },
+  trendTooltipDate: { marginTop: 1, color: '#718096', fontSize: 7.5, lineHeight: 10, fontWeight: '700', textAlign: 'center' },
+  trendTooltipMetrics: { marginTop: 5, gap: 3 },
+  trendTooltipMetric: { height: 18, flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: 0.5, borderTopColor: '#E8EEF8' },
+  trendTooltipDot: { width: 5, height: 5, borderRadius: 3 },
+  trendTooltipMetricLabel: { flex: 1, color: '#526179', fontSize: 8, lineHeight: 10, fontWeight: '700' },
+  trendTooltipMetricValue: { color: '#10172B', fontSize: 9, lineHeight: 11, fontWeight: '900' },
 });

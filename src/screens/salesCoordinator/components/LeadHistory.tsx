@@ -1,5 +1,6 @@
 import { palette } from '../../../theme/designTokens';
 import { historyMeetingTitles } from '../historyMeetingTitles';
+import { meetingConductedDisplay, meetingVerificationDisplay } from '../../../modules/salesManager/tasks/meetingVerificationDisplay';
 import { MobileDetailSection } from './MobileDetailSection';
 import { Linking, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
@@ -13,10 +14,11 @@ import { mapUrlFor,show } from '../coordinatorUtils';
 import { State } from './CoordinatorControls';
 
 export function MeetingHistoryRow({ meeting, alternate, displayTitle }: { meeting: MeetingResponse; alternate: boolean; displayTitle?: string }) {
-  const status = String(meeting.meetingStatus ?? meeting.leadStatus ?? 'PENDING').replace(/_/g, ' ');
-  const normalized = status.toUpperCase();
-  const statusStyle = normalized.includes('COMPLETED') ? historyStyles.statusCompleted : normalized.includes('SCHEDULED') ? historyStyles.statusScheduled : historyStyles.statusPending;
-  const completed = normalized.includes('COMPLETED') || normalized.includes('VERIFIED');
+  const compact = useWindowDimensions().width < 760;
+  const verification = meetingVerificationDisplay(meeting);
+  const conducted = meetingConductedDisplay(meeting);
+  const verificationLabel = verification.label ?? 'Pending Verification';
+  const completed = conducted.conducted;
   const remark = completed ? meeting.remarks ?? meeting.meetingRemarks ?? meeting.discussion : null;
   const tags = [
     meeting.meetingTiming ? { key: 'time', icon: 'clock-outline', label: `Time: ${meeting.meetingTiming}`, style: historyStyles.tagTime, color: '#1D4ED8' } : null,
@@ -25,9 +27,12 @@ export function MeetingHistoryRow({ meeting, alternate, displayTitle }: { meetin
     meeting.position ? { key: 'position', icon: 'briefcase-outline', label: `Position: ${meeting.position}`, style: historyStyles.tagPosition, color: '#9A3412' } : null,
   ].filter(Boolean) as { key: string; icon: string; label: string; style: object; color: string }[];
   return <View style={[historyStyles.meetingCard, alternate && historyStyles.meetingCardAlt]}>
-    <View style={historyStyles.meetingCardTop}>
+    <View style={[historyStyles.meetingCardTop, compact && historyStyles.meetingCardTopCompact]}>
       <View style={historyStyles.meetingTitleBlock}><Text style={historyStyles.meetingTitle}>{show(displayTitle ?? meeting.meetingTitle ?? meeting.meetingType)}</Text><Text style={historyStyles.meetingDate}>{show(meeting.meetingDate)}</Text></View>
-      <Text style={[historyStyles.meetingStatus, statusStyle]}>{status}</Text>
+      <View style={[historyStyles.meetingStatusRow, compact && historyStyles.meetingStatusRowCompact]}>
+        <Text numberOfLines={1} style={[historyStyles.meetingStatus, verification.status === 'REJECTED' ? historyStyles.statusRejected : historyStyles.statusVerified]}>{verificationLabel}</Text>
+        <Text numberOfLines={1} style={[historyStyles.meetingStatus, conducted.conducted ? historyStyles.statusCompleted : historyStyles.statusNotConducted]}>{conducted.label}</Text>
+      </View>
     </View>
     {tags.length ? <View style={historyStyles.meetingTagsRow}>{tags.map((tag) => <View key={tag.key} style={[historyStyles.meetingTag, tag.style]}><Icon source={tag.icon} size={11} color={tag.color} /><Text style={[historyStyles.meetingTagText, { color: tag.color }]}>{tag.label}</Text></View>)}</View> : null}
     {remark ? <View style={historyStyles.meetingRemarkBlock}><Text style={historyStyles.meetingRemarkLabel}>REMARKS</Text><Text style={historyStyles.meetingRemarkText}>{remark}</Text></View> : null}

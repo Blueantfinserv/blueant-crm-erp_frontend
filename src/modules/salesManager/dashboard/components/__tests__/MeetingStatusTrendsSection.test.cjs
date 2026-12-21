@@ -102,6 +102,32 @@ test('mobile trend values are smaller while desktop values keep their original s
  assert.equal(all.filter(node=>node.type==='Path').length,2);
 });
 
+test('weekly trend selection uses the full chart hit area and hides persistent week values',()=>{
+ width=360;chartWidth=0;
+ const data={points:Array.from({length:52},(_,index)=>({month:`week-${index}`,label:`Week ${index+1}`,count:index})),growth:null};
+ let selected;
+ const props={
+  title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data,compact:false,
+  showPointLabels:false,showValues:false,selectedPointMonth:'week-26',
+  selectedPointDetail:'Feb 3rd week · Clients: 26 · Meetings: 8',onSelectPoint:point=>{selected=point;},
+ };
+ let all=nodes(exported.Trend(props));
+ const selector=all.find(node=>node.props?.testID==='trend-point-selector');
+ assert.equal(selector.props.accessibilityRole,'adjustable');
+ assert.deepEqual(selector.props.accessibilityActions.map(action=>action.name),['increment','decrement']);
+ const chart=all.find(node=>node.type==='View'&&typeof node.props.onLayout==='function');
+ chart.props.onLayout({nativeEvent:{layout:{width:260}}});
+ all=nodes(exported.Trend(props));
+ const measuredSelector=all.find(node=>node.props?.testID==='trend-point-selector');
+ measuredSelector.props.onPress({nativeEvent:{locationX:132}});
+ assert.equal(selected.month,'week-26');
+ assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='Feb 3rd week · Clients: 26 · Meetings: 8'));
+ assert.equal(all.some(node=>node.type==='Text'&&node.props.children==='26'),false);
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,52);
+ assert.ok(all.some(node=>node.props?.testID==='trend-point'&&style(node).width===13));
+ width=1440;
+});
+
 test('team trends can extend the shaded chart height without changing the shared default',()=>{
  const props={title:'Client Created Trend',icon:'account-multiple-plus-outline',color:'#0865F9',data:trend,compact:false};
  const defaultChart=nodes(exported.Trend(props)).find(node=>node.props?.accessibilityLabel?.startsWith('Aug'));

@@ -5,7 +5,7 @@ import { matchesConductedMeetingDateRange } from '../modules/salesManager/dashbo
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { SalesManagerFilter } from '../components/SalesManagerFilter';
 import { Icon } from 'react-native-paper';
 import { meetingApi, type SalesHierarchyMember, type TeamPendingTask } from '../api/meeting';
@@ -86,7 +86,7 @@ export function SalesTeamProspectsScreen({ onBack, onOpenDetails, mode = 'all', 
         <Text accessibilityRole="header" style={[styles.title, compact && styles.mobileTitle]}>{title}</Text>
       </View>
       <View style={[styles.filters, compact && styles.mobileFilters]}>
-        <View style={[styles.search, compact && styles.mobileSearch, compact && styles.mobileControl]}><View style={styles.searchIcon}><Icon source="magnify" size={18} color={palette.primary} /></View><TextInput preserveLayout accessibilityLabel="Search prospects" placeholder="Search prospect name or number" value={search} onChangeText={setSearch} maxLength={100} style={[styles.input, compact && styles.mobileInput]} /></View>
+        <View style={[styles.search, compact && styles.mobileSearch, compact && styles.mobileControl]}><SearchField leadingIcon="magnify" leadingIconContainerStyle={styles.searchIcon} leadingIconColor={palette.primary} accessibilityLabel="Search prospects" placeholder="Search prospect name or number" value={search} onChangeText={setSearch} maxLength={100} inputStyle={[styles.input, compact && styles.mobileInput]} /></View>
         <View style={[{ width: 230 }, compact && styles.mobileControl]}><SalesManagerFilter members={members} value={sm} onChange={value => { setSm(value); setPage(0); }} /></View>
         <CustomDateRangeFilter value={customRange} onChange={value => { setCustomRange(value); setPage(0); }} />
       </View>

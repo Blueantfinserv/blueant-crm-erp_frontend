@@ -11,7 +11,7 @@ import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorks
 import { memo,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { clientMeetingApi } from '../api/clientMeeting';
 import { leadApi } from '../api/lead';
@@ -67,7 +67,7 @@ const VerifiedMeetingSearchControls = memo(function VerifiedMeetingSearchControl
     if (!next.trim()) onSearch('');
   };
   return <View style={[styles.verifiedSearchControls, compact && styles.verifiedSearchControlsCompact]}>
-    <TextInput preserveLayout value={draft} onChangeText={changeDraft} onSubmitEditing={() => onSearch(draft)} returnKeyType="search" autoCapitalize="none" autoCorrect={false} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" style={[styles.headerSearch, styles.verifiedSearchInput, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
+    <SearchField value={draft} onChangeText={changeDraft} onSubmitEditing={() => onSearch(draft)} returnKeyType="search" autoCapitalize="none" autoCorrect={false} placeholder="Search lead name or number" placeholderTextColor="#CBD9FF" inputStyle={[styles.headerSearch, styles.verifiedSearchInput, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0 }]} />
     <VerifiedMeetingsExportButton compact={compact} busy={busy} disabled={disabled || draft !== value} onExport={onExport} />
   </View>;
 });

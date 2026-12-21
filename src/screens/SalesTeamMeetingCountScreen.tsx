@@ -9,7 +9,7 @@ import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import type { TeamProspect } from '../api/meeting';
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
@@ -108,9 +108,7 @@ export function SalesTeamMeetingCountScreen({ userId, meetingNumber, onBack, onO
       </View>
       <View style={[styles.headerFilters, isMobile && styles.mobileHeaderFilters]}>
         <View style={styles.searchBox}>
-          <Icon source="magnify" size={18} color={palette.muted} />
-          <TextInput preserveLayout accessibilityLabel="Search meeting frequency leads" placeholder="Search name, mobile or code" placeholderTextColor={palette.subtle} value={search} onChangeText={setSearch} maxLength={100} style={styles.searchInput} />
-          {search ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear meeting frequency search" onPress={() => setSearch('')} hitSlop={6}><Icon source="close-circle" size={16} color={palette.subtle} /></Pressable> : null}
+          <SearchField leadingIcon="magnify" leadingIconColor={palette.muted} accessibilityLabel="Search meeting frequency leads" placeholder="Search name, mobile or code" placeholderTextColor={palette.subtle} value={search} onChangeText={setSearch} maxLength={100} inputStyle={styles.searchInput} onClear={() => setSearch('')} clearAccessibilityLabel="Clear meeting frequency search" clearIconColor={palette.subtle} />
         </View>
         <CustomDateRangeFilter value={customRange} onChange={setCustomRange} />
       </View>

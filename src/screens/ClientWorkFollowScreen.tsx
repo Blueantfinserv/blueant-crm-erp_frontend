@@ -3,7 +3,7 @@ import { latestClientMeeting } from '../utils/clientHistorySelectors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { clientHistoryService, type ClientHistoryReadCycle } from '../services/ClientHistoryService';
 import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
@@ -222,8 +222,7 @@ export function ClientWorkFollowScreen({ onUpdateMeeting, onOpenDetails, refresh
         </Pressable>
       </View>
       <View style={styles.searchRow}>
-        <Icon source="magnify" size={19} color="#3156C8" />
-        <TextInput preserveLayout value={search} onChangeText={setSearch} placeholder="Search by client name, mobile or code" placeholderTextColor={palette.subtle} style={styles.search} />
+        <SearchField leadingIcon="magnify" leadingIconSize={19} leadingIconColor="#3156C8" value={search} onChangeText={setSearch} placeholder="Search by client name, mobile or code" placeholderTextColor={palette.subtle} inputStyle={styles.search} />
       </View>
       {loading && !clients.length ? (
         <View style={styles.state}><ActivityIndicator color="#3156C8" /><Text style={styles.stateText}>Loading assigned clients...</Text></View>

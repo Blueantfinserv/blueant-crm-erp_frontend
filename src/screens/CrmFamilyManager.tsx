@@ -2,6 +2,7 @@ import { Badge } from '../components/ui/Badge';
 import { palette as uiPalette, fontTokens } from '../theme/designTokens';
 import { Button as Pressable } from '../components/ui/Button';
 import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
@@ -461,11 +462,10 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
         <View style={[s.addModalSearch, { backgroundColor: palette.surfaceRaised, borderColor: palette.border }]}>
           <View style={s.actionRow}>
             <View style={[s.flexibleControl, s.searchBox, { backgroundColor: palette.surface, borderColor: focusedInput === 'search' ? palette.accent : palette.border }, focusedInput === 'search' && s.focusedInput]}>
-              <Icon source="magnify" size={19} color={palette.accent} />
-              <TextInput preserveLayout ref={searchInput} accessibilityLabel="Search family clients" editable={!working && Boolean(profile?.id)} value={query}
+              <SearchField ref={searchInput} leadingIcon="magnify" leadingIconSize={19} leadingIconColor={palette.accent} accessibilityLabel="Search family clients" editable={!working && Boolean(profile?.id)} value={query}
                 onFocus={() => setFocusedInput('search')} onBlur={() => setFocusedInput('')}
                 onChangeText={value => { setQuery(value); setSelected(null); if (value.trim().length >= 2) setDirectoryStarted(true); }}
-                placeholder="Search by client name (2+ characters)" placeholderTextColor={palette.muted} style={[s.searchInput, { color: palette.text }]} />
+                placeholder="Search by client name (2+ characters)" placeholderTextColor={palette.muted} inputStyle={[s.searchInput, { color: palette.text }]} />
             </View>
             <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Confirm family membership" accessibilityState={{ disabled: !canLink, busy: working }}
               disabled={!canLink} onPress={link}

@@ -3,7 +3,7 @@ import { palette, fontTokens } from '../../theme/designTokens';
 import { PropsWithChildren } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button as Pressable } from '../../components/ui/Button';
-import { Input as TextInput } from '../../components/ui/Input';
+import { SearchField } from '../../components/ui/SearchField';
 import { AuthButton } from '../../components/AuthButton';
 import { theme } from '../../theme/theme';
 
@@ -20,7 +20,7 @@ export function TeamMappingHeader() {
       </View>
       <View style={styles.headerActions}>
         <View style={styles.searchBox}>
-          <TextInput preserveLayout placeholder="Search" placeholderTextColor={theme.colors.subtle} style={styles.searchInput} />
+          <SearchField placeholder="Search" placeholderTextColor={theme.colors.subtle} inputStyle={styles.searchInput} />
         </View>
         <Pressable preserveLayout style={styles.filterPill}>
           <Text style={styles.filterText}>Branch Filter</Text>

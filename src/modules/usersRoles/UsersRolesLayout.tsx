@@ -2,7 +2,7 @@ import { fontTokens } from '../../theme/designTokens';
 import { PropsWithChildren } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button as Pressable } from '../../components/ui/Button';
-import { Input as TextInput } from '../../components/ui/Input';
+import { SearchField } from '../../components/ui/SearchField';
 import { AuthButton } from '../../components/AuthButton';
 import { theme } from '../../theme/theme';
 
@@ -31,7 +31,7 @@ export function FilterBar() {
   return (
     <View style={styles.filterBar}>
       <View style={[styles.filterBox, styles.searchBox]}>
-        <TextInput preserveLayout placeholder="Search Employee" placeholderTextColor={theme.colors.subtle} style={styles.input} />
+        <SearchField placeholder="Search Employee" placeholderTextColor={theme.colors.subtle} inputStyle={styles.input} />
       </View>
       {['Role Filter', 'Department Filter', 'Status Filter', 'Branch Filter'].map((label) => (
         <Pressable preserveLayout key={label} style={styles.filterBox}>

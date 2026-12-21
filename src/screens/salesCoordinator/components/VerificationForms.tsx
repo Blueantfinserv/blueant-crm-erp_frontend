@@ -9,6 +9,7 @@ import { clientMeetingApi } from '../../../api/clientMeeting';
 import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Input as TextInput } from '../../../components/ui/Input';
+import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import type { MeetingResponse } from '../../../types/meeting';
@@ -184,7 +185,7 @@ export function ClientVerificationFields({ meeting, form, setForm, submitError, 
             <Badge preserveLayout style={verificationStyles.businessCount}><Text style={verificationStyles.businessCountText}>{form.businessItems.length} selected</Text></Badge>
             <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear selected business categories" disabled={!form.businessItems.length} onPress={() => setForm(current => ({ ...current, businessItems: [] }))} style={({ pressed }) => ({ paddingVertical: 6, paddingHorizontal: 4, opacity: !form.businessItems.length ? 0.4 : pressed ? 0.6 : 1 })}><Text style={{ color: palette.danger, fontSize: fontTokens.caption, fontWeight: '700' }}>Clear</Text></Pressable>
           </View>
-          <View style={verificationStyles.businessSearch}><Icon source="magnify" size={17} color={palette.subtle} /><TextInput preserveLayout value={businessSearch} onChangeText={setBusinessSearch} placeholder="Search categories" placeholderTextColor={palette.subtle} accessibilityLabel="Search business categories" style={verificationStyles.businessSearchInput} />{businessSearch ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Clear category search" onPress={() => setBusinessSearch('')}><Icon source="close" size={15} color={palette.muted} /></Pressable> : null}</View>
+          <View style={verificationStyles.businessSearch}><SearchField leadingIcon="magnify" leadingIconSize={17} leadingIconColor={palette.subtle} value={businessSearch} onChangeText={setBusinessSearch} placeholder="Search categories" placeholderTextColor={palette.subtle} accessibilityLabel="Search business categories" inputStyle={verificationStyles.businessSearchInput} onClear={() => setBusinessSearch('')} clearAccessibilityLabel="Clear category search" clearIcon="close" clearIconColor={palette.muted} /></View>
           {businessOptionsLoading ? <Text style={styles.help}>Loading business options...</Text> : null}
           {businessOptionsError ? <View><Text style={styles.error}>{businessOptionsError}</Text><Pressable preserveLayout accessibilityRole="button" onPress={() => setBusinessOptionsRetry(value => value + 1)}><Text style={styles.help}>Retry business options</Text></Pressable></View> : null}
           <ScrollView nativeID="blueant-business-category-list" showsVerticalScrollIndicator={Platform.OS === 'web'} style={workspace ? (compact ? { maxHeight: 300 } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 }) : verificationStyles.businessOptionsScroll} nestedScrollEnabled contentContainerStyle={verificationStyles.referenceTypes}>

@@ -4,7 +4,7 @@ import { CustomDateRangeFilter, type CustomDateRange } from '../components/Custo
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
-import { Input as TextInput } from '../components/ui/Input';
+import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { SalesManagerFilter } from '../components/SalesManagerFilter';
 import { meetingApi, type SalesHierarchyMember, type TeamConversion } from '../api/meeting';
@@ -77,7 +77,7 @@ export function SalesTeamMeetingsScreen({ period, onBack, onOpenDetails, kind = 
     <View style={[styles.header, compact && styles.mobileHeader, clients && styles.clientHeader, compact && clients && styles.mobileClientHeader]}>
       <View style={[styles.titleRow, compact && styles.mobileTitleRow]}><Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={onBack} style={styles.back}><Icon source="arrow-left" size={24} color="#142039" /></Pressable><Icon source={clients ? "account-plus-outline" : "calendar-check-outline"} size={25} color={accent} /><Text style={[styles.title, compact && styles.mobileTitle]}>{clients ? "Clients Made" : "Meetings Conducted"}</Text></View>
       <View style={[styles.filters, compact && styles.mobileFilters]}>
-        <View style={[styles.searchContainer, compact && styles.mobileSearchContainer]}><View style={styles.searchIcon}><Icon source="magnify" size={18} color={palette.primary} /></View><TextInput preserveLayout accessibilityLabel={clients ? "Search clients made" : "Search conducted meetings"} placeholder={clients ? "Search client name or number" : "Search prospect name or number"} value={search} onChangeText={setSearch} maxLength={100} style={[styles.search, compact && styles.mobileSearch]} /></View>
+        <View style={[styles.searchContainer, compact && styles.mobileSearchContainer]}><SearchField leadingIcon="magnify" leadingIconContainerStyle={styles.searchIcon} leadingIconColor={palette.primary} accessibilityLabel={clients ? "Search clients made" : "Search conducted meetings"} placeholder={clients ? "Search client name or number" : "Search prospect name or number"} value={search} onChangeText={setSearch} maxLength={100} inputStyle={[styles.search, compact && styles.mobileSearch]} /></View>
         <View style={[styles.select, compact && styles.mobileSelect]}><SalesManagerFilter members={clients ? created.members : members} value={sm} onChange={value => { setSm(value); setPage(0); }} /></View>
         <CustomDateRangeFilter value={customRange} onChange={value => { setCustomRange(value); setPage(0); }} />
       </View>

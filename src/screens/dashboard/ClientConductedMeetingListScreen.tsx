@@ -3,7 +3,7 @@ import { DashboardListScreen } from '../../modules/salesManager/dashboard/compon
 import { filterConductedMeetingsForEmployee, getClientsByConductedMeetingCount, mergeConductedMeetings, toConductedMeetingListItem } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import type { DashboardListCard, DashboardListPeriod } from '../../modules/salesManager/dashboard/types/dashboard';
 import { useClientDashboardData } from './useClientDashboardData';
-import { mapClientBaseToSalesTask } from '../../modules/salesManager/tasks/taskMappers';
+import { mapClientBaseToSalesTask, mapLeadToSalesTask } from '../../modules/salesManager/tasks/taskMappers';
 import type { SalesTask } from '../../modules/salesManager/tasks/types/tasks';
 
 export function ClientConductedMeetingListScreen({ list, employeeCode, initialPeriod, meetingNumber, onBack, onOpenDetails }: {
@@ -29,7 +29,10 @@ export function ClientConductedMeetingListScreen({ list, employeeCode, initialPe
         ? `At least ${meetingNumber} meetings conducted`
         : formatter.format(new Date(`${date}T12:00:00`)));
       return [{ ...item, mobileNumber: meeting.mobileNumber,
-        detailsTask: meeting.clientCode ? mapClientBaseToSalesTask(source.clients.find(client => client.clientCode === meeting.clientCode) ?? { clientCode: meeting.clientCode, clientName: meeting.clientName, mobileNumber: meeting.mobileNumber }, 0) : undefined,
+        detailsTask: meeting.leadId != null || meeting.leadCode ? mapLeadToSalesTask({
+          leadId: meeting.leadId, leadCode: meeting.leadCode, clientName: meeting.clientName,
+          mobileNumber: meeting.mobileNumber, assignedEmployeeCode: employeeCode,
+        }, 0) : meeting.clientCode ? mapClientBaseToSalesTask(source.clients.find(client => client.clientCode === meeting.clientCode) ?? { clientCode: meeting.clientCode, clientName: meeting.clientName, mobileNumber: meeting.mobileNumber }, 0) : undefined,
         ...(frequency ? { id: meeting.clientCode ?? item.id, secondaryText: `At least ${meetingNumber} meetings conducted` } : {}),
       }];
     });

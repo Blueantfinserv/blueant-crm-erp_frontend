@@ -1,11 +1,11 @@
 import { fontTokens } from '../../theme/designTokens';
 import { Surface } from '../../components/ui/Surface';
 import { FilterActiveOutline } from '../../components/FilterActiveOutline';
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { Trend } from '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
-import type { TrendSeries } from '../../modules/salesManager/dashboard/meetingTrends';
+import type { TrendPoint, TrendSeries } from '../../modules/salesManager/dashboard/meetingTrends';
 import { LoadingSkeleton, SkeletonBlock } from '../../components/LoadingSkeleton';
 import { TeamJoinedLeadsGraph } from './TeamJoinedLeadsGraph';
 import type { TeamJoinedLeadMetric } from './teamJoinedLeadSelectors';
@@ -36,6 +36,79 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
   const width = useWindowDimensions().width;
   const compact = width < 1200;
   const stacked = width < 768;
+  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
+  const [activeTrend, setActiveTrend] = useState<'clients' | 'meetings' | null>(null);
+  const [hoveredWeek, setHoveredWeek] = useState<string | null>(null);
+  const [hoveredTrend, setHoveredTrend] = useState<'clients' | 'meetings' | null>(null);
+  const selectedClientPoint = clients.points.find(point => point.month === selectedWeek);
+  const selectedMeetingPoint = meetings.points.find(point => point.month === selectedWeek);
+  const selectedLabel = selectedClientPoint?.label ?? selectedMeetingPoint?.label;
+  const selectedClientDetail = selectedLabel
+    ? `${selectedLabel} · Clients: ${selectedClientPoint?.count?.toLocaleString('en-IN') ?? '—'}`
+    : undefined;
+  const selectedMeetingDetail = selectedLabel
+    ? `${selectedLabel} · Meetings: ${selectedMeetingPoint?.count?.toLocaleString('en-IN') ?? '—'}`
+    : undefined;
+  const weekTitle = (label: string | undefined) => label?.replace(/\sweek$/i, '') ?? '';
+  const weekDateRange = (pointMonth: string | undefined) => {
+    if (!pointMonth) return '';
+    const [year, month, day] = pointMonth.split('-').map(Number);
+    if (!year || !month || !day) return '';
+    const start = new Date(year, month - 1, day, 12);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const short = (date: Date) => date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    return `${short(start)} - ${short(end)}, ${end.getFullYear()}`;
+  };
+  const hoveredClientPoint = clients.points.find(point => point.month === hoveredWeek);
+  const hoveredMeetingPoint = meetings.points.find(point => point.month === hoveredWeek);
+  const hoveredLabel = hoveredClientPoint?.label ?? hoveredMeetingPoint?.label;
+  const hoveredClientDetail = hoveredLabel
+    ? `${hoveredLabel} · Clients: ${hoveredClientPoint?.count?.toLocaleString('en-IN') ?? '—'}`
+    : undefined;
+  const hoveredMeetingDetail = hoveredLabel
+    ? `${hoveredLabel} · Meetings: ${hoveredMeetingPoint?.count?.toLocaleString('en-IN') ?? '—'}`
+    : undefined;
+  const selectClientWeek = (point: TrendPoint) => {
+    setSelectedWeek(point.month);
+    setActiveTrend('clients');
+  };
+  const selectMeetingWeek = (point: TrendPoint) => {
+    setSelectedWeek(point.month);
+    setActiveTrend('meetings');
+  };
+  const hoverClientWeek = (point: TrendPoint | null) => {
+    setHoveredWeek(point?.month ?? null);
+    setHoveredTrend(point ? 'clients' : null);
+  };
+  const hoverMeetingWeek = (point: TrendPoint | null) => {
+    setHoveredWeek(point?.month ?? null);
+    setHoveredTrend(point ? 'meetings' : null);
+  };
+  const selectedClientTooltip = selectedLabel ? {
+    title: weekTitle(selectedLabel),
+    dateRange: weekDateRange(selectedWeek ?? undefined),
+    label: 'Clients' as const,
+    value: selectedClientPoint?.count?.toLocaleString('en-IN') ?? '—',
+  } : null;
+  const selectedMeetingTooltip = selectedLabel ? {
+    title: weekTitle(selectedLabel),
+    dateRange: weekDateRange(selectedWeek ?? undefined),
+    label: 'Meetings' as const,
+    value: selectedMeetingPoint?.count?.toLocaleString('en-IN') ?? '—',
+  } : null;
+  const hoveredClientTooltip = hoveredLabel ? {
+    title: weekTitle(hoveredLabel),
+    dateRange: weekDateRange(hoveredWeek ?? undefined),
+    label: 'Clients' as const,
+    value: hoveredClientPoint?.count?.toLocaleString('en-IN') ?? '—',
+  } : null;
+  const hoveredMeetingTooltip = hoveredLabel ? {
+    title: weekTitle(hoveredLabel),
+    dateRange: weekDateRange(hoveredWeek ?? undefined),
+    label: 'Meetings' as const,
+    value: hoveredMeetingPoint?.count?.toLocaleString('en-IN') ?? '—',
+  } : null;
   const rangeLabel = fromDate && toDate ? `(${formatDate(fromDate)} to ${formatDate(toDate)})` : '';
   const mobileGraphHeight = 296;
 
@@ -47,14 +120,14 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
     <View style={[styles.section, styles.trendSection, !!taskCard && styles.narrowTrendSection, stacked && styles.mobileTrendSection]}>
       <View style={[styles.trendStack, stacked && styles.mobileTrendStack]}>
       <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard]}>
-        {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
-          : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
+        {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={selectedWeek} selectedPointDetail={activeTrend === 'clients' ? selectedClientDetail : undefined} hoveredPointMonth={hoveredTrend === 'clients' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'clients' ? hoveredClientDetail : undefined} tooltip={hoveredTrend === 'clients' ? hoveredClientTooltip : activeTrend === 'clients' ? selectedClientTooltip : null} onSelectPoint={selectClientWeek} onHoverPoint={hoverClientWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+          : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} rangeLabel={rangeLabel} />}
         {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
       </Surface>
       <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
-        {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 84} horizontalScroll={stacked} animate showPointLabels={false} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
-          : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} horizontalScroll={stacked} viewportWidth={width} rangeLabel={rangeLabel} />}
+        {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={selectedWeek} selectedPointDetail={activeTrend === 'meetings' ? selectedMeetingDetail : undefined} hoveredPointMonth={hoveredTrend === 'meetings' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'meetings' ? hoveredMeetingDetail : undefined} tooltip={hoveredTrend === 'meetings' ? hoveredMeetingTooltip : activeTrend === 'meetings' ? selectedMeetingTooltip : null} onSelectPoint={selectMeetingWeek} onHoverPoint={hoverMeetingWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+          : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} rangeLabel={rangeLabel} />}
         {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
       </Surface>
@@ -69,28 +142,18 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
   </View>;
 }
 
-function TrendSkeleton({ title, icon, color, points, horizontalScroll, viewportWidth, rangeLabel }: { title: string; icon: string; color: string; points: TrendSeries['points']; horizontalScroll: boolean; viewportWidth: number; rangeLabel: string }) {
+function TrendSkeleton({ title, icon, color, points, rangeLabel }: { title: string; icon: string; color: string; points: TrendSeries['points']; rangeLabel: string }) {
   const heights = [16, 36, 24, 24, 25, 16, 16, 16, 43, 23, 42, 22];
-  const contentWidth = Math.max(viewportWidth - 48, points.length * 52);
   return <View style={styles.trend}>
     <View style={styles.trendHeader}><View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text>{rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null}</View></View>
-    {horizontalScroll
-      ? <ScrollView horizontal showsHorizontalScrollIndicator style={styles.skeletonScroll}><LoadingSkeleton accessibilityLabel={`Loading ${title}`} style={[styles.skeletonBody, { width: contentWidth }]}>{renderSkeletonContents()}</LoadingSkeleton></ScrollView>
-      : <LoadingSkeleton accessibilityLabel={`Loading ${title}`} style={styles.skeletonBody}>{renderSkeletonContents()}</LoadingSkeleton>}
-  </View>;
-
-  function renderSkeletonContents() {
-    return <>
-      <View style={styles.monthLabels}>{points.map(point => <View key={point.month} style={styles.monthCell}>
-        <SkeletonBlock style={styles.skeletonCount} />
-      </View>)}</View>
+    <LoadingSkeleton accessibilityLabel={`Loading ${title}`} style={styles.skeletonBody}>
       <View style={styles.skeletonChart}>
-        {heights.slice(0, points.length).map((height, index) => <View key={points[index].month} style={styles.skeletonChartCell}>
-          <SkeletonBlock style={[styles.skeletonBar, { height, backgroundColor: `${color}30` }]} />
+        {points.map((point, index) => <View key={point.month} style={styles.skeletonChartCell}>
+          <SkeletonBlock style={[styles.skeletonBar, { height: heights[index % heights.length], backgroundColor: `${color}30` }]} />
         </View>)}
       </View>
-    </>;
-  }
+    </LoadingSkeleton>
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -121,11 +184,7 @@ const styles = StyleSheet.create({
   dateRange: { color: '#718096', fontSize: 8, lineHeight: 11, fontWeight: '600', flexShrink: 1 },
   trendTitle: { color: '#10172B', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   skeletonBody: { minWidth: 0 },
-  skeletonScroll: { width: '100%' },
-  monthLabels: { flexDirection: 'row', marginTop: 5 },
-  monthCell: { flex: 1, minWidth: 0, alignItems: 'center' },
-  skeletonCount: { width: 9, height: 9, marginTop: 3 },
-  skeletonChart: { height: 64, marginTop: -2, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', gap: 4 },
+  skeletonChart: { height: 64, marginTop: -2, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   skeletonChartCell: { height: '100%', flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  skeletonBar: { width: 8, maxWidth: '60%', borderRadius: 4 },
+  skeletonBar: { width: 2, maxWidth: '60%', borderRadius: 4 },
 });

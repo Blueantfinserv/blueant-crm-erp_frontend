@@ -18,7 +18,27 @@ function visitDirectory(directory) {
       const request = statement.moduleSpecifier.text;
       if (/\/components\/ui\/|\.\/ui\//.test(request)) sharedImports++;
       if (primitive && /\/(?:api|services|context|modules)\//.test(request)) failures.push(`${file}: business dependency ${request}`);
-      if (primitive || request !== 'react-native') continue;
+      if (primitive) continue;
+      if (/\/components\/ui\/Input$|\.\/Input$/.test(request)) {
+        const bindings = statement.importClause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const binding of bindings.elements) {
+            if ((binding.propertyName ?? binding.name).text !== 'Input') continue;
+            const localName = binding.name.text;
+            const inspectSearchInput = node => {
+              const isInput = (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+                && node.tagName.getText(ast) === localName;
+              if (isInput && node.attributes.properties.some(attribute => {
+                if (!ts.isJsxAttribute(attribute)) return false;
+                return /search/i.test(attribute.initializer?.getText(ast) ?? '');
+              })) failures.push(`${file}: use the shared SearchField component for search queries`);
+              return ts.forEachChild(node, inspectSearchInput);
+            };
+            inspectSearchInput(ast);
+          }
+        }
+      }
+      if (request !== 'react-native') continue;
       const bindings = statement.importClause?.namedBindings;
       if (!bindings || !ts.isNamedImports(bindings)) continue;
       for (const binding of bindings.elements) {
