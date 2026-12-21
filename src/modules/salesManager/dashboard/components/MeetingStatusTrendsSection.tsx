@@ -82,7 +82,13 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const ready = data.points.every(point => point.count !== null);
   const selectedPointIndex = data.points.findIndex(point => point.month === selectedPointMonth);
   const externalHoveredIndex = data.points.findIndex(point => point.month === hoveredPointMonth);
-  const activeHoveredIndex = hoveredPointMonth ? externalHoveredIndex : hoveredIndex;
+  const activeHoveredIndex = hoveredPointMonth !== undefined ? externalHoveredIndex : hoveredIndex;
+  const eventX = (event: { nativeEvent: { locationX?: number; offsetX?: number; clientX?: number }; currentTarget?: unknown }) => {
+    const target = event.currentTarget as { getBoundingClientRect?: () => { left: number } } | undefined;
+    const bounds = target?.getBoundingClientRect?.();
+    if (bounds && Number.isFinite(event.nativeEvent.clientX)) return event.nativeEvent.clientX! - bounds.left;
+    return event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0;
+  };
   const selectPointAtIndex = (index: number) => {
     if (data.points.length) onSelectPoint?.(data.points[Math.max(0, Math.min(data.points.length - 1, index))]);
   };
@@ -117,12 +123,35 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
   const axisTicks = plotHeight < 52 ? [0, 2, 4] : [0, 1, 2, 3, 4];
   const tickY = (tick: number) => hasNegative ? 20 + tick * 15 : 12 + tick * 19;
-  const axisPoints = data.points.filter((_, index) => index === 0 || index === data.points.length - 1 || index % Math.max(1, Math.ceil((data.points.length - 1) / (stacked ? 3 : 5))) === 0);
   const ys = data.points.map(point => hasNegative
     ? 20 + (signedMaximum - (point.count ?? 0)) / signedRange * 60
     : showChartDetails ? 88 - (point.count ?? 0) / scaleMaximum * 76 : 72 - (point.count ?? 0) / maximum * 44);
   const fillBaseline = hasNegative ? 20 + signedMaximum / signedRange * 60 : showChartDetails ? 88 : 98;
   const xs = ys.map((_, index) => (index + 0.5) * 300 / ys.length);
+  const monthlyMarkers: { date: string; x: number; y: number }[] = [];
+  const dates = data.points.map(point => /^\d{4}-\d{2}-\d{2}$/.test(point.month) ? Date.parse(`${point.month}T00:00:00Z`) : NaN);
+  if (showChartDetails && dates.length && dates.every(Number.isFinite) && dates.every((date, index) => index === 0 || date > dates[index - 1])) {
+    const first = new Date(dates[0]);
+    const month = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1));
+    if (month.getTime() < dates[0]) month.setUTCMonth(month.getUTCMonth() + 1);
+    while (month.getTime() <= dates[dates.length - 1]) {
+      const date = month.getTime();
+      const right = dates.findIndex(value => value >= date);
+      const left = Math.max(0, right - 1);
+      const fraction = right === left ? 0 : (date - dates[left]) / (dates[right] - dates[left]);
+      // Match the existing Bezier curve at the calendar date, including its easing.
+      let low = 0, high = 1;
+      for (let iteration = 0; iteration < 24; iteration++) {
+        const t = (low + high) / 2;
+        const curveX = 1.5 * t * (1 - t) + t * t * t;
+        if (curveX < fraction) low = t; else high = t;
+      }
+      const t = (low + high) / 2;
+      const curveY = t * t * (3 - 2 * t);
+      monthlyMarkers.push({ date: month.toISOString().slice(0, 10), x: xs[left] + (xs[right] - xs[left]) * fraction, y: ys[left] + (ys[right] - ys[left]) * curveY });
+      month.setUTCMonth(month.getUTCMonth() + 1);
+    }
+  }
   const line = ys.length ? `M 6 ${ys[0] + 2} L ${xs[0]} ${ys[0]}${ys.slice(1).map((y, index) => {
     const middle = (xs[index] + xs[index + 1]) / 2;
     return ` C ${middle} ${ys[index]} ${middle} ${y} ${xs[index + 1]} ${y}`;
@@ -132,7 +161,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.48} /><Stop offset="0.55" stopColor={color} stopOpacity={0.20} /><Stop offset="1" stopColor={color} stopOpacity={0.08} /></LinearGradient></Defs>
       {showChartDetails ? <>
         {axisTicks.map(tick => <Path key={`grid-${tick}`} d={`M 0 ${tickY(tick)} H 300`} fill="none" stroke="#DCE5F1" strokeWidth={0.6} strokeDasharray={tick === 4 ? undefined : '3 3'} />)}
-        {axisPoints.map(point => <Path key={point.month} d={`M ${xs[data.points.indexOf(point)]} 12 V 88`} fill="none" stroke="#E8EEF7" strokeWidth={0.5} strokeDasharray="2 4" />)}
+        {monthlyMarkers.map(marker => <Path key={marker.date} d={`M ${marker.x} 12 V 88`} fill="none" stroke="#E8EEF7" strokeWidth={0.5} strokeDasharray="2 4" />)}
       </> : null}
       <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
       <Path d={line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />
@@ -140,9 +169,10 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     {ys.map((y, index) => <View testID="trend-point" pointerEvents="none" key={index} style={[
       styles.point,
       data.points[index].month === selectedPointMonth && styles.selectedPoint,
-      index !== selectedPointIndex && index !== activeHoveredIndex && (!showChartDetails || !axisPoints.includes(data.points[index])) && styles.hiddenPoint,
+      index !== selectedPointIndex && index !== activeHoveredIndex && styles.hiddenPoint,
       { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color },
     ]} />)}
+    {monthlyMarkers.map(marker => <View key={marker.date} testID="trend-month-marker" accessibilityLabel={marker.date} pointerEvents="none" style={[styles.point, { left: `${marker.x / 3}%`, top: `${marker.y}%`, borderColor: color }]} />)}
     {onSelectPoint && data.points.length ? <Pressable
       preserveLayout
       testID="trend-point-selector"
@@ -160,10 +190,15 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
         if (event.nativeEvent.actionName === 'increment') selectPointAtIndex(index + 1);
         if (event.nativeEvent.actionName === 'decrement') selectPointAtIndex(index - 1);
       }}
-      onHoverIn={event => hoverPointAt(event.nativeEvent.offsetX)}
-      onPointerMove={event => hoverPointAt(event.nativeEvent.offsetX)}
+      onHoverIn={event => hoverPointAt(eventX(event))}
+      onPointerMove={event => {
+        if (event.nativeEvent.pointerType === 'touch') return;
+        hoverPointAt(eventX(event));
+      }}
       onHoverOut={clearHover}
-      onPress={event => selectPointAt(event.nativeEvent.locationX)}
+      onPressIn={event => { clearHover(); selectPointAt(eventX(event)); }}
+      onTouchMove={event => selectPointAt(eventX(event))}
+      onPress={event => selectPointAt(eventX(event))}
       style={styles.pointTouchTarget}
     /> : null}
   </> : null;

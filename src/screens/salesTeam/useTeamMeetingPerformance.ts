@@ -79,7 +79,7 @@ export function useTeamMeetingPerformance(userId: string | number | undefined, d
         const trendStartDate = getWeeklyTrendRange(dateForDay(day)).fromDate;
         const prospectStartDate = prospects.length ? historyStartDate(prospects) : trendStartDate;
         const startDate = prospectStartDate < trendStartDate ? prospectStartDate : trendStartDate;
-        const filter = { fromDate: startDate > day ? day : startDate, toDate: day };
+        const filter = { fromDate: startDate > day ? day : startDate, toDate: day, verificationStatuses: ['PENDING', 'VERIFIED'] };
         const first = validatePage(
           (await meetingApi.getTeamConductedMeetings(filter, 0, PAGE_SIZE, controller.signal)).data,
           0,
@@ -128,6 +128,7 @@ export function useTeamMeetingPerformance(userId: string | number | undefined, d
 
   const isCurrent = snapshot.identity === identity;
   return {
+    periodMeetings: isCurrent ? snapshot.performance?.periodMeetings ?? null : null,
     exactMeetingCounts: isCurrent ? snapshot.performance?.exactMeetingCounts ?? emptyCounts() : emptyCounts(),
     exactMeetingsByCount: isCurrent ? snapshot.performance?.exactMeetingsByCount ?? null : null,
     meetingCounts: isCurrent ? snapshot.performance?.meetingCounts ?? emptyCounts() : emptyCounts(),

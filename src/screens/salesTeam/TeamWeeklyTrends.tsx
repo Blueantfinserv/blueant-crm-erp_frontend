@@ -70,10 +70,14 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
     ? `${hoveredLabel} · Meetings: ${hoveredMeetingPoint?.count?.toLocaleString('en-IN') ?? '—'}`
     : undefined;
   const selectClientWeek = (point: TrendPoint) => {
+    setHoveredWeek(null);
+    setHoveredTrend(null);
     setSelectedWeek(point.month);
     setActiveTrend('clients');
   };
   const selectMeetingWeek = (point: TrendPoint) => {
+    setHoveredWeek(null);
+    setHoveredTrend(null);
     setSelectedWeek(point.month);
     setActiveTrend('meetings');
   };
@@ -120,13 +124,13 @@ export function TeamWeeklyTrends({ clients, meetings, clientError, meetingError,
     <View style={[styles.section, styles.trendSection, !!taskCard && styles.narrowTrendSection, stacked && styles.mobileTrendSection]}>
       <View style={[styles.trendStack, stacked && styles.mobileTrendStack]}>
       <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard]}>
-        {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={selectedWeek} selectedPointDetail={activeTrend === 'clients' ? selectedClientDetail : undefined} hoveredPointMonth={hoveredTrend === 'clients' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'clients' ? hoveredClientDetail : undefined} tooltip={hoveredTrend === 'clients' ? hoveredClientTooltip : activeTrend === 'clients' ? selectedClientTooltip : null} onSelectPoint={selectClientWeek} onHoverPoint={hoverClientWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+        {clientError || !clientLoading ? <Trend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={clients} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 100 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={activeTrend === 'clients' && !hoveredTrend ? selectedWeek : null} selectedPointDetail={!hoveredTrend && activeTrend === 'clients' ? selectedClientDetail : undefined} hoveredPointMonth={hoveredTrend === 'clients' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'clients' ? hoveredClientDetail : undefined} tooltip={hoveredTrend === 'clients' ? hoveredClientTooltip : !hoveredTrend && activeTrend === 'clients' ? selectedClientTooltip : null} onSelectPoint={selectClientWeek} onHoverPoint={hoverClientWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
           : <TrendSkeleton title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" points={clients.points} rangeLabel={rangeLabel} />}
         {clientError ? <Text accessibilityRole="alert" style={styles.error}>{clientError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
       </Surface>
       <Surface preserveLayout style={[styles.card, styles.compactTrendCard, stacked && styles.mobileCard, stacked && styles.mobileSecondCard]}>
-        {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 56 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={selectedWeek} selectedPointDetail={activeTrend === 'meetings' ? selectedMeetingDetail : undefined} hoveredPointMonth={hoveredTrend === 'meetings' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'meetings' ? hoveredMeetingDetail : undefined} tooltip={hoveredTrend === 'meetings' ? hoveredMeetingTooltip : activeTrend === 'meetings' ? selectedMeetingTooltip : null} onSelectPoint={selectMeetingWeek} onHoverPoint={hoverMeetingWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
+        {meetingError || !meetingLoading ? <Trend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={meetings} compact={compact && !stacked} stacked={stacked} dense={!stacked} chartHeight={stacked ? 100 : 96} animate showChartDetails showPointLabels={false} showValues={false} selectedPointMonth={activeTrend === 'meetings' && !hoveredTrend ? selectedWeek : null} selectedPointDetail={!hoveredTrend && activeTrend === 'meetings' ? selectedMeetingDetail : undefined} hoveredPointMonth={hoveredTrend === 'meetings' ? hoveredWeek : null} hoveredPointDetail={hoveredTrend === 'meetings' ? hoveredMeetingDetail : undefined} tooltip={hoveredTrend === 'meetings' ? hoveredMeetingTooltip : !hoveredTrend && activeTrend === 'meetings' ? selectedMeetingTooltip : null} onSelectPoint={selectMeetingWeek} onHoverPoint={hoverMeetingWeek} valueFontSize={10} titleSuffix={rangeLabel ? <Text numberOfLines={1} style={styles.dateRange}>{rangeLabel}</Text> : null} />
           : <TrendSkeleton title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" points={meetings.points} rangeLabel={rangeLabel} />}
         {meetingError ? <Text accessibilityRole="alert" style={styles.error}>{meetingError}</Text> : null}
         {filterActive ? <FilterActiveOutline /> : null}
@@ -168,8 +172,8 @@ const styles = StyleSheet.create({
   taskSection: { flex: 1.1, minWidth: 0 },
   taskDivider: { paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: '#E6ECF5' },
   mobileTaskSection: { width: '100%', flex: 0, flexBasis: 'auto', paddingLeft: 0, paddingTop: 8, borderLeftWidth: 0, borderTopWidth: 1, borderTopColor: '#E6ECF5' },
-  mobileTrendSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 292, height: 292, minHeight: 292 },
-  mobileCard: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 130, height: 130, minHeight: 130, padding: 0, borderWidth: 0, borderRadius: 0, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
+  mobileTrendSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 380, height: 380, minHeight: 380 },
+  mobileCard: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 174, height: 174, minHeight: 174, padding: 0, borderWidth: 0, borderRadius: 0, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
   mobileSecondCard: { paddingTop: 10, borderTopWidth: 1, borderTopColor: '#C0CCE9' },
   card: { minWidth: 0, minHeight: 0, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF' },
   trendStack: { flex: 1, minWidth: 0, gap: 10 },

@@ -52,7 +52,7 @@ test('trend cards stack at mobile widths and retain readable chart sizing', () =
   assert.ok(tree.props.style.some(style => style?.flexDirection === 'column'));
   const trends = all.filter(node => node.type === 'Trend');
   assert.equal(trends.length, 2);
-  assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 56 && !node.props.horizontalScroll));
+  assert.ok(trends.every(node => node.props.stacked && !node.props.compact && !node.props.dense && node.props.chartHeight === 100 && !node.props.horizontalScroll));
   assert.ok(trends.every(node => node.props.showValues === false && typeof node.props.onSelectPoint === 'function'));
   assert.equal(tree.props.children.filter(Boolean).length, 2);
   assert.equal(tree.props.children[0].props.children.props.children.length, 2);
@@ -84,13 +84,13 @@ test('trend cards and joined-leads graph have separate desktop and mobile sectio
     })),
   }, 360).props.children;
   assert.equal(mobileLayout.filter(Boolean).length, 2);
-  assert.ok(mobileLayout[0].props.style.some(style => style?.width === '100%' && style.height === 292 && style.minHeight === 292));
+  assert.ok(mobileLayout[0].props.style.some(style => style?.width === '100%' && style.height === 380 && style.minHeight === 380));
   assert.ok(mobileLayout[1].props.style.some(style => style?.width === '100%'));
   assert.ok(mobileLayout[1].props.style.some(style => style?.height === 296));
   const mobileTrendStack = mobileLayout[0].props.children;
   assert.ok(mobileTrendStack.props.style.some(style => style?.width === '100%' && style.flex === 0));
   assert.ok(mobileTrendStack.props.children.every(card => card.props.style.some(style => style?.flex === 0
-    && style.flexBasis === 130 && style.height === 130 && style.minHeight === 130 && style.overflow === 'hidden')));
+    && style.flexBasis === 174 && style.height === 174 && style.minHeight === 174 && style.overflow === 'hidden')));
 });
 
 test('trend cards hide week captions, reduce values, show date ranges, and reserve the third slot for the joined-leads graph', () => {
@@ -148,7 +148,7 @@ test('only the two trend cards display filter outlines when a salesperson is sel
  assert.equal(nodes(render({filterActive:false},1400)).filter(node=>node.type==='FilterActiveOutline').length,0);
 });
 
-test('selecting a week in either mobile trend highlights both series and shows both counts', () => {
+test('selecting a week on mobile highlights only the tapped trend', () => {
   render.resetState();
   const points = Array.from({ length: 52 }, (_, index) => ({
     month: (() => {
@@ -167,10 +167,17 @@ test('selecting a week in either mobile trend highlights both series and shows b
   const selected = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360));
   const trends = selected.filter(node => node.type === 'Trend');
   assert.equal(trends.length, 2);
-  assert.ok(trends.every(node => node.props.selectedPointMonth === '2026-02-16'));
+  assert.equal(trends[0].props.selectedPointMonth, null);
+  assert.equal(trends[0].props.tooltip, null);
+  assert.equal(trends[1].props.selectedPointMonth, '2026-02-16');
   assert.equal(trends[0].props.selectedPointDetail, undefined);
   assert.equal(trends[1].props.selectedPointDetail, 'Feb 3rd week · Meetings: 36');
   assert.ok(trends.every(node => node.props.showValues === false && !node.props.horizontalScroll));
+  trends[0].props.onSelectPoint(clients.points[9]);
+  const switched = nodes(render({ clients, meetings, clientLoading: false, meetingLoading: false }, 360)).filter(node => node.type === 'Trend');
+  assert.equal(switched[0].props.selectedPointMonth, points[9].month);
+  assert.equal(switched[1].props.selectedPointMonth, null);
+  assert.equal(switched[1].props.tooltip, null);
 });
 
 test('hovering one team trend keeps the tooltip isolated to that chart', () => {

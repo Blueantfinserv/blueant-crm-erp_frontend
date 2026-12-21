@@ -15,7 +15,7 @@ export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meeti
   day: string;
   onOpen: (period: TeamMeetingPeriod) => void;
   kind?: TeamPeriodMetric;
-  targets?: Record<TeamMeetingPeriod, number | null>;
+  targets?: Partial<Record<TeamMeetingPeriod, number | null>>;
   meetingCounts?: TeamMeetingPeriodCounts;
   onRetryMeetingCounts?: () => void;
 }) {
@@ -25,11 +25,12 @@ export function TeamMeetingsCard({ userId, day, onOpen, kind = 'meetings', meeti
   const retry = onRetryMeetingCounts ?? query.retry;
   const clients = kind === 'clients';
   const accent = clients ? palette.primary : '#0DAD45';
+  const periods = teamMeetingPeriods.filter(period => !clients || period.id !== 'yesterday');
   return <Surface preserveLayout style={[styles.card, clients && styles.clientsCard, compact && styles.mobile]}>
     <View style={[styles.heading, compact && styles.mobileHeading]}><View style={[styles.icon, clients && styles.clientsIcon, compact && styles.mobileIcon]}><Icon source={clients ? 'account-plus-outline' : 'calendar-check-outline'} size={compact ? 16 : 18} color={accent} /></View><Text numberOfLines={1} style={[styles.title, compact && styles.mobileTitle]}>{clients ? 'Number of Clients Made' : 'Number of Meetings'}</Text></View>
-    <View style={styles.periods}>{teamMeetingPeriods.map((period, index) => {
-      const count = counts[period.id];
-      return <Pressable preserveLayout key={period.id} accessibilityRole="button" accessibilityLabel={`${period.label} ${clients ? 'clients made' : 'conducted meetings'}${count.value !== null ? `: ${count.value}${targets ? `, target ${targets[period.id] ?? 'unavailable'}` : ''}` : ''}`} onPress={count.error && count.value === null ? retry : () => onOpen(period.id)} style={[styles.period, index < 2 && styles.divider, compact && styles.mobilePeriod]}>
+    <View style={styles.periods}>{periods.map((period, index) => {
+      const count = counts[period.id] ?? { value: null, error: false };
+      return <Pressable preserveLayout key={period.id} accessibilityRole="button" accessibilityLabel={`${period.label} ${clients ? 'clients made' : 'conducted meetings'}${count.value !== null ? `: ${count.value}${targets ? `, target ${targets[period.id] ?? 'unavailable'}` : ''}` : ''}`} onPress={count.error && count.value === null ? retry : () => onOpen(period.id)} style={[styles.period, index < periods.length - 1 && styles.divider, compact && styles.mobilePeriod]}>
         <Text numberOfLines={1} style={[styles.label, compact && styles.mobileLabel]}>{period.label}</Text>
         {count.value !== null ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.value, compact && styles.mobileValue, { color: accent }]}>{targets ? <>{count.value.toLocaleString('en-IN')}<Text style={[styles.target, compact && styles.mobileTarget]}> / {targets[period.id] === null ? '-' : targets[period.id]!.toLocaleString('en-IN')}</Text></> : count.value.toLocaleString('en-IN')}</Text>
           : count.error ? <Text style={[styles.value, compact && styles.mobileValue, { color: accent }]}>Retry</Text>

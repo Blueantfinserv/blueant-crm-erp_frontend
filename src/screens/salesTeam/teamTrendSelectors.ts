@@ -2,6 +2,7 @@ import type { TeamConversion } from '../../api/meeting';
 import type { ConductedMeetingRecord } from '../../modules/salesManager/dashboard/components/conductedMeetingList';
 import { buildWeeklyTrend, type TrendSeries } from '../../modules/salesManager/dashboard/meetingTrends';
 import type { TeamMeetingPeriod } from './meetingPeriods';
+import { teamMeetingRange, teamMeetingIsVerified, teamMeetingVerificationStatus } from './meetingPeriods';
 
 export type TeamWeeklyTrends = {
   clients: TrendSeries;
@@ -52,15 +53,20 @@ export function buildTeamMeetingPeriodCounts(
   day: string,
   error = false,
 ): TeamMeetingPeriodCounts {
-  const recentWeeks = meetingTrend.points.slice(-4);
-  const weeklyCount = meetings === null ? null : meetingTrend.points.at(-1)?.count ?? null;
-  const lastFourWeeksCount = meetings === null || recentWeeks.length < 4 || recentWeeks.some(point => point.count === null)
-    ? null
-    : recentWeeks.reduce((total, point) => total + (point.count ?? 0), 0);
-  const todayCount = meetings === null
-    ? null
-    : meetings.filter(meeting => meeting.meetingDate?.slice(0, 10) === day).length;
+  const countVerified = (period: TeamMeetingPeriod) => {
+    if (meetings === null) return null;
+    const range = teamMeetingRange(period, day);
+    return meetings.filter(meeting => {
+      const date = meeting.meetingDate?.slice(0, 10);
+      return teamMeetingIsVerified(meeting) && date && date >= range.fromDate && date <= range.toDate;
+    }).length;
+  };
+  const weeklyCount = countVerified('thisWeek');
+  const lastFourWeeksCount = countVerified('last4Weeks');
+  const todayCount = meetings === null ? null : meetings.filter(meeting => meeting.meetingDate?.slice(0, 10) === day && ['PENDING', 'VERIFIED'].includes(teamMeetingVerificationStatus(meeting))).length;
+  const yesterdayCount = countVerified('yesterday');
   return {
+    yesterday: { value: yesterdayCount, error: yesterdayCount === null && error },
     today: { value: todayCount, error: todayCount === null && error },
     thisWeek: { value: weeklyCount, error: weeklyCount === null && error },
     last4Weeks: { value: lastFourWeeksCount, error: lastFourWeeksCount === null && error },

@@ -15,6 +15,17 @@ const model={status:{total:4,twice:1,once:1,notMet:1,visitedNotMet:1},clients:tr
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}
 const style=node=>{const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;return Object.assign({},...([value].flat().filter(Boolean)));};
 
+test('annual weekly charts mark the first calendar day of all twelve months',()=>{
+ const start=Date.UTC(2025,11,29);
+ const points=Array.from({length:52},(_,index)=>({month:new Date(start+index*7*86400000).toISOString().slice(0,10),label:`Week ${index+1}`,count:index%7}));
+ const all=nodes(exported.Trend({title:'Meetings',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,showChartDetails:true}));
+ const markers=all.filter(node=>node.props?.testID==='trend-month-marker');
+ assert.deepEqual(markers.map(node=>node.props.accessibilityLabel),Array.from({length:12},(_,index)=>`2026-${String(index+1).padStart(2,'0')}-01`));
+ const firstX=parseFloat(style(markers[0]).left);
+ assert.ok(Math.abs(firstX-((0.5+3/7)/52*100))<0.00001);
+ assert.ok(all.filter(node=>node.props?.testID==='trend-point').every(node=>style(node).opacity===0));
+});
+
 test('short phone plots use three spaced Y-axis labels while desktop retains five',()=>{
  const props={title:'Meetings',icon:'calendar',color:'#14852A',data:trend,compact:false,showChartDetails:true,onSelectPoint(){}};
  for(const chartHeight of [56,96]){
@@ -131,6 +142,12 @@ test('weekly trend selection uses the full chart hit area and hides persistent w
  all=nodes(exported.Trend(props));
  const measuredSelector=all.find(node=>node.props?.testID==='trend-point-selector');
  measuredSelector.props.onPress({nativeEvent:{locationX:132}});
+ assert.equal(selected.month,'week-26');
+ measuredSelector.props.onPressIn({nativeEvent:{locationX:42}});
+ assert.equal(selected.month,'week-8');
+ measuredSelector.props.onTouchMove({nativeEvent:{locationX:202}});
+ assert.equal(selected.month,'week-40');
+ measuredSelector.props.onPress({nativeEvent:{clientX:232,offsetX:999},currentTarget:{getBoundingClientRect:()=>({left:100})}});
  assert.equal(selected.month,'week-26');
  assert.ok(all.some(node=>node.type==='Text'&&node.props.children==='Feb 3rd week · Clients: 26 · Meetings: 8'));
  assert.equal(all.some(node=>node.type==='Text'&&node.props.children==='26'),false);

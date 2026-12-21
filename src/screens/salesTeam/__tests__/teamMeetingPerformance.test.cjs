@@ -42,6 +42,9 @@ test('team scorecard counts only active-prospect meetings in the graph while ret
   assert.deepEqual(result.outsideMeetingCounts, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(result.totalMeetingCount, 2);
   assert.equal(result.conductedMeetings.length, 3);
+  assert.equal(result.periodMeetings.length, 4);
+  assert.ok(result.periodMeetings.some(meeting => meeting.meetingCode === 'A3' && meeting.verificationStatus === 'PENDING'));
+  assert.ok(result.periodMeetings.every(meeting => meeting.meetingCode !== 'A4'));
 });
 
 function createHookHarness(api) {
@@ -176,7 +179,7 @@ test('empty active-prospect lists still load team meetings for the weekly trend'
   await new Promise(resolve => setImmediate(resolve));
   const result = hook.render(9184, '2026-12-16', []);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].filter, { fromDate: '2026-09-28', toDate: '2026-12-16' });
+  assert.deepEqual(calls[0].filter, { fromDate: '2026-09-28', toDate: '2026-12-16', verificationStatuses: ['PENDING', 'VERIFIED'] });
   assert.equal(result.conductedMeetings.length, 1);
   cleanup();
 });

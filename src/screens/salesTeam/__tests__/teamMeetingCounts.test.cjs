@@ -13,15 +13,18 @@ function fixture(getMeetings, getClients) {
   });
   return { effects, render: (day = '2026-12-16', kind = 'meetings') => { cursor = 0; return useTeamMeetingCounts(81, day, kind); }, remount: () => { states.length = 0; effects.length = 0; } };
 }
-test('Meeting counts request only three single-row pages and preserve zero/cache on return', async () => {
+test('Meeting counts request only four single-row pages and preserve zero/cache on return', async () => {
   const calls = [];
   const h = fixture(async (...args) => { calls.push(args); return { data: { totalElements: args[0].fromDate === '2026-12-16' ? 0 : 19 } }; });
   assert.equal(h.render().counts.today.value, null); const cleanup = h.effects[0](); await tick();
   const counts = h.render().counts; assert.equal(counts.today.value, 0); assert.equal(counts.thisWeek.value, 19); assert.equal(counts.last4Weeks.value, 19);
-  assert.equal(calls.length, 3); assert.ok(calls.every(args => args[1] === 0 && args[2] === 1)); cleanup();
+  assert.equal(calls.length, 4); assert.ok(calls.every(args => args[1] === 0 && args[2] === 1)); cleanup();
+  assert.deepEqual(calls[0][0], { fromDate: '2026-12-15', toDate: '2026-12-15', verificationStatuses: ['VERIFIED'] });
+  assert.deepEqual(calls[1][0].verificationStatuses, ['PENDING', 'VERIFIED']);
+  assert.ok(calls.filter((_, index) => index !== 1).every(args => args[0].verificationStatuses.join() === 'VERIFIED'));
   const originalNow = Date.now;
   Date.now = () => originalNow() + 120_000;
-  h.remount(); assert.equal(h.render().counts.today.value, 0); const nextCleanup = h.effects[0](); await tick(); assert.equal(calls.length, 3); nextCleanup();
+  h.remount(); assert.equal(h.render().counts.today.value, 0); const nextCleanup = h.effects[0](); await tick(); assert.equal(calls.length, 4); nextCleanup();
   Date.now = originalNow;
   h.remount(); assert.equal(h.render('2026-12-17').counts.today.value, null);
 });
@@ -29,7 +32,7 @@ test('A failed interval does not erase successful counts, and retry fetches only
   let calls = 0, failed = true;
   const h = fixture(async range => { calls++; if (range.fromDate === '2026-11-19' && failed) throw new Error('Network'); return { data: { totalElements: 3 } }; });
   h.render(); const cleanup = h.effects[0](); await tick(); let result = h.render(); assert.equal(result.counts.today.value, 3); assert.equal(result.counts.last4Weeks.value, null); assert.equal(result.counts.last4Weeks.error, true);
-  failed = false; cleanup(); result.retry(); h.render(); const retryCleanup = h.effects.at(-1)(); await tick(); assert.equal(calls, 4); assert.equal(h.render().counts.last4Weeks.value, 3); retryCleanup();
+  failed = false; cleanup(); result.retry(); h.render(); const retryCleanup = h.effects.at(-1)(); await tick(); assert.equal(calls, 5); assert.equal(h.render().counts.last4Weeks.value, 3); retryCleanup();
 });
 test('Aborted metadata requests never publish stale meeting counts', async () => {
   const finish = [];

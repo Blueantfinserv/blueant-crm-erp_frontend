@@ -1,4 +1,21 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'),ts=require('typescript');
+test('Today includes conducted pending records without requiring a COMPLETED lifecycle status',async()=>{
+ const out={},bodies=[];
+ const records=Array.from({length:9},(_,index)=>({meetingCode:`M${index}`,meetingDate:'2026-12-21',meetingConducted:'CONDUCTED',verificationStatus:'PENDING',meetingStatus:index<5?'COMPLETED':'SCHEDULED'}));
+ const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(_url,init)=>{
+  const body=JSON.parse(init.body);bodies.push(body);
+  const content=records.filter(record=>!body.meetingStatuses||body.meetingStatuses.includes(record.meetingStatus));
+  return{ok:true,status:200,json:async()=>({success:true,data:{content,totalElements:content.length,totalPages:1}})};
+ });
+ const response=await out.meetingApi.getTeamConductedMeetings({fromDate:'2026-12-21',toDate:'2026-12-21',verificationStatuses:['PENDING','VERIFIED']});
+ assert.equal(response.data.totalElements,9);
+ assert.equal(Object.hasOwn(bodies[0],'meetingStatuses'),false);
+ assert.equal(bodies[0].smOnly,true);
+ assert.deepEqual(bodies[0].meetingConducted,['CONDUCTED']);
+ await out.meetingApi.getTeamConductedMeetings({fromDate:'2026-12-20',toDate:'2026-12-20',verificationStatuses:['VERIFIED']});
+ assert.deepEqual(bodies[1].meetingStatuses,['COMPLETED']);
+});
 test('existing lead search forwards documented backend fields, pagination, authentication and AbortSignal',async()=>{
  const out={},calls=[],controller=new AbortController();const code=ts.transpileModule(fs.readFileSync('src/api/meeting.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=> 'test'}}:{requestWithSessionRefresh:async(token,request)=>request(token)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>({success:true,data:{content:[],totalPages:0}})};});

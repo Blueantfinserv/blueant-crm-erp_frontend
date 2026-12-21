@@ -4,6 +4,7 @@ import { getLeadsByCompletedMeetingCounts, getLeadsByExactCompletedMeetingCounts
 import { filterActiveProspectMeetings } from '../../modules/salesManager/dashboard/components/meetingProspectHighlight';
 
 export type TeamMeetingPerformance = {
+  periodMeetings: ConductedMeetingRecord[];
   meetingCounts: number[];
   exactMeetingCounts: number[];
   exactMeetingsByCount: ConductedMeetingRecord[][];
@@ -30,6 +31,7 @@ export function getTeamMeetingPerformance(meetings: readonly ConductedMeetingRec
   const meetingsByCount = getLeadsByCompletedMeetingCounts(activeMeetings);
   const exactMeetingsByCount = getLeadsByExactCompletedMeetingCounts(activeMeetings);
   return {
+    periodMeetings: mergeConductedMeetings([...meetings]),
     exactMeetingsByCount,
     exactMeetingCounts: exactMeetingsByCount.map(rows => rows.length),
     meetingCounts: meetingsByCount.map(matches => matches.length),

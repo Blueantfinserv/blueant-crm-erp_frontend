@@ -13,7 +13,7 @@ import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 import { SalesTaskCard } from '../modules/salesManager/tasks/components/SalesTaskCard';
 import { mapMeetingToSalesTask } from '../modules/salesManager/tasks/taskMappers';
 import { formatDate } from '../modules/salesManager/tasks/taskDateUtils';
-import { teamMeetingRange, type TeamMeetingPeriod } from './salesTeam/meetingPeriods';
+import { teamMeetingRange, teamMeetingVerificationStatuses, teamMeetingIsVerified, type TeamMeetingPeriod } from './salesTeam/meetingPeriods';
 import { teamCalendarDate } from './salesTeam/taskSelectors';
 import type { TeamPeriodMetric } from './salesTeam/useTeamMeetingCounts';
 import { mapTeamConversionToSalesTask } from './salesTeam/taskMapper';
@@ -64,7 +64,7 @@ export function SalesTeamMeetingsScreen({ period, onBack, onOpenDetails, kind = 
       setResult({ rows: [], total: 0, pages: 0, loading: !memberError, error: memberError ? 'Sales Manager filter could not load. Please retry.' : null });
       return () => controller.abort();
     }
-    const filter = { ...range, ...(keyword ? { keyword } : {}), ...(selectedEmployeeId === undefined ? {} : { smEmployeeId: selectedEmployeeId }) };
+    const filter = { ...range, verificationStatuses: teamMeetingVerificationStatuses(period), ...(keyword ? { keyword } : {}), ...(selectedEmployeeId === undefined ? {} : { smEmployeeId: selectedEmployeeId }) };
     const request = meetingApi.getTeamConductedMeetings(filter, page, SIZE, controller.signal).then(response => response.data ? { ...response.data, content: response.data.content?.map(record => ({ kind: 'meetings' as const, record })) } : undefined);
     request.then(data => {
       if (controller.signal.aborted) return;
@@ -96,7 +96,7 @@ export function SalesTeamMeetingsScreen({ period, onBack, onOpenDetails, kind = 
           task = { ...mapMeetingToSalesTask({ ...meeting, remarks: meeting.meetingRemarks }, page * SIZE + index, undefined, undefined, meeting.meetingDate), nextPlanDate: meeting.nextMeetingDate, nextFollowUpDate: formatDate(meeting.nextMeetingDate) };
           assignedTo = meeting.assignedEmployeeFullName ?? meeting.assignedEmployeeName;
         }
-        return <View style={[styles.cell, { maxWidth: `${100 / columns}%` }]}><SalesTaskCard task={task} width="100%" highlightTaskLabel actionMode="details" assignedTo={assignedTo} onOpenDetails={onOpenDetails} /></View>;
+        return <View style={[styles.cell, { maxWidth: `${100 / columns}%` }]}><SalesTaskCard task={task} width="100%" highlightTaskLabel actionMode="details" assignedTo={assignedTo} verificationBadge={item.kind === 'meetings' && period === 'today' ? teamMeetingIsVerified(item.record) ? 'Verified' : 'Not Verified' : undefined} onOpenDetails={onOpenDetails} /></View>;
       }} />}
       <View style={[styles.footer, compact && styles.mobileFooter]}><Pressable preserveLayout accessibilityRole="button" disabled={result.loading || page === 0} onPress={() => setPage(value => value - 1)} style={[styles.tab, (result.loading || page === 0) && styles.disabled]}><Text style={styles.tabText}>‹ Previous</Text></Pressable><Text style={styles.range}>Page {(clients ? safeClientPage : page) + 1} of {Math.max(1, result.pages)}</Text><Pressable preserveLayout accessibilityRole="button" disabled={result.loading || !!result.error || page + 1 >= result.pages} onPress={() => setPage(value => value + 1)} style={[styles.tab, (result.loading || !!result.error || page + 1 >= result.pages) && styles.disabled]}><Text style={styles.tabText}>Next ›</Text></Pressable></View>
     </Surface>

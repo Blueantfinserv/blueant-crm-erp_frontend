@@ -17,7 +17,7 @@ export type TeamProspect = {
   activeMeetingTitle?: string | null; activeMeetingNumber?: number | null; activeMeetingStatus?: string | null;
 };
 export type TeamProspectFilter = { keyword?: string; smEmployeeId?: number };
-export type TeamConductedMeetingFilter = TeamProspectFilter & { fromDate: string; toDate: string };
+export type TeamConductedMeetingFilter = TeamProspectFilter & { fromDate: string; toDate: string; verificationStatuses?: string[] };
 export type TeamConversion = TeamProspect & { convertedAt?: string; convertedSalesPersonId?: number; convertedEmployeeCode?: string; convertedEmployeeName?: string; clientId?: number; clientCode?: string; clientCreatedDate?: string; clientCreatedDateSource?: 'LATEST_CONDUCTED_MEETING' };
 export type TeamPendingTask = TeamProspect & { taskType?: string; meetingId?: number; meetingCode?: string; meetingTitle?: string; meetingNumber?: number; meetingStatus?: string };
 export type SalesDashboardSummary = { teamMetrics?: { pendingTask?: number; future7DaysTask?: number } };
@@ -70,7 +70,7 @@ export const meetingApi = {
     return directCall<MeetingResponse>(`/v1/meetings/verification/${codePath(meetingCode.trim())}/reject?reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });
   },
   getTeamConversions: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamConversion>>(`/v1/meetings/dashboard/conversions?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true }), signal }),
-  getTeamConductedMeetings: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/dashboard/meetings?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true, meetingStatuses: ['COMPLETED'], meetingConducted: ['CONDUCTED'], meetingModes: ['PHYSICAL', 'VIRTUAL/ONLINE', 'PHONE'] }), signal }),
+  getTeamConductedMeetings: (filter: TeamConductedMeetingFilter, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<MeetingSummary>>(`/v1/meetings/dashboard/meetings?page=${page}&size=${size}`, { ...json({ ...filter, smOnly: true, ...(filter.verificationStatuses?.includes('PENDING') ? {} : { meetingStatuses: ['COMPLETED'] }), meetingConducted: ['CONDUCTED'], meetingModes: ['PHYSICAL', 'VIRTUAL/ONLINE', 'PHONE'] }), signal }),
   getTeamThisWeekProspects: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamProspect>>(`/v1/meetings/dashboard/prospects?page=${page}&size=${size}`, { ...json({ bucket: 'FUTURE_7_DAYS', smOnly: true, ...filter }), signal }),
   getTeamPendingTasks: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamPendingTask>>(`/v1/meetings/dashboard/pending-tasks?page=${page}&size=${size}`, { ...json({ taskScope: 'PENDING', smOnly: true, ...filter }), signal }),
   getSalesDashboardSummary: (signal?: AbortSignal) => call<SalesDashboardSummary>('/v1/meetings/dashboard/summary', { ...json({ smOnly: true }), signal }),

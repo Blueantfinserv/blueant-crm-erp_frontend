@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { meetingApi } from '../../api/meeting';
 import { SecureStorageService } from '../../services/SecureStorageService';
 import { teamProspectScope } from './teamProspectStore';
-import { teamMeetingPeriods, teamMeetingRange, type TeamMeetingPeriod } from './meetingPeriods';
+import { teamMeetingPeriods, teamMeetingRange, teamMeetingVerificationStatuses, type TeamMeetingPeriod } from './meetingPeriods';
 import { useTeamCreatedClients } from './useTeamCreatedClients';
 import { filterTeamCreatedClients } from './clientCreatedSelectors';
 
 type Count = { value: number | null; error: boolean };
-const emptyCounts = (): Record<TeamMeetingPeriod, Count> => ({ today: { value: null, error: false }, thisWeek: { value: null, error: false }, last4Weeks: { value: null, error: false } });
+const emptyCounts = (): Record<TeamMeetingPeriod, Count> => ({ yesterday: { value: null, error: false }, today: { value: null, error: false }, thisWeek: { value: null, error: false }, last4Weeks: { value: null, error: false } });
 const cache = new Map<string, number>();
 SecureStorageService.subscribeSessionChanges(() => cache.clear());
 export type TeamPeriodMetric = 'meetings' | 'clients';
@@ -31,7 +31,7 @@ export function useTeamMeetingCounts(userId: string | number, day: string, kind:
     for (const period of teamMeetingPeriods) {
       const key = keyFor(scope, kind, period.id, day), previous = cache.get(key);
       if (previous !== undefined) continue;
-      void load(teamMeetingRange(period.id, day), 0, 1, controller.signal).then(result => {
+      void load({ ...teamMeetingRange(period.id, day), verificationStatuses: teamMeetingVerificationStatuses(period.id) }, 0, 1, controller.signal).then(result => {
         if (controller.signal.aborted) return;
         const value = result.data?.totalElements;
         if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new Error('Meeting count unavailable');

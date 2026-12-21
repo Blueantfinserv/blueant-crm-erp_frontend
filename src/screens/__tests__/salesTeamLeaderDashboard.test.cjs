@@ -26,7 +26,7 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  'src/components/FilterActiveOutline.tsx':{FilterActiveOutline:'FilterActiveOutline'},
  'src/components/LoadingSkeleton.tsx':{LoadingSkeleton:'LoadingSkeleton',SkeletonBlock:'SkeletonBlock'},
  'src/screens/salesTeam/taskSelectors.ts':{...selectors,teamTaskBuckets:rows=>selectors.teamTaskBuckets(rows,now),teamCalendarDate:()=> '2026-12-16'},
- 'src/components/SalesManagerFilter.tsx':{SalesManagerFilter:'SalesManagerFilter'},
+ 'src/components/SearchField.tsx':{SearchField:'SearchField'},'src/components/ui/SearchField.tsx':{SearchField:'SearchField'},'src/components/SalesManagerFilter.tsx':{SalesManagerFilter:'SalesManagerFilter'},
  'src/modules/salesManager/dashboard/components/TodayOverviewCard.tsx':{RankBlock:'RankBlock'},
  'src/modules/salesManager/tasks/components/SalesTaskCard.tsx':{SalesTaskCard:'SalesTaskCard'},
  'src/api/meeting.ts':{meetingApi:{getTeamConversions:async(...args)=>{clientCalls.push(args);return{data:{content:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',convertedAt:'2026-12-15T12:00:00',convertedEmployeeName:'Original SM',assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],totalElements:1,totalPages:1}}},getTeamConductedMeetings:async(...args)=>{meetingCalls.push(args);return{data:{content:[{leadId:9,meetingCode:'MC9',clientName:'Conducted Lead',meetingDate:'2026-12-15',nextMeetingDate:'2026-12-20',assignedEmployeeName:'SM A',meetingRemarks:'Portfolio review',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED'}],totalElements:1,totalPages:1}}},getTeamThisWeekProspects:()=>{throw new Error('Weekly backend bucket must not be called')},getSalesTeamMembers:async()=>({data:[{employeeId:10,employeeName:'SM A',roleCode:'SALES_MANAGER'},{employeeId:20,employeeName:'SM B',roleCode:'SALES_MANAGER'}]})}},
@@ -79,19 +79,40 @@ test('This Week card and list share frontend last-updated/conducted selection wi
  const h=harness('src/screens/SalesTeamProspectsScreen.tsx',source);const list=find(h.render({mode:'week',userId:701,onBack:()=>{},onOpenDetails:()=>{}}),'FlatList');assert.deepEqual(list.props.data.map(item=>item.leadId),[2,3]);
 });
 
+test('Today requests pending and verified meetings and shows the matching PC verification badge',async()=>{
+ const h=harness('src/screens/SalesTeamMeetingsScreen.tsx');
+ const p={period:'today',onBack(){},onOpenDetails(){}};
+ h.render(p);const cleanup=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.meetingCalls[0][0].verificationStatuses,['PENDING','VERIFIED']);
+ const list=find(h.render(p),'FlatList');
+ for(const [status,label] of [['PENDING','Not Verified'],['VERIFIED','Verified']]){
+  const card=list.props.renderItem({item:{kind:'meetings',record:{meetingCode:'M1',meetingDate:'2026-12-16',verificationStatus:status}},index:0}).props.children;
+  assert.equal(card.props.verificationBadge,label);
+ }
+ cleanup.forEach(fn=>fn?.());
+});
+
+test('Yesterday requests only PC-verified meetings for the previous calendar day',async()=>{
+ const h=harness('src/screens/SalesTeamMeetingsScreen.tsx');
+ const p={period:'yesterday',onBack(){},onOpenDetails(){}};
+ h.render(p);const cleanup=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.meetingCalls[0][0],{fromDate:'2026-12-15',toDate:'2026-12-15',verificationStatuses:['VERIFIED']});
+ cleanup.forEach(fn=>fn?.());
+});
+
 test('Number of Meetings card sits below the overview and opens the selected conducted period',()=>{
  let selected;const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');const tree=h.render({...props,onOpenMeetings:period=>selected=period});const meetingCard=getTeamMetricCards(tree)[0];assert.equal(meetingCard.type,'TeamMeetingsCard');assert.equal(meetingCard.props.userId,701);assert.equal(meetingCard.props.day,'2026-12-16');meetingCard.props.onOpen('last4Weeks');assert.equal(selected,'last4Weeks');
 });
 
 test('Conducted meeting drilldown loads one selected page and reuses Details with correct dates/remarks',async()=>{
  let opened;const h=harness('src/screens/SalesTeamMeetingsScreen.tsx');const p={period:'last4Weeks',onPeriodChange:()=>{},onBack:()=>{},onOpenDetails:task=>opened=task};h.render(p);const cleanups=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
- assert.equal(h.meetingCalls.length,1);assert.deepEqual(h.meetingCalls[0].slice(0,3),[{fromDate:'2026-11-19',toDate:'2026-12-16'},0,50]);const list=find(h.render(p),'FlatList');assert.equal(list.props.data.length,1);const card=list.props.renderItem({item:list.props.data[0],index:0}).props.children;assert.equal(card.type,'SalesTaskCard');assert.equal(card.props.task.remarks,'Portfolio review');assert.equal(card.props.task.lastUpdated,'15 Dec');assert.equal(card.props.task.nextFollowUpDate,'20 Dec');card.props.onOpenDetails(card.props.task);assert.equal(opened.meetingCode,'MC9');cleanups.forEach(fn=>fn?.());assert.equal(h.meetingCalls[0][3].aborted,true);
+ assert.equal(h.meetingCalls.length,1);assert.deepEqual(h.meetingCalls[0].slice(0,3),[{fromDate:'2026-11-19',toDate:'2026-12-16',verificationStatuses:['VERIFIED']},0,50]);const list=find(h.render(p),'FlatList');assert.equal(list.props.data.length,1);const card=list.props.renderItem({item:list.props.data[0],index:0}).props.children;assert.equal(card.type,'SalesTaskCard');assert.equal(card.props.task.remarks,'Portfolio review');assert.equal(card.props.task.lastUpdated,'15 Dec');assert.equal(card.props.task.nextFollowUpDate,'20 Dec');card.props.onOpenDetails(card.props.task);assert.equal(opened.meetingCode,'MC9');cleanups.forEach(fn=>fn?.());assert.equal(h.meetingCalls[0][3].aborted,true);
 });
 test('Meetings and clients headers replace period badges with search and manager filter',()=>{
  for(const kind of ['meetings','clients']){
   const tree=harness('src/screens/SalesTeamMeetingsScreen.tsx').render({kind,period:'last4Weeks',onPeriodChange:()=>{},onBack:()=>{},onOpenDetails:()=>{}});
   const header=tree.props.children[0],content=textContent(header);
-  assert.ok(find(header,'TextInput'));
+  assert.ok(find(header,'SearchField'));
   assert.ok(find(header,'SalesManagerFilter'));
   assert.doesNotMatch(content,/Today|This Week|Last 4 Weeks/);
  }
@@ -297,7 +318,7 @@ test('universal dropdown filters dashboard metrics and drilldowns while keeping 
  metrics[1].props.onOpen('thisWeek');assert.deepEqual(opened,{period:'thisWeek',id:10});
  assert.equal(metrics[1].props.meetingCounts.today.value,1);
  assert.ok(metrics.every(card=>card.props.filterActive));
- assert.deepEqual(metrics[0].props.targets,{today:8,thisWeek:40,last4Weeks:160});
+ assert.deepEqual(metrics[0].props.targets,{yesterday:8,today:8,thisWeek:40,last4Weeks:160});
  const graph=getScorecard(tree).props.children[1].props.children[1].props.children;
  assert.equal(graph.props.performance.totalMeetingCount,1);
  assert.equal(graph.props.filterActive,true);
@@ -311,7 +332,7 @@ test('universal dropdown filters dashboard metrics and drilldowns while keeping 
  find(tree,'SalesManagerFilter').props.onChange('');tree=h.render(p);
  assert.equal(displayedCount(tree.props.children[0].props.children[1][0]),'4');
  assert.match(textContent(tree.props.children[0].props.children[1][0].props.children[1]),/160/);
- assert.deepEqual(getTeamMetricCards(tree)[0].props.targets,{today:16,thisWeek:80,last4Weeks:320});
+ assert.deepEqual(getTeamMetricCards(tree)[0].props.targets,{yesterday:16,today:16,thisWeek:80,last4Weeks:320});
  assert.ok(tree.props.children[0].props.children[1].every(card=>!find(card,'FilterActiveOutline')));
  assert.ok(getTeamMetricCards(tree).every(card=>!card.props.filterActive));
  assert.equal(tree.props.children[2].props.filterActive,false);

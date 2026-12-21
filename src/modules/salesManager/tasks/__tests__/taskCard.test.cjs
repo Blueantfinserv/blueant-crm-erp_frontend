@@ -19,6 +19,16 @@ const imports = name => {
 new Function('require', 'exports', js)(withUiModules(imports), exportsObject);
 const render = exportsObject.SalesTaskCard.type;
 const task = { name: 'Test', phone: '9876543210', taskKind: 'LEAD', taskLabel: 'PROSPECTS', schedule: 'Today', coordinates: { latitude: 0, longitude: 0 } };
+test('verification badges render only when requested by the Today team list', () => {
+  for (const verificationBadge of ['Verified', 'Not Verified', undefined]) {
+    const text = [];
+    walk(render({ task, width: '100%', verificationBadge }), element => {
+      if (element.type === 'Text' && typeof element.props.children === 'string') text.push(element.props.children);
+    });
+    assert.equal(text.includes('Verified'), verificationBadge === 'Verified');
+    assert.equal(text.includes('Not Verified'), verificationBadge === 'Not Verified');
+  }
+});
 function walk(element, callback, ancestors = []) {
   if (!React.isValidElement(element)) return;
   callback(element, ancestors);

@@ -74,8 +74,8 @@ export function SalesTeamLeaderDashboard({ user, onOpenProspects, onOpenTask, on
     && (teamClients.records === null || source.prospects === null || meetingPerformance.conductedMeetings === null);
   const meetingTrendError = scopeError ?? meetingPerformance.error ?? (!source.prospects ? source.error : null);
   const meetingPeriodCounts = useMemo(
-    () => buildTeamMeetingPeriodCounts(scoped.meetings, trends.meetings, source.day, Boolean(meetingTrendError)),
-    [scoped.meetings, meetingTrendError, source.day, trends.meetings],
+    () => buildTeamMeetingPeriodCounts(scopeDashboardRecords(source.prospects, meetingPerformance.periodMeetings ?? meetingPerformance.conductedMeetings, teamClients.records, roster, employeeId).meetings, trends.meetings, source.day, Boolean(meetingTrendError)),
+    [source.prospects, meetingPerformance.periodMeetings, meetingPerformance.conductedMeetings, teamClients.records, roster, employeeId, meetingTrendError, source.day, trends.meetings],
   );
   const buckets = useMemo(() => source.prospects ? teamTaskBuckets(source.prospects) : null, [source.prospects, source.day]);
   const notMet = useMemo(() => scoped.prospects && meetingPerformance.conductedMeetings

@@ -14,6 +14,7 @@ type Props = {
   highlightTaskLabel?: boolean;
   actionMode?: 'update' | 'details';
   assignedTo?: string;
+  verificationBadge?: 'Verified' | 'Not Verified';
 };
 
 const prospectTones = {
@@ -24,7 +25,7 @@ const prospectTones = {
   Unscheduled: { accent: palette.warning, soft: '#FFF8E8', border: '#FDE4A8' },
 } as const;
 
-export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo }: Props) {
+export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo, verificationBadge }: Props) {
   const tone = task.taskKind === 'CLIENT' ? { accent: palette.teal, soft: palette.successSoft, border: '#5EEAD4' } : prospectTones[task.schedule];
   const isRemovedLead = task.taskKind === 'LEAD'
     && (task.leadStatus === 'REMOVED' || task.leadStatus === 'NOT_INTERESTED');
@@ -138,7 +139,8 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
         </View>
       ) : null}
 
-      {isVerificationPending ? (
+      {verificationBadge ? <View style={[styles.verificationPendingBadge, verificationBadge === 'Verified' && { backgroundColor: '#DFF5E8', borderColor: '#86D9A6' }]}><Icon source={verificationBadge === 'Verified' ? 'check-decagram' : 'clock-outline'} size={12} color={verificationBadge === 'Verified' ? '#087A35' : palette.warning} /><Text style={[styles.verificationPendingText, verificationBadge === 'Verified' && { color: '#087A35' }]}>{verificationBadge}</Text></View> : null}
+      {isVerificationPending && !verificationBadge ? (
         <View style={styles.verificationPendingBadge}>
           <Icon source="clock-alert-outline" size={12} color={palette.warning} />
           <Text style={styles.verificationPendingText}>{task.historyLoadState === 'loading' ? 'Checking verification...' : task.historyLoadState === 'error' ? 'History refresh failed' : 'Verification Pending'}</Text>
