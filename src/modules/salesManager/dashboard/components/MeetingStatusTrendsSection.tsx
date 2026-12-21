@@ -114,6 +114,9 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const signedRange = Math.max(1, signedMaximum - minimum);
   const tickStep = Math.max(1, Math.ceil(maximum / 4));
   const scaleMaximum = showChartDetails ? tickStep * 4 : maximum;
+  const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
+  const axisTicks = plotHeight < 52 ? [0, 2, 4] : [0, 1, 2, 3, 4];
+  const tickY = (tick: number) => hasNegative ? 20 + tick * 15 : 12 + tick * 19;
   const axisPoints = data.points.filter((_, index) => index === 0 || index === data.points.length - 1 || index % Math.max(1, Math.ceil((data.points.length - 1) / (stacked ? 3 : 5))) === 0);
   const ys = data.points.map(point => hasNegative
     ? 20 + (signedMaximum - (point.count ?? 0)) / signedRange * 60
@@ -128,7 +131,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     <Svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none">
       <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.48} /><Stop offset="0.55" stopColor={color} stopOpacity={0.20} /><Stop offset="1" stopColor={color} stopOpacity={0.08} /></LinearGradient></Defs>
       {showChartDetails ? <>
-        {[0, 1, 2, 3, 4].map(tick => <Path key={`grid-${tick}`} d={`M 0 ${12 + tick * 19} H 300`} fill="none" stroke="#DCE5F1" strokeWidth={0.6} strokeDasharray={tick === 4 ? undefined : '3 3'} />)}
+        {axisTicks.map(tick => <Path key={`grid-${tick}`} d={`M 0 ${tickY(tick)} H 300`} fill="none" stroke="#DCE5F1" strokeWidth={0.6} strokeDasharray={tick === 4 ? undefined : '3 3'} />)}
         {axisPoints.map(point => <Path key={point.month} d={`M ${xs[data.points.indexOf(point)]} 12 V 88`} fill="none" stroke="#E8EEF7" strokeWidth={0.5} strokeDasharray="2 4" />)}
       </> : null}
       <Path d={`${line} L 294 ${fillBaseline} L 6 ${fillBaseline} Z`} fill={`url(#${id})`} />
@@ -180,7 +183,6 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       })()}</Text>
     </View> : null}
   </> : null;
-  const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
   const chartStyle = [styles.chart, stacked && styles.mobileChart, { height: plotHeight }];
   const accessibilityLabel = data.points.map(point => `${point.label}: ${point.count ?? 'unavailable'}`).join(', ');
   const animationKey = data.points.map(point => `${point.month}:${point.count}`).join('|');
@@ -192,7 +194,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     </View>)}</View> : null}
     {onSelectPoint ? <View pointerEvents="none" style={styles.tooltipRow}>{tooltipContent}</View> : tooltipContent}
     <View style={showChartDetails && styles.detailedPlot}>
-    {showChartDetails && ready ? <View pointerEvents="none" style={[styles.yAxis, { height: plotHeight }]}>{[0, 1, 2, 3, 4].map(tick => <Text key={tick} style={[styles.axisLabel, { position: 'absolute', right: 0, top: `${12 + tick * 19}%`, transform: [{ translateY: -5 }] }]}>{hasNegative ? (signedMaximum - (signedRange * tick / 4)).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : ((4 - tick) * tickStep).toLocaleString('en-IN')}</Text>)}</View> : null}
+    {showChartDetails && ready ? <View pointerEvents="none" style={[styles.yAxis, { height: plotHeight }]}>{axisTicks.map(tick => <Text testID="trend-axis-label" key={tick} style={[styles.axisLabel, { position: 'absolute', right: 0, top: `${tickY(tick)}%`, transform: [{ translateY: -5.5 }] }]}>{hasNegative ? (signedMaximum - (signedRange * tick / 4)).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : ((4 - tick) * tickStep).toLocaleString('en-IN')}</Text>)}</View> : null}
     {animate && ready
       ? <AnimatedTrendChart animationKey={animationKey} accessibilityLabel={accessibilityLabel} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle} initialChartWidth={horizontalScroll ? scrollContentWidth : undefined} onChartLayout={setChartWidth}>{chartContent}</AnimatedTrendChart>
       : <View accessible accessibilityLabel={accessibilityLabel} onLayout={({ nativeEvent }) => setChartWidth(nativeEvent.layout.width)} style={horizontalScroll ? [...chartStyle, { width: scrollContentWidth }] : chartStyle}>{chartContent}</View>}

@@ -15,6 +15,17 @@ const model={status:{total:4,twice:1,once:1,notMet:1,visitedNotMet:1},clients:tr
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}
 const style=node=>{const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;return Object.assign({},...([value].flat().filter(Boolean)));};
 
+test('short phone plots use three spaced Y-axis labels while desktop retains five',()=>{
+ const props={title:'Meetings',icon:'calendar',color:'#14852A',data:trend,compact:false,showChartDetails:true,onSelectPoint(){}};
+ for(const chartHeight of [56,96]){
+  const all=nodes(exported.Trend({...props,chartHeight,stacked:chartHeight===56}));
+  const labels=all.filter(node=>node.props?.testID==='trend-axis-label');
+  assert.equal(labels.length,chartHeight===56?3:5);
+  const positions=labels.map(node=>parseFloat(style(node).top)*(chartHeight-24)/100);
+  for(let index=1;index<positions.length;index++)assert.ok(positions[index]-positions[index-1]>=11);
+ }
+});
+
 test('status and trends remain readable across phone, tablet, laptop and desktop structure',()=>{
  for(width of [320,360,430,768,900,1024,1199,1440]){
  const tree=exported.MeetingStatusTrendsSection({data:model}),all=nodes(tree);
