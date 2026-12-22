@@ -2,6 +2,7 @@ import { fontTokens } from '../theme/designTokens';
 import type { BusinessEntry, BusinessPeriod } from './dashboard/businessGenerated';
 import { useClientCreatedMetrics } from './dashboard/useClientCreatedMetrics';
 import { meetingTargets } from './dashboard/dashboardTargets';
+import { ServiceRequestButton } from './dashboard/ServiceRequestButton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
@@ -408,6 +409,7 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
                   ]}>
                     {greetingLabel}
                   </Text>
+                  <ServiceRequestButton compact={width < 768} />
                 </View>
                 {isLayoutOnlyDashboard ? <ClientTaskOverviewSection onOpenTaskFilter={onOpenTaskFilter} employeeCode={user?.employeeId} /> : <TodayOverviewSection cards={salesOverviewCards} onOpenTaskFilter={onOpenTaskFilter} dashboardLayout />}
                 </View>
@@ -644,7 +646,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 12,
   },
-  greetingMobile: { minHeight: 44, paddingVertical: 6 },
+  greetingMobile: { minHeight: 44, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
   greetingText: {
     color: theme.colors.text,
     fontSize: 30,
@@ -655,7 +657,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   greetingTextTablet: { fontSize: fontTokens.display, lineHeight: 38 },
-  greetingTextMobile: { fontSize: fontTokens.title, lineHeight: 32 },
+  greetingTextMobile: { flex: 1, fontSize: fontTokens.title, lineHeight: 32 },
   greetingTextNarrow: { fontSize: 22, lineHeight: 30 },
   container: {
     flex: 1,

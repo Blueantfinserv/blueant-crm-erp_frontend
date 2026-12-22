@@ -19,7 +19,7 @@ export function crmClientEditPayload(draft: Record<string, string>, profile: Rec
     const value = raw.trim();
     const previous = Array.isArray(profile[key]) ? (profile[key] as unknown[]).join(', ') : String(profile[key] ?? '');
     if (value === previous.trim()) continue;
-    if (key === 'applicationMode' && value.length > 50) throw new Error('Other Important Information must be 50 characters or fewer.');
+    if (key === 'applicationMode' && value.length > 1000) throw new Error('Other Important Information must be 1000 characters or fewer.');
     if (['expectedMaxSIP', 'firstInvestmentAmount', 'paymentAmount', 'relationshipManagerId', 'crmOwnerId'].includes(key)) {
       if (!value || !Number.isFinite(Number(value)) || Number(value) < 0) throw new Error(`Enter a valid number for ${key}.`);
       payload[key] = Number(value);

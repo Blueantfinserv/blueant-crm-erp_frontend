@@ -14,9 +14,24 @@ test('CRM preserves unchanged fields and validates numeric edits', () => {
   assert.throws(() => mod.crmClientEditPayload({ paymentAmount: 'abc' }, {}), /valid number/);
 });
 
-test('Other Important Information explains the backend 50-character limit before saving', () => {
-  assert.throws(() => mod.crmClientEditPayload({ applicationMode: 'x'.repeat(51) }, {}), /Other Important Information must be 50 characters or fewer/);
-  assert.deepEqual(mod.crmClientEditPayload({ applicationMode: 'x'.repeat(50) }, {}), { applicationMode: 'x'.repeat(50) });
+test('Other Important Information accepts text beyond the old limit up to the current backend 1000-character limit', () => {
+  for (const length of [51, 1000]) {
+    assert.deepEqual(mod.crmClientEditPayload({ applicationMode: 'x'.repeat(length) }, {}), { applicationMode: 'x'.repeat(length) });
+  }
+  assert.throws(() => mod.crmClientEditPayload({ applicationMode: 'x'.repeat(1001) }, {}), /Other Important Information must be 1000 characters or fewer/);
+});
+
+test('CRM submits and reloads Other Important Information longer than 50 characters without truncating', async () => {
+  const profile = { id: 7, clientCode: 'C7', applicationMode: 'Old' };
+  const text = 'Detailed client information. '.repeat(20).trim();
+  const saved = await mod.saveCrmClientProfile(profile, { applicationMode: text }, {
+    updateClientProfile: async (id, payload) => {
+      assert.equal(id, profile.id);
+      assert.deepEqual(payload, { applicationMode: text });
+    },
+    getAssignedClientProfile: async () => ({ ...profile, applicationMode: text }),
+  });
+  assert.equal(saved.applicationMode, text);
 });
 test('CRM includes nominee edits in the supported nested request', () => {
   assert.deepEqual(mod.crmClientEditPayload({ nominee_0_nomineeName: 'New' }, { nominees: [{ nomineeName: 'Old', relationship: 'SON' }] }), { nominees: [{ nomineeName: 'New', relationship: 'SON' }] });
