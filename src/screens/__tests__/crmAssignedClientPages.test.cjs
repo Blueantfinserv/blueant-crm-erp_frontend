@@ -60,3 +60,11 @@ test('Assigned Clients uses 100-row pages and hides its date picker without alte
  assert.ok(screen.includes('loadAssignedClients(false, true)'));
  assert.ok(screen.includes('assignedClientPageRows(visibleClients, page)'));
 });
+
+test('Assigned Clients shows application mode as Other Important Information instead of date of birth',()=>{
+ const screen=fs.readFileSync(path.join(__dirname,'../CrmOnboardingScreen.tsx'),'utf8');
+ assert.ok(screen.includes("'Other Important Information'"));
+ assert.ok(screen.includes('show(client.applicationMode)'));
+ assert.ok(!screen.includes('client.dateOfBirth?.slice(0, 10)'));
+ assert.ok(screen.includes('informationColumn: { flex: 1.2, maxWidth: 240 }'));
+});

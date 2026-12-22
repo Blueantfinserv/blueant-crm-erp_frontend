@@ -1,5 +1,6 @@
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ClientWorkFollowPage } from '../types/crm';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
@@ -22,7 +23,7 @@ export const clientWorkFollowApi = {
       response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}/v1/clients/work-follow?${params.toString()}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` } }));
     } catch { throw new ClientWorkFollowApiError('Network unavailable. Please check your internet connection.'); }
     const payload = await response.json().catch(() => null) as ApiResponse<ClientWorkFollowPage> | null;
-    if (!response.ok || payload?.success !== true || !payload.data) throw new ClientWorkFollowApiError(payload?.message ?? `Client work follow request failed (${response.status}).`);
+    if (!response.ok || payload?.success !== true || !payload.data) throw new ClientWorkFollowApiError(getApiErrorMessage(payload, `Client work follow request failed (${response.status}).`, response.status));
     return payload.data;
   },
 };

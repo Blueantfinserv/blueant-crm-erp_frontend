@@ -1,5 +1,6 @@
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ClientMeetingResponse, ClientProfileResponse, ClientRegistrationRequest, ClientRegistrationResponse, CrmAssignmentResponse, CrmAssignmentTarget, CrmLeadQueueItem, CrmPhysicalLeadRequest, CrmPhysicalLeadResponse, EligibleFamilyHeadResponse, EligibleLeadPage, FamilyDetailResponse, FamilyHeadHistoryResponse, FamilyRelationship } from '../types/crm';
 
 // Existing CRM requests retain the configured production host.
@@ -76,22 +77,16 @@ const request = async <T>(
   }
   const payload = await response.json().catch(() => null) as ApiResponse<T> | null;
   if (!response.ok) {
-    const details = payload?.details && typeof payload.details === 'object'
-      ? Object.entries(payload.details).map(([field, message]) => `${field}: ${Array.isArray(message) ? message.join(', ') : String(message)}`).join(' · ')
-      : '';
-    throw new CrmAssignmentApiError(details || payload?.message || `CRM request failed (${response.status}).`, String(response.status));
+    throw new CrmAssignmentApiError(getApiErrorMessage(payload, `CRM request failed (${response.status}).`, response.status), String(response.status));
   }
   if (parseResponse) {
-    if (payload?.success === false) throw new CrmAssignmentApiError(payload.message || 'CRM request was not successful.', String(response.status));
+    if (payload?.success === false) throw new CrmAssignmentApiError(getApiErrorMessage(payload, 'CRM request was not successful.', response.status), String(response.status));
     const parsed = parseResponse(payload);
     if (parsed !== undefined) return parsed;
     throw new CrmAssignmentApiError('CRM response format is invalid.', String(response.status));
   }
   if (payload?.success !== true || payload.data === undefined) {
-    const details = payload?.details && typeof payload.details === 'object'
-      ? Object.entries(payload.details).map(([field, message]) => `${field}: ${Array.isArray(message) ? message.join(', ') : String(message)}`).join(' · ')
-      : '';
-    throw new CrmAssignmentApiError(details || payload?.message || `CRM request failed (${response.status}).`, String(response.status));
+    throw new CrmAssignmentApiError(getApiErrorMessage(payload, `CRM request failed (${response.status}).`, response.status), String(response.status));
   }
   return payload.data;
 };

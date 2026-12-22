@@ -1,5 +1,6 @@
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ApiResponsePageResponseLeadResponse, LeadSearchRequest } from '../types/lead';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
@@ -13,19 +14,6 @@ export class LeadSearchApiError extends Error {
     this.code = code;
   }
 }
-
-const getBackendMessage = (payload: unknown): string | null => {
-  if (
-    typeof payload === 'object'
-    && payload !== null
-    && 'message' in payload
-    && typeof payload.message === 'string'
-    && payload.message.trim()
-  ) {
-    return payload.message;
-  }
-  return null;
-};
 
 export const leadSearchApi = {
   search: async (requestBody: LeadSearchRequest, signal?: AbortSignal): Promise<ApiResponsePageResponseLeadResponse> => {
@@ -59,7 +47,7 @@ export const leadSearchApi = {
     const searchResponse = payload as ApiResponsePageResponseLeadResponse | null;
     if (!response.ok || searchResponse?.success !== true) {
       throw new LeadSearchApiError(
-        getBackendMessage(payload) ?? `Prospect search failed (${response.status}).`,
+        getApiErrorMessage(payload, `Prospect search failed (${response.status}).`, response.status),
         String(response.status),
       );
     }

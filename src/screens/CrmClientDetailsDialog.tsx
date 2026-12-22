@@ -384,7 +384,7 @@ export function CrmClientDetailsDialog({ client, onClose, onSaved }: {
             </Pressable>
           </View>} />}
       </Surface>
-      {editError ? <Text accessibilityRole="alert" style={styles.editError}>{editError}</Text> : null}
+      {editError ? <View accessibilityRole="alert" style={styles.editError}><ScrollView><Text selectable style={styles.editErrorText}>{editError}</Text></ScrollView></View> : null}
     </View>
   </Modal>;
 }
@@ -398,7 +398,8 @@ const styles = StyleSheet.create({
   cancelEditText: { color: '#475569', fontSize: fontTokens.caption, fontWeight: '800' },
   familyButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   familyText: { fontSize: fontTokens.caption, color: palette.white, fontWeight: '800' },
-  editError: { position: 'absolute', bottom: 12, left: 24, right: 24, textAlign: 'center', color: palette.white, backgroundColor: '#B91C1C', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: fontTokens.small, fontWeight: '800', overflow: 'hidden' },
+  editError: { position: 'absolute', bottom: 12, left: 24, right: 24, maxHeight: 180, backgroundColor: '#B91C1C', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, overflow: 'hidden' },
+  editErrorText: { color: palette.white, fontSize: fontTokens.small, lineHeight: 18, fontWeight: '800' },
 });
 
 const editStyles = StyleSheet.create({

@@ -1,3 +1,4 @@
+const { getApiErrorMessage } = require('../../screens/salesTeam/__tests__/loadTs.cjs').loadTs('src/api/apiErrorMessage.ts');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ function api(fetchResponse) {
   }).outputText;
   const imports = name => name.includes('SecureStorageService')
     ? { SecureStorageService: { getToken: async () => 'test-session' } }
-    : { requestWithSessionRefresh: async (token, callback) => callback(token) };
+    : { getApiErrorMessage, requestWithSessionRefresh: async (token, callback) => callback(token) };
   new Function('require', 'exports', 'fetch', source)(imports, exports, fetchResponse);
   return exports.crmAssignmentApi;
 }

@@ -1,5 +1,6 @@
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import { ApiResponseLeadResponse, AssignLeadRequest, CreateLeadRequest, LeadDetailResponse, LeadResponse } from '../types/lead';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
@@ -13,19 +14,6 @@ export class LeadApiError extends Error {
     this.code = code;
   }
 }
-
-const getBackendMessage = (payload: unknown): string | null => {
-  if (
-    typeof payload === 'object'
-    && payload !== null
-    && 'message' in payload
-    && typeof payload.message === 'string'
-    && payload.message.trim()
-  ) {
-    return payload.message;
-  }
-  return null;
-};
 
 const request = async <T extends LeadResponse>(path: string, init: RequestInit): Promise<ApiResponseLeadResponse<T>> => {
   const accessToken = await SecureStorageService.getToken();
@@ -55,7 +43,7 @@ const request = async <T extends LeadResponse>(path: string, init: RequestInit):
   const leadResponse = payload as ApiResponseLeadResponse<T> | null;
   if (!response.ok || leadResponse?.success !== true) {
     throw new LeadApiError(
-      getBackendMessage(payload) ?? `Prospect request failed (${response.status}).`,
+      getApiErrorMessage(payload, `Prospect request failed (${response.status}).`, response.status),
       String(response.status),
     );
   }

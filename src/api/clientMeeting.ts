@@ -2,6 +2,7 @@ import type { VerificationDraft } from '../types/verificationDraft';
 import { publishClientMeetingChange,subscribeClientMeetingChanges } from '../utils/clientMeetingChanges';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ClientMeetingResponse, ClientMeetingUpdateRequest, ClientMeetingVerificationPage, ClientMeetingVerificationRequest, ClientProfileResponse } from '../types/crm';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
@@ -37,7 +38,7 @@ const fetchGet = async <T>(path: string, signal?: AbortSignal, expectedScope?: s
     const seconds = retryAfter === null ? NaN : Number(retryAfter);
     const delay = Number.isFinite(seconds) ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
     if (response.status === 429) cooldownUntil = Math.max(cooldownUntil, Date.now() + Math.max(60_000, delay || 0));
-    throw Object.assign(new Error(body?.message ?? (response.status === 429 ? 'Meeting sync is temporarily paused. Retrying automatically.' : `Client meeting request failed (${response.status}).`)),
+    throw Object.assign(new Error(getApiErrorMessage(body, response.status === 429 ? 'Meeting sync is temporarily paused. Retrying automatically.' : `Client meeting request failed (${response.status}).`, response.status)),
       { status: response.status, retryAfterMs: Number.isFinite(delay) ? Math.max(0, delay) : 0 });
   }
   return body.data;
@@ -125,7 +126,7 @@ const post = async <T>(path: string, payload?: unknown): Promise<T> => {
   }
   const body = await response.json().catch(() => null) as ApiResponse<T> | null;
   if (!response.ok || body?.success !== true || body.data === undefined) {
-    throw new Error(body?.message ?? `Client meeting request failed (${response.status}).`);
+    throw new Error(getApiErrorMessage(body, `Client meeting request failed (${response.status}).`, response.status));
   }
   return body.data;
 };
@@ -181,6 +182,6 @@ export const clientMeetingApi = {
   async update(clientCode: string, payload: ClientMeetingUpdateRequest): Promise<ClientMeetingResponse> {
     const token = await SecureStorageService.getToken(); if (!token) throw new Error('Authentication token is unavailable.');
     let response: Response; try { response = await requestWithSessionRefresh(token, (accessToken) => fetch(`${API_BASE_URL}/v1/clients/${encodeURIComponent(clientCode)}/meetings/update`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(payload) })); } catch { throw new Error('Network unavailable. Please check your internet connection.'); }
-    const body = await response.json().catch(() => null) as ApiResponse<ClientMeetingResponse> | null; if (!response.ok || body?.success !== true || !body.data) throw new Error(body?.message ?? `Client meeting update failed (${response.status}).`); clearCoordinatorCache(); publishClientMeetingChange(body.data.clientCode ?? clientCode); return body.data;
+    const body = await response.json().catch(() => null) as ApiResponse<ClientMeetingResponse> | null; if (!response.ok || body?.success !== true || !body.data) throw new Error(getApiErrorMessage(body, `Client meeting update failed (${response.status}).`, response.status)); clearCoordinatorCache(); publishClientMeetingChange(body.data.clientCode ?? clientCode); return body.data;
   },
 };

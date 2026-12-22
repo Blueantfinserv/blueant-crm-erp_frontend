@@ -1,6 +1,7 @@
 import type { VerificationDraft } from '../types/verificationDraft';
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ActiveMeetingResponse, ApiResponse, CancelMeetingRequest, MeetingDetail, MeetingDropdown, MeetingResponse, MeetingSearchRequest, MeetingSummary, MeetingUpdate, PageResponse, RescheduleMeetingRequest, ScheduleMeetingRequest, MeetingWorkflowRequest, MeetingVerificationRequest } from '../types/meeting';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
@@ -22,7 +23,6 @@ export type TeamConversion = TeamProspect & { convertedAt?: string; convertedSal
 export type TeamPendingTask = TeamProspect & { taskType?: string; meetingId?: number; meetingCode?: string; meetingTitle?: string; meetingNumber?: number; meetingStatus?: string };
 export type SalesDashboardSummary = { teamMetrics?: { pendingTask?: number; future7DaysTask?: number } };
 export class MeetingApiError extends Error { constructor(message: string, public code: string) { super(message); this.name = 'MeetingApiError'; } }
-const messageOf = (value: unknown) => typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string' ? value.message : null;
 
 const call = async <T>(path: string, init: RequestInit = {}): Promise<ApiResponse<T>> => {
   const token = await SecureStorageService.getToken();
@@ -33,7 +33,7 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<ApiRespons
   } catch (error) { if (init.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw Object.assign(new Error('Request cancelled.'), { name: 'AbortError' }); throw new MeetingApiError('Network unavailable. Please check your internet connection.', 'NETWORK_ERROR'); }
   const payload: unknown = response.status === 204 ? { success: true, status: 204 } : await response.json().catch(() => null);
   const result = payload as ApiResponse<T> | null;
-  if (!response.ok || result?.success !== true) throw new MeetingApiError(messageOf(payload) ?? `Meeting request failed (${response.status}).`, String(response.status));
+  if (!response.ok || result?.success !== true) throw new MeetingApiError(getApiErrorMessage(payload, `Meeting request failed (${response.status}).`, response.status), String(response.status));
   return result;
 };
 const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
@@ -57,7 +57,7 @@ const directCall = async <T>(path: string, init: RequestInit): Promise<T> => {
     throw new MeetingApiError('Network unavailable. Please check your internet connection.', 'NETWORK_ERROR');
   }
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok || (payload as ApiResponse<T> | null)?.success === false) throw new MeetingApiError(messageOf(payload) ?? `Meeting request failed (${response.status}).`, String(response.status));
+  if (!response.ok || (payload as ApiResponse<T> | null)?.success === false) throw new MeetingApiError(getApiErrorMessage(payload, `Meeting request failed (${response.status}).`, response.status), String(response.status));
   const wrapped = payload as ApiResponse<T> | null;
   return (wrapped?.success === true ? wrapped.data : payload) as T;
 };

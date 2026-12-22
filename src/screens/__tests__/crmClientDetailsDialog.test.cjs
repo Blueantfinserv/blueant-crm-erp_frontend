@@ -54,6 +54,25 @@ test('CRM inline Save persists edited values and publishes confirmed server prof
  await save.props.onPress();await tick();
  assert.deepEqual(writes,[[1,{city:'Delhi'}]]);assert.equal(shared().props.clientDetails.profile.city,'Delhi');assert.equal(shared().props.crmEdit,undefined);assert.equal(published[0].city,'Delhi');
 });
+test('CRM save failures retain edits and display the full field error in the alert',async()=>{
+ const detail='Other Important Information: must be at most 50 characters\nEmail: invalid email address';
+ const h=harness('src/screens/CrmClientDetailsDialog.tsx',{'/crmAssignment':{crmAssignmentApi:{getAssignedClientProfile:async()=>client,updateClientProfile:async()=>{throw new Error(detail);}}},'/SalesManagerLeadDetailScreen':{SalesManagerLeadDetailScreen:'SharedDetails'}});
+ const props={client,onClose(){}};
+ const render=()=>h.render('CrmClientDetailsDialog',props);
+ render();await tick();
+ let shared=find(render(),node=>node.type==='SharedDetails');
+ find(shared.props.headerAction,node=>node.props.accessibilityLabel==='Edit client profile').props.onPress();
+ shared=find(render(),node=>node.type==='SharedDetails');
+ shared.props.crmEdit.onChange('city','Delhi');
+ shared=find(render(),node=>node.type==='SharedDetails');
+ find(shared.props.headerAction,node=>node.props.accessibilityLabel==='Save client profile changes').props.onPress();
+ await tick();
+ const tree=render(),alert=find(tree,node=>node.props?.accessibilityRole==='alert');
+ assert.ok(find(alert,node=>node.type==='Text'&&node.props.children===detail));
+ assert.equal(find(tree,node=>node.type==='SharedDetails').props.crmEdit.draft.city,'Delhi');
+ h.dispose();
+});
+
 test('CRM modal reuses RM/SC detail screen, retains family action and preserves profile on a denied profile request',async()=>{
  const profile=deferred(),history=deferred();let closed=0,family=0;const calls=[];
  const h=harness('src/screens/CrmClientDetailsDialog.tsx',{
@@ -128,8 +147,12 @@ test('shared screen uses supplied CRM data without starting RM/SC-only history o
  assert.equal(find(tree,n=>n.props?.accessibilityLabel==='Update meeting for Amit'),null);
  assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Personal & Address'));
  assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Investment Details'));
- assert.ok(find(tree,n=>n.type==='Text'&&n.props.children==='Other Important Information'));
+ assert.ok(find(tree,n=>n.props?.title==='Other Important Information'));
  assert.ok(find(tree,n=>n.type==='Text'&&n.props.children===profile.applicationMode));
+ const rightColumn=find(tree,n=>n.type==='View'&&n.props.style?.minWidth===260);
+ assert.ok(rightColumn);
+ assert.ok(find(rightColumn,n=>n.props?.title==='Other Important Information'));
+ assert.ok(find(rightColumn,n=>n.type==='Text'&&n.props.children===profile.applicationMode));
  assert.ok(find(tree,n=>n.props?.accessibilityLabel==='Open location for Amit in Google Maps'));
  assert.equal(find(tree,n=>n.props?.title==='Location'),null);
  const writes=[];

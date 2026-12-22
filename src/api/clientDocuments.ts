@@ -1,5 +1,6 @@
 import { SecureStorageService } from '../services/SecureStorageService';
 import { requestWithSessionRefresh } from './authenticatedRequest';
+import { getApiErrorMessage } from './apiErrorMessage';
 import type { ClientProfileResponse } from '../types/crm';
 
 export type ClientDocument = NonNullable<ClientProfileResponse['documents']>[number] & { id?: number };
@@ -19,7 +20,7 @@ const request = async (path: string) => {
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? `Document download failed (${response.status}).`);
+    throw new Error(getApiErrorMessage(body, `Document download failed (${response.status}).`, response.status));
   }
   return response;
 };
@@ -33,7 +34,7 @@ export const fetchClientDocument = async (clientCode: string, document: ClientDo
     const response = await request(clientPath);
     const body = await response.json() as { success?: boolean; data?: ClientDocument[]; message?: string };
     if (body.success !== true || !Array.isArray(body.data)) {
-      throw new Error(body.message ?? 'Client document details could not be loaded.');
+      throw new Error(getApiErrorMessage(body, 'Client document details could not be loaded.', response.status));
     }
     id = document.documentReference
       ? body.data.find((item) => item.documentReference === document.documentReference)?.id

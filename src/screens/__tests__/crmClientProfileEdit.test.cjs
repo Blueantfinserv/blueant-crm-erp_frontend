@@ -13,6 +13,11 @@ test('CRM preserves unchanged fields and validates numeric edits', () => {
   assert.deepEqual(mod.crmClientEditPayload({ city: 'Delhi' }, { city: 'Delhi' }), {});
   assert.throws(() => mod.crmClientEditPayload({ paymentAmount: 'abc' }, {}), /valid number/);
 });
+
+test('Other Important Information explains the backend 50-character limit before saving', () => {
+  assert.throws(() => mod.crmClientEditPayload({ applicationMode: 'x'.repeat(51) }, {}), /Other Important Information must be 50 characters or fewer/);
+  assert.deepEqual(mod.crmClientEditPayload({ applicationMode: 'x'.repeat(50) }, {}), { applicationMode: 'x'.repeat(50) });
+});
 test('CRM includes nominee edits in the supported nested request', () => {
   assert.deepEqual(mod.crmClientEditPayload({ nominee_0_nomineeName: 'New' }, { nominees: [{ nomineeName: 'Old', relationship: 'SON' }] }), { nominees: [{ nomineeName: 'New', relationship: 'SON' }] });
 });

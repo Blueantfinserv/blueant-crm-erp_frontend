@@ -1,3 +1,4 @@
+const { getApiErrorMessage } = require('../../screens/salesTeam/__tests__/loadTs.cjs').loadTs('src/api/apiErrorMessage.ts');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ function harness(responses) {
   const code = ts.transpileModule(fs.readFileSync('src/api/clientMeeting.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const imports = name => name.includes('SecureStorageService') ? { SecureStorageService: { getToken: async () => token } }
     : name.includes('authenticatedRequest') ? { requestWithSessionRefresh: async (token, request) => request(token) }
-    : { publishClientMeetingChange() {} };
+    : { getApiErrorMessage, publishClientMeetingChange() {} };
   new Function('require', 'exports', 'fetch', 'Date', 'setTimeout', code)(imports, exports, async (url, init) => {
     calls.push({ url, now, signal: init?.signal, method: init?.method, body: init?.body });
     const response = responses.shift();

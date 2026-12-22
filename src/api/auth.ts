@@ -15,6 +15,7 @@ import {
 } from '../types/auth';
 import { Platform } from 'react-native';
 import { SecureStorageService } from '../services/SecureStorageService';
+import { getApiErrorMessage } from './apiErrorMessage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.blueantfinserv.com/api';
 
@@ -50,7 +51,7 @@ const request = async <T>(path: string, init: RequestInit): Promise<ApiSuccessRe
 
   const payload = await response.json().catch(() => null) as ApiSuccessResponse<T> | null;
   if (!response.ok || !payload?.success) {
-    throw new AuthApiError(payload?.message || `Authentication request failed (${response.status}).`, String(response.status));
+    throw new AuthApiError(getApiErrorMessage(payload, `Authentication request failed (${response.status}).`, response.status), String(response.status));
   }
   return payload;
 };

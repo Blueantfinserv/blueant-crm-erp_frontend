@@ -454,10 +454,6 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
                   </View>;
                 })}</View>
               </View>)}
-              {hideCrmClientExtras ? <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
-                <View style={styles.clientProfileHeading}><Icon source="information-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Other Important Information</Text></View>
-                {crmEdit ? <TextInput preserveLayout accessibilityLabel="Other Important Information" multiline value={crmEdit.draft.applicationMode ?? clientProfile.applicationMode ?? ''} onChangeText={value => crmEdit.onChange('applicationMode', value)} placeholder="Other Important Information" placeholderTextColor={palette.subtle} style={[styles.otherInformationText, styles.inlineProfileEditInput, styles.crmOtherInformationInput]} /> : <Text selectable style={styles.otherInformationText}>{clientProfile.applicationMode?.trim() || 'Not provided'}</Text>}
-              </View> : null}
               <View style={[styles.clientProfileSection, splitClientRemarks && styles.compactProfileSection]}>
                 <View style={styles.clientProfileHeading}><Icon source="account-heart-outline" size={15} color={palette.teal} /><Text style={styles.clientProfileTitle}>Nominee Details</Text></View>
                 {clientProfile.nominees?.length ? <View style={[styles.clientProfileGrid, splitClientRemarks && styles.compactProfileGrid]}>{clientProfile.nominees.flatMap((nominee, nomineeIndex) => [
@@ -534,7 +530,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
             </View> : null}
           </Surface>
 
-          {!hideCrmClientExtras ? <View style={styles.rightColumn}>
+          <View style={styles.rightColumn}>
             <Surface preserveLayout style={[
               styles.panel,
               styles.locationPanel,
@@ -609,7 +605,7 @@ export function SalesManagerLeadDetailScreen({ lead, onBack, onUpdateMeeting, em
               </View>
             </Surface>
             ))}
-          </View> : null}
+          </View>
         </View>
 
         {!hideCrmClientExtras ? <Surface preserveLayout style={[styles.panel, isMobile && styles.mobilePanel, splitClientRemarks && styles.compactPanel]}>

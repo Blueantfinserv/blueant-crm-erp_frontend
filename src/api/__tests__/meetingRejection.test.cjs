@@ -1,3 +1,4 @@
+const { getApiErrorMessage } = require('../../screens/salesTeam/__tests__/loadTs.cjs').loadTs('src/api/apiErrorMessage.ts');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -5,7 +6,7 @@ const ts=require('typescript');
 function api(file, response, authenticated=true) {
  const out={},calls=[],events=[];
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=>authenticated?'test-token':null}}:name.includes('authenticatedRequest')?{requestWithSessionRefresh:async(token,request)=>request(token)}:{publishClientMeetingChange:code=>events.push(code)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>response};});
+ new Function('require','exports','fetch',code)(name=>name.includes('SecureStorageService')?{SecureStorageService:{getToken:async()=>authenticated?'test-token':null}}:name.includes('authenticatedRequest')?{requestWithSessionRefresh:async(token,request)=>request(token)}:{getApiErrorMessage,publishClientMeetingChange:code=>events.push(code)},out,async(url,init)=>{calls.push({url,init});return{ok:true,status:200,json:async()=>response};});
  return {service:out.meetingApi??out.clientMeetingApi,calls,events};
 }
 for(const [kind,file] of [['lead','src/api/meeting.ts'],['client','src/api/clientMeeting.ts']]) {
