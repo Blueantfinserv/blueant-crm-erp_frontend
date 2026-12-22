@@ -11,8 +11,6 @@ import * as Location from 'expo-location';
 import { clientMeetingApi } from '../api/clientMeeting';
 import type { SalesTask } from '../modules/salesManager/tasks/types/tasks';
 
-const MEETING_LOCATIONS = ['Gurugam', 'Noida', 'Greater Noida', 'Old Ghaziabad', 'New Ghaziabad', 'Dwarka', 'Central Delhi', 'East Delhi', 'Faridabad', 'Out Of City', 'Out Of Country'];
-
 type Outcome = 'CONDUCTED' | 'NOT_CONDUCTED';
 type Mode = 'PHYSICAL' | 'VIRTUAL/ONLINE' | 'PHONE';
 type Coordinates = { latitude: number; longitude: number; accuracy: number | null };
@@ -35,9 +33,6 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
   const [businessChoice, setBusinessChoice] = useState('');
   const businessGenerated = businessChoice === 'INVESTMENT' || businessChoice === 'SERVICE' ? 'YES' : businessChoice === 'ONLY_DISCUSSION' ? 'NO' : undefined;
   const [remarks, setRemarks] = useState('');
-  // Additional optional fields sent only for conducted client meetings.
-  const [meetingLocation, setMeetingLocation] = useState('');
-  const [meetingAddress, setMeetingAddress] = useState('');
   const [nextPlanDate, setNextPlanDate] = useState('');
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -63,9 +58,6 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
       if (!mode) { setError('Meeting mode is required.'); return; }
       if (!aloneWith) { setError('Along With is required.'); return; }
       if (!businessChoice) { setError('Select Investment, Service or Only Discussion.'); return; }
-      if (!meetingAddress.trim()) { setError('Address is required.'); return; }
-      if (meetingAddress.trim().length > 500) { setError('Address can be at most 500 characters.'); return; }
-      if (!MEETING_LOCATIONS.includes(meetingLocation)) { setError('Location is required.'); return; }
     }
     if (!coordinates || !Number.isFinite(coordinates.latitude) || !Number.isFinite(coordinates.longitude)) { setError('Capture your live location before submitting.'); return; }
     if (remarks.length > 1000) { setError('Remarks can be at most 1000 characters.'); return; }
@@ -79,7 +71,7 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
       await clientMeetingApi.update(client.clientCode, {
         meetingConducted: outcome,
         meetingDate: localDate(),
-        ...(outcome === 'CONDUCTED' ? { meetingMode: mode, aloneWith, businessGenerated: businessGenerated || undefined, currentCity: meetingLocation.trim() || undefined, residentialAddress: meetingAddress.trim() || undefined } : {}),
+        ...(outcome === 'CONDUCTED' ? { meetingMode: mode, aloneWith, businessGenerated: businessGenerated || undefined } : {}),
         remarks: remarks.trim() || undefined,
         nextPlanDate: submittedNextPlanDate || undefined,
         latitude: coordinates?.latitude,
@@ -109,10 +101,6 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
         <View style={styles.statusRow}><Status selected={outcome === 'CONDUCTED'} label="Conducted" icon="check-circle" onPress={() => setOutcome('CONDUCTED')} /><Status selected={outcome === 'NOT_CONDUCTED'} label="Not Conducted" icon="minus-circle-outline" onPress={() => setOutcome('NOT_CONDUCTED')} /></View>
         {outcome === 'NOT_CONDUCTED' ? <Field label="Meeting Date"><View style={styles.fixedDate}><Icon source="calendar-outline" size={17} color={palette.muted} /><Text style={styles.fixedDateText}>{localDate()}</Text><Text style={styles.fixedDateHint}>Today</Text></View></Field> : <><Field label="Meeting Mode *"><CompactDropdown value={mode} options={[{ label: 'Physical', value: 'PHYSICAL' }, { label: 'Virtual / Online', value: 'VIRTUAL/ONLINE' }, { label: 'Phone', value: 'PHONE' }]} onSelect={(value) => setMode(value as Mode)} /></Field><View style={styles.twoColumn}><Field compact label="Along With *"><CompactDropdown value={aloneWith} options={[{ label: 'Alone', value: 'SELF' }, { label: 'Someone', value: 'SOMEONE' }]} onSelect={(value) => setAloneWith(value as 'SELF' | 'SOMEONE')} /></Field><Field compact label="Business/Service Request *"><CompactDropdown value={businessChoice} placeholder="Select" options={[{ label: 'Investment', value: 'INVESTMENT' }, { label: 'Service', value: 'SERVICE' }, { label: 'Only Discussion', value: 'ONLY_DISCUSSION' }]} onSelect={setBusinessChoice} /></Field></View></>}
         <Field label="Remarks *"><TextInput preserveLayout value={remarks} onChangeText={setRemarks} maxLength={1000} multiline placeholder="Add meeting remarks" placeholderTextColor={palette.subtle} style={[styles.input, styles.remarks]} /></Field>
-        {outcome === 'CONDUCTED' ? <>
-          <Field label="Address *"><TextInput preserveLayout accessibilityLabel="Meeting address" value={meetingAddress} onChangeText={setMeetingAddress} maxLength={500} multiline textAlignVertical="top" placeholder="Enter complete meeting address" placeholderTextColor={palette.subtle} style={[styles.input, styles.remarks]} /></Field>
-          <Field label="Location *"><CompactDropdown value={meetingLocation} placeholder="Select location" options={MEETING_LOCATIONS.map(value => ({ label: value, value }))} onSelect={setMeetingLocation} /></Field>
-        </> : null}
         <Field label="Next Plan Date *">{outcome === 'NOT_CONDUCTED' ? <View style={styles.fixedDate}><Icon source="calendar-outline" size={17} color={palette.muted} /><Text style={styles.fixedDateText}>{followUpOptions()[0].value}</Text><Text style={styles.fixedDateHint}>Tomorrow</Text></View> : <FollowUpPicker value={nextPlanDate} onSelect={setNextPlanDate} />}</Field>
         <Field label="Location Pinned *">
           <Pressable preserveLayout accessibilityRole="button" disabled={capturing} onPress={() => void captureLocation()} style={[styles.captureBox, capturing && styles.disabled]}>

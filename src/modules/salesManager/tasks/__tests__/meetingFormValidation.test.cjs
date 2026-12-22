@@ -10,10 +10,10 @@ const validateClient = new Function('values', `let error; const { client, outcom
 const valid = { client: {clientCode:'C1'}, outcome:'CONDUCTED', remarks:'Discussion', mode:'PHYSICAL', aloneWith:'SELF', businessChoice:'SERVICE', meetingAddress:'Home address', meetingLocation:'Noida', coordinates:{latitude:0,longitude:0}, nextPlanDate:'2026-11-04' };
 test('conducted client meetings require every visible editable field', () => {
  assert.equal(validateClient(valid), undefined);
- for (const key of ['remarks','mode','aloneWith','businessChoice','meetingAddress','meetingLocation','nextPlanDate']) assert.ok(validateClient({...valid,[key]:''}), key);
+ for (const key of ['remarks','mode','aloneWith','businessChoice','nextPlanDate']) assert.ok(validateClient({...valid,[key]:''}), key);
  assert.ok(validateClient({...valid,coordinates:null}));
  assert.ok(validateClient({...valid,remarks:'   '}));
- assert.ok(validateClient({...valid,meetingAddress:'a'.repeat(501)}));
+ assert.equal(validateClient({...valid,meetingAddress:'',meetingLocation:''}),undefined);
 });
 test('not conducted clients require remarks and live location but not hidden conducted fields', () => {
  const values = {...valid,outcome:'NOT_CONDUCTED',mode:'',aloneWith:'',businessChoice:'',meetingAddress:'',meetingLocation:'',nextPlanDate:''};
