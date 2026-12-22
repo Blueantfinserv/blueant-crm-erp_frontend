@@ -1,7 +1,7 @@
 import { Surface } from '../components/ui/Surface';
 import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
 import { Path, Svg } from 'react-native-svg';
 import { Icon } from 'react-native-paper';
@@ -10,6 +10,7 @@ import { theme } from '../theme/theme';
 import type { TopTabItem } from './navigationTypes';
 import type { AuthUser } from '../types/auth';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { hardRefresh } from '../utils/hardRefresh';
 
 const brandAsset = require('../../assets/blueAnt.png');
 
@@ -49,6 +50,22 @@ export function TopNavigation({
   const usesSalesPersonMenu = salesPersonMenu !== undefined;
   const [openMenu, setOpenMenu] = useState<'navigation' | 'profile' | null>(null);
   const [profileVisible, setProfileVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInFlight = useRef(false);
+
+  const handleRefresh = async () => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    setRefreshing(true);
+    try {
+      await hardRefresh();
+    } catch {
+      Alert.alert('Refresh failed', 'Please try refreshing again.');
+    } finally {
+      refreshInFlight.current = false;
+      setRefreshing(false);
+    }
+  };
 
   const closeMenu = () => setOpenMenu(null);
 
@@ -115,6 +132,7 @@ export function TopNavigation({
       {isCompact || usesSalesPersonMenu ? (
         <View style={styles.actions}>
           <ThemeToggle isDark={isDark} onToggle={toggleMode} compact={isCompact} />
+          {isCompact ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Hard refresh app" accessibilityHint="Reloads the app and fetches fresh data" accessibilityState={{ disabled: refreshing, busy: refreshing }} disabled={refreshing} onPress={handleRefresh} style={[styles.iconButton, styles.iconButtonCompact, refreshing && { opacity: 0.5 }]}><Icon source="refresh" size={21} color={isDark ? '#B9D4FF' : palette.primary} /></Pressable> : null}
           <Pressable preserveLayout onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact]}>
             <Text style={styles.icon}>🔔</Text>
           </Pressable>
