@@ -776,7 +776,7 @@ function AssignedClientList({ clients, filters, loading, error, onOpenClient, pa
     <ScrollView horizontal style={clientTableStyles.scroll} contentContainerStyle={{ minWidth: '100%', flexGrow: 1 }}>
     <View style={clientTableStyles.table}>
       <View style={[clientTableStyles.row, clientTableStyles.heading]}>
-        {['Client name', 'PAN number', 'Assigned to', 'Other Important Information', 'Location', ''].map((label, index) => <Text key={index} numberOfLines={index === 3 ? 2 : 1} style={[clientTableStyles.cell, clientTableStyles.headingText, index === 0 && clientTableStyles.nameColumn, index === 3 && clientTableStyles.informationColumn, index === 5 && clientTableStyles.actionColumn]}>{label}</Text>)}
+        {['Client name', 'PAN number', 'Assigned to', 'Other Info', 'Location', ''].map((label, index) => <Text key={index} numberOfLines={1} style={[clientTableStyles.cell, clientTableStyles.headingText, index === 0 && clientTableStyles.nameColumn, index === 3 && clientTableStyles.informationColumn, index === 5 && clientTableStyles.actionColumn]}>{label}</Text>)}
       </View>
       <FlatList style={{ flex: 1 }} data={pageClients} keyExtractor={client => client.id}
         initialNumToRender={20} maxToRenderPerBatch={20} windowSize={7}
@@ -784,7 +784,9 @@ function AssignedClientList({ clients, filters, loading, error, onOpenClient, pa
           <Text numberOfLines={2} style={[clientTableStyles.cell, clientTableStyles.nameColumn, clientTableStyles.name]}>{show(client.clientName)}</Text>
           <Text numberOfLines={1} style={clientTableStyles.cell}>{show(client.panNumber)}</Text>
           <Text numberOfLines={2} style={clientTableStyles.cell}>{show(client.assignedEmployeeName)}</Text>
-          <Text numberOfLines={2} style={[clientTableStyles.cell, clientTableStyles.informationColumn]}>{show(client.applicationMode)}</Text>
+          <View style={[clientTableStyles.cell, clientTableStyles.informationColumn]}>
+            <View style={clientTableStyles.informationBox}><Text numberOfLines={2} style={clientTableStyles.informationText}>{show(client.applicationMode)}</Text></View>
+          </View>
           <Text numberOfLines={2} style={clientTableStyles.cell}>{show(client.location)}</Text>
           <View style={[clientTableStyles.cell, clientTableStyles.actionColumn]}><Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Open ${show(client.clientName)} details`} onPress={() => onOpenClient(client)} style={({ pressed }) => [clientTableStyles.details, pressed && styles.pressed]}><Text style={clientTableStyles.detailsText}>Details</Text><Icon source="chevron-right" size={16} color="#3156C8" /></Pressable></View>
         </View>}
@@ -965,6 +967,8 @@ const clientTableStyles = StyleSheet.create({
   headingText: { fontSize: fontTokens.small, fontWeight: '800', textTransform: 'uppercase', color: '#43609B', letterSpacing: 0.5 },
   nameColumn: { flex: 1.5 },
   informationColumn: { flex: 1.2, maxWidth: 240 },
+  informationBox: { width: '100%', paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#DCE4F1', borderRadius: 7, backgroundColor: '#FFFFFF' },
+  informationText: { color: '#334155', fontSize: fontTokens.bodySmall, lineHeight: 16 },
   actionColumn: { flex: 0.8 },
   name: { fontSize: fontTokens.small, fontWeight: '800', color: '#10294F' },
   lavender: { backgroundColor: '#FFFFFF' },
