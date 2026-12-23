@@ -114,6 +114,7 @@ export const SALES_PERSONS = [
   { code: 'HK0101', name: 'Harsh Kashyap' },
   { code: 'SS2705', name: 'Sarabjeet Singh' },
   { code: 'SK1507', name: 'Shailendra Kumar' },
+  { code: 'KSR1212', name: 'Kamal Rawat' },
 ] as const;
 
 export const SALES_PERSON_CODES = SALES_PERSONS.map((employee) => employee.code);
