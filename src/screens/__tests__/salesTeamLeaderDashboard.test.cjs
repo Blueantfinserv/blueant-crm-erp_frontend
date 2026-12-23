@@ -10,13 +10,15 @@ const records = [
  {leadId:4,clientName:'Future Lead',assignedSalesPersonId:20,assignedEmployeeName:'SM B',assignmentDate:'2026-12-15',nextFollowupDate:'2026-12-19'},
 ];
 function harness(file, source = {prospects:records,day:'2026-12-16',loading:false,error:null,reload:()=>{}}, clientSnapshot = {records:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',clientCreatedDate:'2026-12-15',assignedSalesPersonId:10,assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],members:[{employeeId:10,employeeName:'Current SM',roleCode:'SALES_MANAGER'}],loading:false,error:null,reload:()=>{}}, width = 1400) {
- const effects=[],states=[],meetingCalls=[],clientCalls=[],joinedMetricCalls=[],joinedMetricCache=new Map();let cursor=0;const node=(type,props)=>({type,props});
+ const hookCalls=[],effects=[],states=[],meetingCalls=[],clientCalls=[],joinedMetricCalls=[],joinedMetricCache=new Map();let cursor=0;const node=(type,props)=>({type,props});
  const meetingPerformance={meetingCounts:Array(10).fill(1),outsideMeetingCounts:Array(10).fill(0),totalMeetingCount:4,conductedMeetings:[{meetingCode:'TEAM-M1',meetingDate:'2026-11-15'}],meetingsByCount:Array.from({length:10},()=>[]),loading:false,error:null,retry:()=>{}};
  const deps={react:{useState:initial=>{const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect:effect=>effects.push(effect),useMemo:fn=>fn()},'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':Object.assign(Object.fromEntries(['View','Text','Pressable','TextInput','FlatList','ActivityIndicator'].map(x=>[x,x])),{StyleSheet:{create:x=>x},useWindowDimensions:()=>({width})}),'react-native-paper':{Icon:'Icon'},
  'src/components/CustomDateRangeFilter.tsx': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
- 'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>clientSnapshot},
- 'src/screens/salesTeam/useTeamProspects.ts':{useTeamProspects:()=>source},
- 'src/screens/salesTeam/useTeamMeetingPerformance.ts':{useTeamMeetingPerformance:()=>meetingPerformance},
+ 'src/screens/salesTeam/useRmTeamTotals.ts':{useRmTeamTotals:(userId,members,selectedId)=>({clients:{value:selectedId===87?4:15,error:null},prospects:{value:selectedId===87?6:24,error:null},retry:()=>{}})},
+ 'src/screens/salesTeam/useMappedRmTeam.ts':{useMappedRmTeam:()=>({members:[{employeeId:86,employeeName:'Mapped RM',roleCode:'RELATIONSHIP_MANAGER'},{employeeId:87,employeeName:'Mapped SC',roleCode:'SALES_COORDINATOR'}],loading:false,error:null,reload:async()=>{}})},
+ 'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>{hookCalls.push('clients');return clientSnapshot}},
+ 'src/screens/salesTeam/useTeamProspects.ts':{useTeamProspects:()=>{hookCalls.push('prospects');return source}},
+ 'src/screens/salesTeam/useTeamMeetingPerformance.ts':{useTeamMeetingPerformance:()=>{hookCalls.push('meetings');return meetingPerformance}},
  'src/screens/salesTeam/teamTrendSelectors.ts':{buildTeamWeeklyTrends:()=>({clients:{points:[],growth:null},meetings:{points:[],growth:null}}),buildTeamMeetingPeriodCounts:()=>({today:{value:1,error:false},thisWeek:{value:1,error:false},last4Weeks:{value:1,error:false}})},
  'src/screens/salesTeam/teamJoinedLeadSelectors.ts':{buildTeamJoinedLeadMetrics:(...args)=>{joinedMetricCalls.push(args);return[]},cacheTeamJoinedLeadMetrics:(identity,metrics)=>joinedMetricCache.set(identity,metrics),getCachedTeamJoinedLeadMetrics:identity=>joinedMetricCache.get(identity)??null},
  'src/screens/salesTeam/teamProspectStore.ts':{teamProspectScope:userId=>`test-scope:${userId}`},
@@ -32,7 +34,7 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  'src/api/meeting.ts':{meetingApi:{getTeamConversions:async(...args)=>{clientCalls.push(args);return{data:{content:[{leadId:10,clientCode:'CLIENT10',clientName:'Converted Client',convertedAt:'2026-12-15T12:00:00',convertedEmployeeName:'Original SM',assignedEmployeeName:'Current SM',leadStatus:'CONVERTED',lastRemarks:'Converted successfully'}],totalElements:1,totalPages:1}}},getTeamConductedMeetings:async(...args)=>{meetingCalls.push(args);return{data:{content:[{leadId:9,meetingCode:'MC9',clientName:'Conducted Lead',meetingDate:'2026-12-15',nextMeetingDate:'2026-12-20',assignedEmployeeName:'SM A',meetingRemarks:'Portfolio review',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED'}],totalElements:1,totalPages:1}}},getTeamThisWeekProspects:()=>{throw new Error('Weekly backend bucket must not be called')},getSalesTeamMembers:async()=>({data:[{employeeId:10,employeeName:'SM A',roleCode:'SALES_MANAGER'},{employeeId:20,employeeName:'SM B',roleCode:'SALES_MANAGER'}]})}},
  'src/modules/salesManager/dashboard/greeting.ts':{dashboardGreeting:()=> 'Good Evening',nextGreetingDelay:()=>1000},'src/theme/theme.ts':{theme:{colors:{text:'#123'},spacing:{sm:8,xs:4},radius:{lg:20},shadow:{card:{}}}}};
  const output=loadTs(file,deps);
- return {effects,states,meetingCalls,clientCalls,joinedMetricCalls,joinedMetricCache,meetingPerformance,clientSnapshot,render:props=>{cursor=0;return Object.values(output)[0](props)}};
+ return {hookCalls,effects,states,meetingCalls,clientCalls,joinedMetricCalls,joinedMetricCache,meetingPerformance,clientSnapshot,render:props=>{cursor=0;let tree=Object.values(output)[0](props);while(typeof tree?.type==='function')tree=tree.type(tree.props);return tree}};
 }
 const props={user:{id:701,fullName:'Test Team Leader'},onOpenProspects:()=>{},onOpenTask:()=>{},onOpenMeetingCount:()=>{},onOpenJoinedLeads:()=>{}};
 function find(node,type){if(!node||typeof node!=='object')return null;if(node.type===type)return node;for(const child of [node.props?.children].flat(Infinity)){const result=find(child,type);if(result)return result}return null}
@@ -384,4 +386,32 @@ test('conducted meeting custom range is sent to the server rather than filtering
  h.render(p);const cleanups=h.effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));
  assert.ok(h.meetingCalls.some(([filter])=>filter.fromDate==='2026-11-01'&&filter.toDate==='2026-11-30'));
  cleanups.forEach(fn=>fn?.());
+});
+
+
+test('RM-TL UI preview reuses the dashboard without mounting SM-TL data hooks or opening drilldowns', () => {
+  let opened = false;
+  const h = harness('src/screens/SalesTeamLeaderDashboard.tsx');
+  const tree = h.render({ ...props, uiOnly: true, onOpenProspects: () => { opened = true; } });
+  assert.deepEqual(h.hookCalls, []);
+  const filter=find(tree,'SalesManagerFilter');
+  assert.deepEqual(filter.props.members.map(member=>member.employeeName),['Mapped RM','Mapped SC']);
+  assert.equal(filter.props.memberLabel,'RM / SC');
+  filter.props.onChange('87');
+  const selectedTree=h.render({...props,uiOnly:true});
+  assert.equal(find(selectedTree,'SalesManagerFilter').props.value,'87');
+  const selectedTop=selectedTree.props.children[0].props.children[1];
+  assert.equal(displayedCount(selectedTop[0]),'4');
+  assert.equal(displayedCount(selectedTop[1]),'6');
+  const cards = getOverviewCards(tree);
+  assert.equal(displayedCount(cards[0]), '15');
+  const top=tree.props.children[0].props.children[1];
+  assert.equal(textContent(top[0].props.children[0]).trim(),'Total Clients');
+  assert.equal(textContent(top[1].props.children[0]).trim(),'Total Prospect');
+  assert.equal(displayedCount(top[1]),'24');
+  assert.equal(top.length,6);
+  cards[0].props.onPress();
+  assert.equal(opened, false);
+  assert.ok(getTeamMetricCards(tree).every(card => card.type === 'TeamMeetingsCard'));
+  assert.equal(tree.props.children[2].type, 'TeamWeeklyTrends');
 });

@@ -7,7 +7,7 @@ import { Button as Pressable } from './ui/Button';
 import { Icon } from 'react-native-paper';
 import type { SalesHierarchyMember } from '../api/meeting';
 
-export function SalesManagerFilter({ members, value, onChange, allLabel = 'All Sales Managers' }: { allLabel?: string; members: SalesHierarchyMember[]; value: string; onChange: (value: string) => void }) {
+export function SalesManagerFilter({ members, value, onChange, allLabel = 'All Sales Managers', memberLabel = 'Sales Manager' }: { memberLabel?: string; allLabel?: string; members: SalesHierarchyMember[]; value: string; onChange: (value: string) => void }) {
   const anchor = useRef<View>(null);
   const { width, height } = useWindowDimensions();
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -19,19 +19,19 @@ export function SalesManagerFilter({ members, value, onChange, allLabel = 'All S
     setPosition({ top: Math.max(12, Math.min(y + h + 6, height - 330)), left: Math.max(12, Math.min(x, width - popupWidth - 12)), width: popupWidth });
   });
   return <View ref={anchor} collapsable={false} style={styles.anchor}>
-    <DropdownTrigger preserveLayout accessibilityRole="button" accessibilityLabel="Filter by sales manager" accessibilityState={{ expanded: !!position }} onPress={open} style={[styles.trigger, !!value && styles.activeTrigger]}>
+    <DropdownTrigger preserveLayout accessibilityRole="button" accessibilityLabel={`Filter by ${memberLabel.toLowerCase()}`} accessibilityState={{ expanded: !!position }} onPress={open} style={[styles.trigger, !!value && styles.activeTrigger]}>
       <Icon source="account-filter-outline" size={18} color="#15944A" /><Text numberOfLines={1} style={styles.label}>{selected?.employeeName || selected?.employeeCode || allLabel}</Text><Icon source={position ? 'chevron-up' : 'chevron-down'} size={19} color="#58718D" />
     </DropdownTrigger>
     <Modal transparent visible={!!position} animationType="none" onRequestClose={close}>
       <View style={styles.overlay}>
-        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Close sales manager filter" style={StyleSheet.absoluteFill} onPress={close} />
+        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Close ${memberLabel.toLowerCase()} filter`} style={StyleSheet.absoluteFill} onPress={close} />
         {position ? <Surface preserveLayout accessibilityViewIsModal style={[styles.menu, position, { maxHeight: Math.min(310, height - 24) }]}>
-          <Text style={styles.heading}>Sales Manager</Text>
+          <Text style={styles.heading}>{memberLabel}</Text>
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>
             {options.map(option => <DropdownOption preserveLayout key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === value }} onPress={() => { onChange(option.id); close(); }} style={[styles.option, option.id === value && styles.selected]}>
               <Text style={[styles.optionText, option.id === value && styles.selectedText]}>{option.label}</Text>{option.id === value ? <Icon source="check" size={18} color="#15944A" /> : null}
             </DropdownOption>)}
-            {!options.length ? <Text style={styles.empty}>No sales managers found</Text> : null}
+            {!members.length ? <Text style={styles.empty}>{memberLabel === 'Sales Manager' ? 'No sales managers found' : 'No mapped RM / SC found'}</Text> : null}
           </ScrollView>
         </Surface> : null}
       </View>

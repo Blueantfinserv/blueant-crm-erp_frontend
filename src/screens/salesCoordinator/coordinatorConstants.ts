@@ -104,13 +104,16 @@ export const PROFESSION_OPTIONS = Object.keys(PROFESSION_LABELS);
 
 export const SALES_PERSONS = [
   { code: 'RK1507', name: 'Rakesh Kumar' }, { code: 'AS0108', name: 'Abhijeet Singh' }, { code: 'AK0107', name: 'Atul Kumar' },
-  { code: 'RG1108', name: 'Rajat Gupta' }, { code: 'HP0605', name: 'Harsh Pilania' }, { code: 'AKS0108', name: 'Amit Kumar Singh' },
-  { code: 'SM2403', name: 'Sunny Mathur' }, { code: 'GK0902', name: 'Garv Kumar' }, { code: 'AS1909', name: 'Abhishek Singh' },
+  { code: 'RG1108', name: 'Rajat Gupta' }, { code: 'HP0605', name: 'Harsh Pilania' },
+  { code: 'SM2403', name: 'Sunny Mathur' }, { code: 'AS1909', name: 'Abhishek Singh' },
   { code: 'US2601', name: 'Umakant Sharma' },
   { code: 'TS1208', name: 'Tejprakash Sharma' },
   { code: 'AT1404', name: 'Ameet Tiwari' },
   { code: 'AG3107', name: 'Aditya Goswami' },
   { code: 'DK0906', name: 'Devesh kumar' },
+  { code: 'HK0101', name: 'Harsh Kashyap' },
+  { code: 'SS2705', name: 'Sarabjeet Singh' },
+  { code: 'SK1507', name: 'Shailendra Kumar' },
 ] as const;
 
 export const SALES_PERSON_CODES = SALES_PERSONS.map((employee) => employee.code);

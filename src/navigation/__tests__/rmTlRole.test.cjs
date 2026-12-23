@@ -24,7 +24,7 @@ test('RM_TL login role accepts backend codes and the displayed role name', () =>
   assert.equal(normalizeAuthRole('Relationship Manager Team Leader'), 'RM_TL');
 });
 
-test('RM_TL sign-in does not inherit another role dashboard or navigation', () => {
+test('RM_TL retains its own role experience and navigation', () => {
   assert.equal(getRoleExperience('RM_TL'), 'UNAVAILABLE');
   assert.deepEqual(getRoleNavigationConfig('RM_TL'), {
     role: 'RM_TL',
@@ -32,4 +32,13 @@ test('RM_TL sign-in does not inherit another role dashboard or navigation', () =
     subtitle: 'The RM Team Leader dashboard will be enabled separately.',
     menuItems: [],
   });
+});
+
+
+test('RM-TL dashboard route replaces Coming Soon with the shared SM-TL UI-only dashboard', () => {
+  const app = fs.readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
+  const branch = app.slice(app.indexOf("if (backendRole === 'RM_TL' && auth.user)"), app.indexOf("if (backendRole === 'SM_TL' && auth.user)"));
+  assert.match(branch, /<SalesTeamLeaderDashboard[^>]*uiOnly/);
+  assert.doesNotMatch(branch, /ComingSoon/);
+  assert.doesNotMatch(branch, /scrollable: false/);
 });

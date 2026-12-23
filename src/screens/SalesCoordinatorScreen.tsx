@@ -974,7 +974,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {tab === 'assignedLeads' && exportingAssignedLeads ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{assignedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && assignedExportError ? <Text accessibilityRole="alert" style={styles.error}>{assignedExportError}</Text> : null}
       {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
-      <View style={styles.verifiedResultsViewport}>
+      <View nativeID={tab === 'assign' ? 'pc-assignment-viewport' : undefined} style={styles.verifiedResultsViewport}>
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
         <View style={styles.taskStickyHeader}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
         <View>

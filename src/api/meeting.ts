@@ -18,6 +18,7 @@ export type TeamProspect = {
   activeMeetingTitle?: string | null; activeMeetingNumber?: number | null; activeMeetingStatus?: string | null;
 };
 export type TeamProspectFilter = { keyword?: string; smEmployeeId?: number };
+export type RmTeamMemberFilter = { rmEmployeeId?: number; scEmployeeId?: number; rmEmployeeIds?: number[]; scEmployeeIds?: number[] };
 export type TeamConductedMeetingFilter = TeamProspectFilter & { fromDate: string; toDate: string; verificationStatuses?: string[] };
 export type TeamConversion = TeamProspect & { convertedAt?: string; convertedSalesPersonId?: number; convertedEmployeeCode?: string; convertedEmployeeName?: string; clientId?: number; clientCode?: string; clientCreatedDate?: string; clientCreatedDateSource?: 'LATEST_CONDUCTED_MEETING' };
 export type TeamPendingTask = TeamProspect & { taskType?: string; meetingId?: number; meetingCode?: string; meetingTitle?: string; meetingNumber?: number; meetingStatus?: string };
@@ -76,6 +77,12 @@ export const meetingApi = {
   getSalesDashboardSummary: (signal?: AbortSignal) => call<SalesDashboardSummary>('/v1/meetings/dashboard/summary', { ...json({ smOnly: true }), signal }),
   getTeamProspects: (filter: TeamProspectFilter = {}, page = 0, size = 50, signal?: AbortSignal) => call<PageResponse<TeamProspect>>(`/v1/meetings/dashboard/prospects?page=${page}&size=${size}`, { ...json({ bucket: 'ALL', smOnly: true, ...filter }), signal }),
   getSalesTeamMembers: (signal?: AbortSignal) => call<SalesHierarchyMember[]>('/v1/meetings/dashboard/member-performance', { ...json({}), signal }),
+  getRmTeamProspectTotal: async (filter: RmTeamMemberFilter, signal?: AbortSignal) => {
+    const response = await call<PageResponse<TeamProspect>>('/v1/meetings/dashboard/prospects?page=0&size=1', { ...json({ bucket: 'ALL', ...filter }), signal });
+    const total = response.data?.totalElements;
+    if (!Number.isSafeInteger(total) || total! < 0) throw new Error('Total Prospect count is unavailable. Please retry.');
+    return total!;
+  },
   getMeetings: (query = '', signal?: AbortSignal) => call<MeetingResponse[]>(`/v1/meetings${query}`, { signal }),
   getMeeting: (code: string, signal?: AbortSignal) => call<MeetingDetail>(`/v1/meetings/${codePath(code)}`, { signal }),
   submitWorkflowUpdate: (code: string, body: MeetingWorkflowRequest) => call<MeetingResponse>(`/v1/meetings/${codePath(code)}/workflow-update`, json(body)),

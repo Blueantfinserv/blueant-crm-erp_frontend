@@ -25,3 +25,17 @@ export function selectedSalesManagerId(members: readonly SalesHierarchyMember[],
   const selectedMember = members.find(member => parseEmployeeId(member.employeeId) === selectedId);
   return selectedMember ? parseEmployeeId(selectedMember.employeeId) : undefined;
 }
+
+// Backend scopes this list to the authenticated RM-TL's eligible reportees.
+export function selectRmScMembers(members: readonly SalesHierarchyMember[]): SalesHierarchyMember[] {
+  const eligible = new Map<number, SalesHierarchyMember>();
+  for (const member of members) {
+    const employeeId = parseEmployeeId(member.employeeId);
+    const role = member.roleCode?.trim().toUpperCase().replace(/^ROLE_/, '').replace(/[\s-]+/g, '_');
+    const roleCode = role === 'RM' ? 'RELATIONSHIP_MANAGER' : role === 'SC' ? 'SALES_COORDINATOR' : role;
+    if (employeeId !== undefined && member.employeeName?.trim() && (roleCode === 'RELATIONSHIP_MANAGER' || roleCode === 'SALES_COORDINATOR')) {
+      eligible.set(employeeId, { ...member, employeeId, employeeName: member.employeeName.trim(), roleCode });
+    }
+  }
+  return [...eligible.values()].sort((a, b) => a.employeeName!.localeCompare(b.employeeName!));
+}
