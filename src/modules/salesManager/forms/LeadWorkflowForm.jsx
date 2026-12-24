@@ -1,3 +1,4 @@
+import { getNotConductedFollowUp } from "../../../utils/notConductedFollowUp";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -77,7 +78,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
   const update = (field, value) => {
     setForm((current) => {
       if (field !== "meetingStatus") return { ...current, [field]: value };
-      const defaultOption = getFollowUpOptions().find((option) => option.label === (value === "Visited but Not Met" ? "Tomorrow" : "After 14 days"));
+      const defaultOption = value === "Visited but Not Met" ? getNotConductedFollowUp(role) : getFollowUpOptions().find((option) => option.label === "After 14 days");
       return { ...current, meetingStatus: value, nextPlanDate: defaultOption?.value ?? current.nextPlanDate };
     });
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -124,7 +125,9 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
       if (followUpRequired) {
         if (!form.nextPlanDate) {
           nextErrors.nextPlanDate = "Next plan date is required.";
-        } else if (!getFollowUpOptions().some((option) => option.value === form.nextPlanDate)) {
+        } else if (!(form.meetingStatus === "Visited but Not Met"
+          ? form.nextPlanDate === getNotConductedFollowUp(isSalesCoordinator ? "SALES_COORDINATOR" : undefined).value
+          : getFollowUpOptions().some((option) => option.value === form.nextPlanDate))) {
           nextErrors.nextPlanDate = "Choose one of the available follow-up dates.";
         }
       }
@@ -439,7 +442,7 @@ export default function LeadWorkflowForm({ type, lead, role, onClose, onSubmit }
                 <Field label="Next Follow Up" required error={errors.nextPlanDate}>
                   <FollowUpOptions
                     value={form.nextPlanDate}
-                    lockedToTomorrow={form.meetingStatus === "Visited but Not Met"}
+                    lockedOption={form.meetingStatus === "Visited but Not Met" ? getNotConductedFollowUp(role) : undefined}
                     onSelect={(value) => update("nextPlanDate", value)}
                   />
                 </Field>
@@ -525,16 +528,17 @@ const getFollowUpOptions = () => {
   });
 };
 
-function FollowUpOptions({ value, lockedToTomorrow = false, onSelect }) {
+function FollowUpOptions({ value, lockedOption, onSelect }) {
+  const locked = Boolean(lockedOption);
   const [open, setOpen] = useState(false);
-  const options = lockedToTomorrow
-    ? getFollowUpOptions().filter((option) => option.label === "Tomorrow")
+  const options = locked
+    ? [lockedOption]
     : getFollowUpOptions();
   const selected = options.find((option) => option.value === value) ?? options[0];
   return <View style={styles.followUpDropdown}>
-    <Pressable disabled={lockedToTomorrow} accessibilityRole="button" accessibilityState={{ expanded: open, disabled: lockedToTomorrow }} onPress={() => setOpen((current) => !current)} style={({ pressed }) => [styles.followUpTrigger, lockedToTomorrow && styles.followUpLocked, pressed && styles.pressed]}>
+    <Pressable disabled={locked} accessibilityRole="button" accessibilityState={{ expanded: open, disabled: locked }} onPress={() => setOpen((current) => !current)} style={({ pressed }) => [styles.followUpTrigger, locked && styles.followUpLocked, pressed && styles.pressed]}>
       <View style={styles.followUpSelection}><Text style={styles.followUpSelectionLabel}>{selected?.label}</Text><Text style={styles.followUpSelectionDate}>{selected?.detail}</Text></View>
-      {!lockedToTomorrow ? <View style={styles.followUpChevron}><Icon source={open ? "chevron-up" : "chevron-down"} size={20} color="#6D28D9" /></View> : null}
+      {!locked ? <View style={styles.followUpChevron}><Icon source={open ? "chevron-up" : "chevron-down"} size={20} color="#6D28D9" /></View> : null}
     </Pressable>
     {open ? <View style={styles.followUpMenu}>{options.map((option) => {
       const active = option.value === value;

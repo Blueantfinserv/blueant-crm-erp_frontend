@@ -1,3 +1,4 @@
+import { getNotConductedFollowUp } from '../utils/notConductedFollowUp';
 import { Surface } from './ui/Surface';
 import { palette, fontTokens } from '../theme/designTokens';
 import { clientHistoryService, type ClientHistoryReadCycle } from '../services/ClientHistoryService';
@@ -26,7 +27,7 @@ const followUpOptions = (): FollowUpOption[] => FOLLOW_UP_OFFSETS.map(([label, d
   return { label: String(label), value: localDate(date), detail: new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', weekday: 'long' }).format(date) };
 });
 
-export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { client: SalesTask; onClose: () => void; onSuccess: (cycle: ClientHistoryReadCycle) => void }) {
+export function ClientMeetingScheduleForm({ client, role, onClose, onSuccess }: { client: SalesTask; role?: string; onClose: () => void; onSuccess: (cycle: ClientHistoryReadCycle) => void }) {
   const [outcome, setOutcome] = useState<Outcome>('CONDUCTED');
   const [mode, setMode] = useState<Mode>('PHYSICAL');
   const [aloneWith, setAloneWith] = useState<'SELF' | 'SOMEONE'>('SELF');
@@ -61,9 +62,9 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
     }
     if (!coordinates || !Number.isFinite(coordinates.latitude) || !Number.isFinite(coordinates.longitude)) { setError('Capture your live location before submitting.'); return; }
     if (remarks.length > 1000) { setError('Remarks can be at most 1000 characters.'); return; }
-    const submittedNextPlanDate = outcome === 'NOT_CONDUCTED' ? followUpOptions()[0].value : nextPlanDate;
+    const submittedNextPlanDate = outcome === 'NOT_CONDUCTED' ? getNotConductedFollowUp(role).value : nextPlanDate;
     if (!submittedNextPlanDate) { setError('Next plan date is required.'); return; }
-    if (submittedNextPlanDate && !followUpOptions().some((option) => option.value === submittedNextPlanDate)) { setError('Choose a next plan date from the available options.'); return; }
+    if (outcome === 'CONDUCTED' && submittedNextPlanDate && !followUpOptions().some((option) => option.value === submittedNextPlanDate)) { setError('Choose a next plan date from the available options.'); return; }
     setSaving(true); setError(null);
     let finishHistoryMutation: (() => boolean) | undefined;
     try {
@@ -101,7 +102,7 @@ export function ClientMeetingScheduleForm({ client, onClose, onSuccess }: { clie
         <View style={styles.statusRow}><Status selected={outcome === 'CONDUCTED'} label="Conducted" icon="check-circle" onPress={() => setOutcome('CONDUCTED')} /><Status selected={outcome === 'NOT_CONDUCTED'} label="Not Conducted" icon="minus-circle-outline" onPress={() => setOutcome('NOT_CONDUCTED')} /></View>
         {outcome === 'NOT_CONDUCTED' ? <Field label="Meeting Date"><View style={styles.fixedDate}><Icon source="calendar-outline" size={17} color={palette.muted} /><Text style={styles.fixedDateText}>{localDate()}</Text><Text style={styles.fixedDateHint}>Today</Text></View></Field> : <><Field label="Meeting Mode *"><CompactDropdown value={mode} options={[{ label: 'Physical', value: 'PHYSICAL' }, { label: 'Virtual / Online', value: 'VIRTUAL/ONLINE' }, { label: 'Phone', value: 'PHONE' }]} onSelect={(value) => setMode(value as Mode)} /></Field><View style={styles.twoColumn}><Field compact label="Along With *"><CompactDropdown value={aloneWith} options={[{ label: 'Alone', value: 'SELF' }, { label: 'Someone', value: 'SOMEONE' }]} onSelect={(value) => setAloneWith(value as 'SELF' | 'SOMEONE')} /></Field><Field compact label="Business/Service Request *"><CompactDropdown value={businessChoice} placeholder="Select" options={[{ label: 'Investment', value: 'INVESTMENT' }, { label: 'Service', value: 'SERVICE' }, { label: 'Only Discussion', value: 'ONLY_DISCUSSION' }]} onSelect={setBusinessChoice} /></Field></View></>}
         <Field label="Remarks *"><TextInput preserveLayout value={remarks} onChangeText={setRemarks} maxLength={1000} multiline placeholder="Add meeting remarks" placeholderTextColor={palette.subtle} style={[styles.input, styles.remarks]} /></Field>
-        <Field label="Next Plan Date *">{outcome === 'NOT_CONDUCTED' ? <View style={styles.fixedDate}><Icon source="calendar-outline" size={17} color={palette.muted} /><Text style={styles.fixedDateText}>{followUpOptions()[0].value}</Text><Text style={styles.fixedDateHint}>Tomorrow</Text></View> : <FollowUpPicker value={nextPlanDate} onSelect={setNextPlanDate} />}</Field>
+        <Field label="Next Plan Date *">{outcome === 'NOT_CONDUCTED' ? <View style={styles.fixedDate}><Icon source="calendar-outline" size={17} color={palette.muted} /><Text style={styles.fixedDateText}>{getNotConductedFollowUp(role).value}</Text><Text style={styles.fixedDateHint}>{getNotConductedFollowUp(role).label}</Text></View> : <FollowUpPicker value={nextPlanDate} onSelect={setNextPlanDate} />}</Field>
         <Field label="Location Pinned *">
           <Pressable preserveLayout accessibilityRole="button" disabled={capturing} onPress={() => void captureLocation()} style={[styles.captureBox, capturing && styles.disabled]}>
             <View style={[styles.captureIcon, coordinates ? styles.captureIconDone : undefined]}>{capturing ? <ActivityIndicator size="small" color={palette.primary} /> : <Icon source={coordinates ? 'map-marker-check' : 'crosshairs-gps'} size={20} color={coordinates ? '#047857' : palette.primary} />}</View>

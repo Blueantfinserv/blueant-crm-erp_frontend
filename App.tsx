@@ -848,7 +848,7 @@ function AppShell() {
         <Modal transparent visible={Boolean(clientMeetingTask)} animationType="fade" onRequestClose={() => setClientMeetingTask(null)}>
           <Pressable preserveLayout style={styles.newLeadBackdrop} onPress={() => setClientMeetingTask(null)}>
             <Pressable preserveLayout style={styles.newLeadModal} onPress={() => {}}>
-              {clientMeetingTask ? <ClientMeetingScheduleForm client={clientMeetingTask} onClose={() => setClientMeetingTask(null)} onSuccess={(cycle) => { clientHistoryReloadCycle.current = cycle; setClientMeetingTask(null); setSalesTaskScreenKey((current) => current + 1); }} /> : null}
+              {clientMeetingTask ? <ClientMeetingScheduleForm role={backendRole ?? undefined} client={clientMeetingTask} onClose={() => setClientMeetingTask(null)} onSuccess={(cycle) => { clientHistoryReloadCycle.current = cycle; setClientMeetingTask(null); setSalesTaskScreenKey((current) => current + 1); }} /> : null}
             </Pressable>
           </Pressable>
         </Modal>

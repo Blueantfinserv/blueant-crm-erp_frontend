@@ -13,6 +13,7 @@ function harness(role,type='meeting-update'){
  const rn={ActivityIndicator:'Spinner',Alert:{alert(){}},Image:'Image',KeyboardAvoidingView:'Keyboard',Modal:'Modal',Platform:{OS:'web'},
   Pressable:'Pressable',ScrollView:'ScrollView',StyleSheet:{create:value=>value,absoluteFillObject:{}},Text:'Text',TextInput:'Input',useWindowDimensions:()=>({width:1200}),View:'View'};
  new Function('require','exports',ts.transpileModule(source,{fileName:'LeadWorkflowForm.jsx',compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>{
+  if(name.includes('notConductedFollowUp'))return require('../../../../screens/salesTeam/__tests__/loadTs.cjs').loadTs('src/utils/notConductedFollowUp.ts');
   if(name==='react')return react;if(name==='react-native')return rn;
   if(name==='@react-native-picker/picker')return{Picker:Object.assign(()=>null,{Item:'Item'})};
   if(name==='react-native-paper')return{Icon:'Icon'};if(name==='expo-linear-gradient')return{LinearGradient:'Gradient'};
@@ -54,3 +55,19 @@ for(const role of ['SALES_MANAGER','RELATIONSHIP_MANAGER','SALES_COORDINATOR']){
 test('new prospect creation has no conversion dialog or status selector',()=>{
  const h=harness('SALES_MANAGER','new-lead');assert.equal(h.modal(),undefined);assert.equal(h.status(),undefined);
 });
+
+
+for (const role of ['SALES_COORDINATOR', 'RELATIONSHIP_MANAGER', 'SALES_MANAGER']) {
+ test(`${role}: not-conducted follow-up matches the locked displayed date and submitted payload`, async () => {
+  const h = harness(role); h.fill();
+  h.nodes().find(node => node.props?.options?.includes('Visited but Not Met')).props.onChange('Visited but Not Met');
+  h.render();
+  const followUp = h.nodes().find(node => node.props?.lockedOption);
+  assert.equal(followUp.props.lockedOption.label, role === 'SALES_COORDINATOR' ? 'Coming Saturday' : 'Tomorrow');
+  assert.equal(followUp.props.value, followUp.props.lockedOption.value);
+  await h.submit();
+  assert.equal(h.submitted.length, 1);
+  assert.equal(h.submitted[0].meetingConducted, 'NOT_CONDUCTED');
+  assert.equal(h.submitted[0].nextPlanDate, followUp.props.lockedOption.value);
+ });
+}
