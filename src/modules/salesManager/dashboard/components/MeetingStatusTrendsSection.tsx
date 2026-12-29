@@ -54,7 +54,7 @@ function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialCh
   </View>;
 }
 
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, horizontalScroll = false, showPointLabels = true, showValues = true, showChartDetails = false, allowMissingPoints = false, flatMissingPoints = false, showYAxisValues = true, pointUnit = 'week', valueFontSize, selectedPointMonth, selectedPointDetail, hoveredPointMonth, hoveredPointDetail, tooltip, emptyMessage, onSelectPoint, onHoverPoint }: {
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, headerMinHeight, alignZeroBaseline = false, horizontalScroll = false, showPointLabels = true, showValues = true, showChartDetails = false, allowMissingPoints = false, flatMissingPoints = false, showYAxisValues = true, pointUnit = 'week', monthStartMarkersOnly = false, valueFontSize, selectedPointMonth, selectedPointDetail, hoveredPointMonth, hoveredPointDetail, tooltip, emptyMessage, onSelectPoint, onHoverPoint }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
@@ -63,6 +63,8 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   dense?: boolean;
   animate?: boolean;
   chartHeight?: number;
+  headerMinHeight?: number;
+  alignZeroBaseline?: boolean;
   horizontalScroll?: boolean;
   showPointLabels?: boolean;
   showValues?: boolean;
@@ -71,6 +73,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   flatMissingPoints?: boolean;
   showYAxisValues?: boolean;
   pointUnit?: 'week' | 'month';
+  monthStartMarkersOnly?: boolean;
   valueFontSize?: number;
   selectedPointMonth?: string | null;
   selectedPointDetail?: string;
@@ -128,17 +131,21 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const scaleMaximum = showChartDetails ? tickStep * 4 : maximum;
   const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
   const axisTicks = plotHeight < 52 ? [0, 2, 4] : [0, 1, 2, 3, 4];
-  const tickY = (tick: number) => hasNegative ? 20 + tick * 15 : 12 + tick * 19;
+  const tickY = (tick: number) => hasNegative && !alignZeroBaseline ? 20 + tick * 15 : 12 + tick * 19;
   // Carry the drawing forward through missing months; keep source counts null for tooltips.
   let previousPlotValue = 0;
   const plotValues = data.points.map(point => {
     if (point.count !== null) previousPlotValue = point.count;
     return point.count ?? (flatMissingPoints ? previousPlotValue : 0);
   });
-  const ys = plotValues.map(value => hasNegative
-    ? 20 + (signedMaximum - value) / signedRange * 60
-    : showChartDetails ? 88 - value / scaleMaximum * 76 : 72 - value / maximum * 44);
-  const fillBaseline = hasNegative ? 20 + signedMaximum / signedRange * 60 : showChartDetails ? 88 : 98;
+  const ys = plotValues.map(value => alignZeroBaseline && hasNegative
+    ? value < 0
+      ? 88 + Math.abs(value) / Math.max(1, Math.abs(minimum)) * 6
+      : 88 - value / Math.max(1, signedMaximum) * 76
+    : hasNegative
+      ? 20 + (signedMaximum - value) / signedRange * 60
+      : showChartDetails ? 88 - value / scaleMaximum * 76 : 72 - value / maximum * 44);
+  const fillBaseline = alignZeroBaseline && hasNegative ? 88 : hasNegative ? 20 + signedMaximum / signedRange * 60 : showChartDetails ? 88 : 98;
   const xs = ys.map((_, index) => (index + 0.5) * 300 / ys.length);
   const monthlyMarkers: { date: string; x: number; y: number; visible: boolean }[] = [];
   const dates = data.points.map(point => /^\d{4}-\d{2}(?:-\d{2})?$/.test(point.month) ? Date.parse(`${point.month.length === 7 ? `${point.month}-01` : point.month}T00:00:00Z`) : NaN);
@@ -160,7 +167,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       }
       const t = (low + high) / 2;
       const curveY = t * t * (3 - 2 * t);
-      const visible = flatMissingPoints || !allowMissingPoints || (date === dates[right]
+      const visible = monthStartMarkersOnly || flatMissingPoints || !allowMissingPoints || (date === dates[right]
         ? data.points[right].count !== null
         : data.points[left].count !== null && data.points[right].count !== null);
       monthlyMarkers.push({ date: month.toISOString().slice(0, 10), x: xs[left] + (xs[right] - xs[left]) * fraction, y: ys[left] + (ys[right] - ys[left]) * curveY, visible });
@@ -199,11 +206,11 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       {segments.map((segment, index) => <Path key={`fill-${index}`} d={`${segment.line} L ${segment.to} ${fillBaseline} L ${segment.from} ${fillBaseline} Z`} fill={`url(#${id})`} />)}
       {segments.map((segment, index) => <Path key={`line-${index}`} d={segment.line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />)}
     </Svg>
-    {ys.map((y, index) => allowMissingPoints && !flatMissingPoints && data.points[index].count === null ? null : <View testID="trend-point"  key={index} style={[styles.point,
+    {!monthStartMarkersOnly ? ys.map((y, index) => allowMissingPoints && !flatMissingPoints && data.points[index].count === null ? null : <View testID="trend-point"  key={index} style={[styles.point,
     data.points[index].month === selectedPointMonth && styles.selectedPoint,
     index !== selectedPointIndex && index !== activeHoveredIndex && styles.hiddenPoint,
-    { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }, { pointerEvents: "none" }]} />)}
-    {monthlyMarkers.filter(marker => marker.visible).map(marker => <View key={marker.date} testID="trend-month-marker" accessibilityLabel={marker.date}  style={[styles.point, { left: `${marker.x / 3}%`, top: `${marker.y}%`, borderColor: color }, { pointerEvents: "none" }]} />)}
+    { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }, { pointerEvents: "none" }]} />) : null}
+    {monthlyMarkers.filter(marker => monthStartMarkersOnly || marker.visible).map(marker => <View key={marker.date} testID="trend-month-marker" accessibilityLabel={marker.date}  style={[styles.point, { left: `${marker.x / 3}%`, top: `${marker.y}%`, borderColor: color }, { pointerEvents: "none" }]} />)}
     {onSelectPoint && data.points.length ? <Pressable
       preserveLayout
       testID="trend-point-selector"
@@ -269,7 +276,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     </View>
   </>;
   return <View style={[styles.trend, stacked && styles.stackedTrend]}>
-    <View style={[styles.trendHeader, compact && styles.trendHeaderCompact]}>
+    <View style={[styles.trendHeader, compact && styles.trendHeaderCompact, headerMinHeight !== undefined && { minHeight: headerMinHeight }]}>
       <View style={styles.headingCopy}><Icon source={icon} size={18} color={color} /><Text style={styles.trendTitle}>{title}</Text>{titleSuffix}</View>
       {headerControl}
     </View>

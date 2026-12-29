@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
-const {buildMeetingTrends:build,buildMeetingStatusLeadGroups,periodGrowth,buildMonthlyTrend,getMonthlyTrendRange,buildWeeklyTrend,getWeeklyTrendRange}=require('../../meetingTrends.ts');
+const {buildMeetingTrends:build,buildMeetingStatusLeadGroups,periodGrowth,buildMonthlyTrend,getMonthlyTrendRange,buildWeeklyTrend,getWeeklyTrendRange,formatWeeklyTrendLabel}=require('../../meetingTrends.ts');
 const now=new Date(2026,11,1,12);
 const lead=(id,extra={})=>({leadId:id,leadCode:'L'+id,assignedUserId:7,assignedEmployeeCode:'SM7',leadStatus:'WORK_IN_PROGRESS',...extra});
 const meeting=(code,id,date='2026-11-15',extra={})=>({meetingCode:code,leadId:id,leadCode:'L'+id,employeeCode:'SM7',meetingDate:date,verificationStatus:'VERIFIED',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED',...extra});
@@ -92,6 +92,10 @@ test('weekly trends use the last 52 Monday-based weeks and label the week within
  assert.equal(trend.points[51].count,1);
  assert.equal(trend.growth,null);
  assert.ok(buildWeeklyTrend([],false,weekNow).points.every(point=>point.count===null));
+});
+test('weekly trend display labels use the same month-week ordinal as SM-TL',()=>{
+ assert.equal(formatWeeklyTrendLabel('2026-01-12'),'Jan 3rd week');
+ assert.equal(formatWeeklyTrendLabel('2026-02-23'),'Feb 4th week');
 });
 
 test('client conversions reuse the existing stable conversion history instead of assignment dates',()=>{

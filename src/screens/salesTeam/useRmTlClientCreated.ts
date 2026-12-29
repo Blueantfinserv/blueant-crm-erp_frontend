@@ -5,6 +5,7 @@ import { SecureStorageService } from '../../services/SecureStorageService';
 import { rmTeamMemberFilter } from './rmTeamTotals';
 import { teamCalendarDate } from './taskSelectors';
 import { calendarYearTrend } from './annualTrend';
+import { clientCreationTargets } from '../dashboard/clientCreationTargets';
 
 const validCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -66,5 +67,11 @@ export function useRmTlClientCreated(userId: string | number, members: readonly 
   }, [identity, refresh, rosterLoading, rosterError]);
   const current = !rosterLoading && !rosterError && state.identity === identity ? state : undefined;
   const error = rosterError ?? current?.error ?? null;
-  return { ...selectRmTlClientCreated(current?.data, today), analytics: current?.data, error, retry: () => setRefresh(value => value + 1) };
+  const memberCount = rosterLoading || rosterError ? null
+    : selectedId === undefined ? members.length : members.some(member => member.employeeId === selectedId) ? 1 : null;
+  const targets = clientCreationTargets(Number(today.slice(8, 10)), memberCount);
+  const selected = selectRmTlClientCreated(current?.data, today);
+  return { ...selected, metrics: selected.metrics.map((metric, index) => ({
+    ...metric, target: [targets.thisWeek, targets.thisMonth, targets.lastMonth][index],
+  })), analytics: current?.data, error, retry: () => setRefresh(value => value + 1) };
 }

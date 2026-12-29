@@ -36,6 +36,41 @@ test('annual weekly charts mark the first calendar day of all twelve months',()=
  assert.ok(Math.abs(firstX-((0.5+3/7)/52*100))<0.00001);
  assert.ok(all.filter(node=>node.props?.testID==='trend-point').every(node=>style(node).opacity===0));
 });
+test('month-start-only mode shows twelve monthly dots and hides individual weekly dots without changing source points',()=>{
+ const start=Date.UTC(2026,0,1);
+ const points=Array.from({length:53},(_,index)=>({
+  month:new Date(start+index*7*86400000).toISOString().slice(0,10),
+  label:`Week ${index+1}`,
+  count:index%9===0?null:index,
+ }));
+ const originalCounts=points.map(point=>point.count);
+ const all=nodes(exported.Trend({
+  title:'Meetings',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,
+  showChartDetails:true,allowMissingPoints:true,flatMissingPoints:false,monthStartMarkersOnly:true,
+ }));
+ const dots=all.filter(node=>node.props?.testID==='trend-month-marker');
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,0);
+ assert.deepEqual(dots.map(node=>node.props.accessibilityLabel),Array.from({length:12},(_,index)=>`2026-${String(index+1).padStart(2,'0')}-01`));
+ assert.deepEqual(points.map(point=>point.count),originalCounts);
+});
+
+test('flat missing data gaps connect visually while source values remain null',()=>{
+ const points=[
+  {month:'2026-01-01',label:'Week 1',count:null},
+  {month:'2026-01-05',label:'Week 2',count:100},
+  {month:'2026-01-12',label:'Week 3',count:null},
+  {month:'2026-01-19',label:'Week 4',count:200},
+  {month:'2026-01-26',label:'Week 5',count:null},
+ ];
+ const all=nodes(exported.Trend({
+  title:'SIP Trend',icon:'chart-line',color:'#8754F7',data:{points,growth:null},compact:false,
+  showChartDetails:true,allowMissingPoints:true,flatMissingPoints:true,monthStartMarkersOnly:true,
+ }));
+ const lines=all.filter(node=>node.type==='Path'&&node.props.stroke==='#8754F7');
+ assert.equal(lines.length,1);
+ assert.ok(lines[0].props.d.includes('C'));
+ assert.deepEqual(points.map(point=>point.count),[null,100,null,200,null]);
+});
 
 test('short phone plots use three spaced Y-axis labels while desktop retains five',()=>{
  const props={title:'Meetings',icon:'calendar',color:'#14852A',data:trend,compact:false,showChartDetails:true,onSelectPoint(){}};
@@ -46,6 +81,12 @@ test('short phone plots use three spaced Y-axis labels while desktop retains fiv
   const positions=labels.map(node=>parseFloat(style(node).top)*(chartHeight-24)/100);
   for(let index=1;index<positions.length;index++)assert.ok(positions[index]-positions[index-1]>=11);
  }
+});
+
+test('trend cards can reserve a shared header height to align chart baselines',()=>{
+ const all=nodes(exported.Trend({...{title:'Trend',icon:'calendar',color:'#14852A',data:trend,compact:false},headerMinHeight:32}));
+ const header=all.find(node=>style(node).minHeight===32);
+ assert.ok(header);
 });
 
 test('status and trends remain readable across phone, tablet, laptop and desktop structure',()=>{
@@ -233,6 +274,16 @@ test('negative business trends keep deduction points and their zero baseline ins
  assert.equal(points.length,2);
  assert.ok(points.every(node=>parseFloat(style(node).top)>=0&&parseFloat(style(node).top)<=100));
  assert.ok(all.filter(node=>node.type==='Path').every(node=>!String(node.props.d).match(/undefined|NaN/)));
+});
+
+test('RM-TL signed trends keep zero aligned at the common chart baseline',()=>{
+ const points=[100,-50,0].map((count,index)=>({month:`2026-0${index+1}-01`,label:`Week ${index+1}`,count}));
+ const all=nodes(exported.Trend({
+  title:'Business Generated Trend',icon:'briefcase-outline',color:'#F97316',data:{points,growth:null},
+  compact:false,showChartDetails:true,alignZeroBaseline:true,
+ }));
+ const markers=all.filter(node=>node.props?.testID==='trend-point');
+ assert.deepEqual(markers.map(marker=>style(marker).top),['12%','94%','88%']);
 });
 
 test('compact analytics keeps the SM status chart and buttons responsive at mobile and desktop widths',()=>{

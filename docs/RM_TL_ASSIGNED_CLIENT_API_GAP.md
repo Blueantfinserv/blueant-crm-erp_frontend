@@ -60,9 +60,15 @@ Client Contact Coverage requests only the selected Jan–Feb through Nov–Dec
 period from the same summary endpoint. It reads total meetings from the
 period's `clientMeetingMonthlyTrend`, overall met/not-met counts from
 `contactRecency`, and unique physical/phone clients from mode-filtered
-`contactRecency.clientsMet` (`PHYSICAL` and `PHONE`). Loaded periods are cached
-by session, team selection and date; selecting another period loads that period
-on demand.
+`contactRecency.clientsMet` (`PHYSICAL` and `PHONE`). Met/not-met and
+mode-specific counts are displayed only when each response's `contactRecency`
+echoes a range contained within the requested `fromDate`/`toDate`. The current
+two-month period may use counts from its date-filtered request when the backend
+omits the range echo. For older periods, missing or mismatched range metadata
+keeps those counts unavailable rather than repeating current/all-year values;
+the period's total meeting count can still be displayed from the monthly
+trend. Loaded periods are cached by session, team selection and date; selecting
+another period loads that period on demand.
 
 ## Lists
 

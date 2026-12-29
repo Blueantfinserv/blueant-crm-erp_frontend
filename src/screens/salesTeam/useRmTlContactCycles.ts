@@ -30,6 +30,9 @@ const requiredCount = (value: number | undefined, label: string) => {
   if (!Number.isSafeInteger(value) || value! < 0) throw new Error(`${label} is unavailable in the dashboard response.`);
   return value!;
 };
+const hasPeriodCounts = (cycle: ContactCycle) =>
+  cycle.unique !== null && cycle.notMet !== null && cycle.physicalUnique != null && cycle.phoneUnique != null;
+const periodCountsUnavailable = 'Contact coverage counts are unavailable for the selected date range.';
 
 function makeSnapshot(identity: string, activePeriod: number): CycleSnapshot {
   return {
@@ -43,7 +46,7 @@ function makeSnapshot(identity: string, activePeriod: number): CycleSnapshot {
   };
 }
 
-function loadCycle(identity: string, periodIndex: number, filter: RmTlDashboardSummaryFilter, year: number, fromDate: string, toDate: string) {
+function loadCycle(identity: string, periodIndex: number, filter: RmTlDashboardSummaryFilter, year: number, fromDate: string, toDate: string, currentPeriod: boolean) {
   const key = `${identity}:${periodIndex}`;
   const cached = cache.get(key);
   if (cached) return Promise.resolve(cached);
@@ -61,10 +64,19 @@ function loadCycle(identity: string, periodIndex: number, filter: RmTlDashboardS
     if (controller.signal.aborted) throw new Error('Client contact coverage request cancelled.');
     const metrics = all.data?.combinedTeamClientMetrics;
     const recency = metrics?.contactRecency;
+    const physicalRecency = physical.data?.combinedTeamClientMetrics?.contactRecency;
+    const phoneRecency = phone.data?.combinedTeamClientMetrics?.contactRecency;
     const trend = metrics?.clientMeetingMonthlyTrend;
     if (!Array.isArray(trend)) throw new Error('Client meeting trend is missing from the dashboard response.');
     const firstMonth = `${year}-${String(periodIndex * 2 + 1).padStart(2, '0')}`;
     const lastMonth = `${year}-${String(periodIndex * 2 + 2).padStart(2, '0')}`;
+    const isRequestedRange = (value: typeof recency) => {
+      if (!value?.fromDate && !value?.toDate) return currentPeriod;
+      return !!value?.fromDate && !!value.toDate
+        && value.fromDate >= fromDate && value.fromDate <= toDate
+        && value.toDate >= fromDate && value.toDate <= toDate
+        && value.fromDate <= value.toDate;
+    };
     const total = trend.reduce((sum, point) => {
       if (!point.month || point.month < firstMonth || point.month > lastMonth) return sum;
       return sum + requiredCount(point.count, 'Total client meetings');
@@ -72,10 +84,10 @@ function loadCycle(identity: string, periodIndex: number, filter: RmTlDashboardS
     const cycle: ContactCycle = {
       label: contactCycleLabels[periodIndex],
       total,
-      unique: requiredCount(recency?.clientsMet, 'Unique clients met'),
-      notMet: requiredCount(recency?.clientsNotMet, 'Clients not met'),
-      physicalUnique: requiredCount(physical.data?.combinedTeamClientMetrics?.contactRecency?.clientsMet, 'Unique physical meetings'),
-      phoneUnique: requiredCount(phone.data?.combinedTeamClientMetrics?.contactRecency?.clientsMet, 'Unique phone calls'),
+      unique: isRequestedRange(recency) ? requiredCount(recency?.clientsMet, 'Unique clients met') : null,
+      notMet: isRequestedRange(recency) ? requiredCount(recency?.clientsNotMet, 'Clients not met') : null,
+      physicalUnique: isRequestedRange(physicalRecency) ? requiredCount(physicalRecency?.clientsMet, 'Unique physical meetings') : null,
+      phoneUnique: isRequestedRange(phoneRecency) ? requiredCount(phoneRecency?.clientsMet, 'Unique phone calls') : null,
     };
     cache.set(key, cycle);
     return cycle;
@@ -120,7 +132,11 @@ export function useRmTlContactCycles(
     });
     if (cached) {
       setState(current => current.identity === identity
-        ? { ...current, cycles: current.cycles.map((cycle, index) => index === periodIndex ? cached : cycle) }
+        ? {
+            ...current,
+            cycles: current.cycles.map((cycle, index) => index === periodIndex ? cached : cycle),
+            error: hasPeriodCounts(cached) ? null : periodCountsUnavailable,
+          }
         : current);
       return;
     }
@@ -134,9 +150,14 @@ export function useRmTlContactCycles(
         : current);
       return;
     }
-    void loadCycle(identity, periodIndex, filter, rangeYear, fromDate, toDate).then(cycle => {
+    const currentPeriod = periodIndex === Math.floor((Number(today.slice(5, 7)) - 1) / 2);
+    void loadCycle(identity, periodIndex, filter, rangeYear, fromDate, toDate, currentPeriod).then(cycle => {
       setState(current => current.identity === identity
-        ? { ...current, cycles: current.cycles.map((item, index) => index === periodIndex ? cycle : item), error: null }
+        ? {
+            ...current,
+            cycles: current.cycles.map((item, index) => index === periodIndex ? cycle : item),
+            error: hasPeriodCounts(cycle) ? null : periodCountsUnavailable,
+          }
         : current);
     }).catch(error => {
       setState(current => current.identity === identity && current.activePeriod === periodIndex

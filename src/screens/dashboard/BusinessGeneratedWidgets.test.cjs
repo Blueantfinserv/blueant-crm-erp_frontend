@@ -89,6 +89,13 @@ test('business summary keeps its outer card geometry and presents net totals wit
   ]);
 });
 
+test('compact RM-TL business summary uses one third of the column without changing the default', () => {
+  const compact = exported.BusinessGeneratedSummary({model,role:'RELATIONSHIP_MANAGER',showYearToDate:false,compact:true});
+  const standard = exported.BusinessGeneratedSummary({model,role:'RELATIONSHIP_MANAGER',showYearToDate:false});
+  assert.equal(style(compact).height,(228-8)/3);
+  assert.equal(style(standard).height,112);
+});
+
 test('business summary can display API totals without implying a SIP or lumpsum breakdown', () => {
   const all = nodes(exported.BusinessGeneratedSummary({
     model,

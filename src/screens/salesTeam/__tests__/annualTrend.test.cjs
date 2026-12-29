@@ -29,6 +29,35 @@ function harness(width=390){
  return{effects,render:(data,amount=false,unavailableMessage,options={})=>{cursor=0;return AnnualHoverTrend({title:amount?'Business Generated Trend':'Client Created Trend',icon:'calendar',color:'#123',data,amount,unavailableMessage,...options})}};
 }
 const chart=tree=>Array.isArray(tree.props.children)?tree.props.children.find(child=>child?.type==='Trend'):tree.props.children;
+
+test('weekly charts retain their height and show exact week dates and values on hover or tap',()=>{
+ const {calendarYearWeeks}=loadTs('src/screens/salesTeam/rmTlWeeklyTrends.ts');
+ const data={growth:null,points:calendarYearWeeks(2026).map(week=>({month:week.startDate,...week,count:125}))};
+ for(const width of [390,1440]){
+  const h=harness(width);let trend=chart(h.render(data,true,undefined,{weekly:true,flatMissingPoints:false}));
+  assert.equal(trend.props.pointUnit,'week');assert.equal(trend.props.chartHeight,width<768?100:96);
+  assert.equal(trend.props.monthStartMarkersOnly,true);
+  assert.equal(trend.props.headerMinHeight,32);
+  assert.equal(trend.props.alignZeroBaseline,true);
+  trend.props.onHoverPoint(data.points[0]);trend=chart(h.render(data,true,undefined,{weekly:true}));
+  assert.equal(trend.props.flatMissingPoints,true);
+  assert.equal(trend.props.tooltip.title,'Jan 1st week');assert.equal(trend.props.tooltip.dateRange,'01 Jan 2026 - 04 Jan 2026');
+  assert.equal(trend.props.tooltip.value,'\u20B9125');
+  trend.props.onHoverPoint(null);trend.props.onSelectPoint(data.points.at(-1));
+  trend=chart(h.render(data,true,undefined,{weekly:true}));
+  assert.equal(trend.props.tooltip.title,'Dec 5th week');assert.equal(trend.props.tooltip.dateRange,'28 Dec 2026 - 31 Dec 2026');
+ }
+});
+test('weekly amount charts connect missing-value gaps visually without changing or relabeling source points',()=>{
+ const {calendarYearWeeks}=loadTs('src/screens/salesTeam/rmTlWeeklyTrends.ts');
+ const points=calendarYearWeeks(2026).map((week,index)=>({month:week.startDate,...week,count:index===45?125:null}));
+ const data={growth:null,points};
+ const h=harness(1440),trend=chart(h.render(data,true,undefined,{weekly:true}));
+ assert.equal(trend.props.flatMissingPoints,true);
+ assert.ok(points.every((point,index)=>index===45?point.count===125:point.count===null));
+ trend.props.onHoverPoint(points[0]);
+ assert.equal(chart(h.render(data,true,undefined,{weekly:true})).props.tooltip.value,'Unavailable');
+});
 test('annual charts hide static numbers and show exact values on hover or mobile tap',()=>{
  const h=harness(),data=calendarYearTrend([{month:'2026-12',amount:11500000}],2026,'amount');
  let trend=chart(h.render(data,true));assert.equal(trend.props.tooltip,null);assert.equal(trend.props.showValues,false);assert.equal(trend.props.pointUnit,'month');
@@ -57,7 +86,7 @@ test('annual amount trends can leave gaps for incomplete months and show a warni
  const trend=chart(h.render(calendarYearTrend([{month:'2026-01',amount:125}],2026,'amount'),true,undefined,{flatMissingPoints:false,warningMessage:warning}));
  assert.equal(trend.props.allowMissingPoints,true);
  assert.equal(trend.props.flatMissingPoints,false);
- assert.equal(trend.props.emptyMessage,undefined);
+ assert.equal(trend.props.emptyMessage,'Amounts are unavailable in the analytics response.');
  assert.equal(chart(h.render(calendarYearTrend(undefined,2026,'amount'),true,undefined,{flatMissingPoints:false,loading:true})).props.emptyMessage,'Loading trend...');
 });
 
@@ -70,7 +99,7 @@ test('annual cards use SM-TL detailed yearly chart styling at desktop and phone 
   assert.equal(trend.props.flatMissingPoints,true);assert.equal(trend.props.showYAxisValues,false);
   assert.equal(trend.props.chartHeight,height);
   assert.ok(tree.props.style.some(style=>style.borderColor==='#DCE5FF'&&style.borderRadius===17));
-  assert.ok(trend.props.titleSuffix.props.children.includes('01 Jan 2026 to 31 Dec 2026'));
+  assert.equal(trend.props.titleSuffix.props.children,'Jan-Dec');
   trend.props.onHoverPoint(data.points[11]);
   assert.equal(chart(h.render(data)).props.tooltip.dateRange,'01 Dec - 31 Dec, 2026');
  }

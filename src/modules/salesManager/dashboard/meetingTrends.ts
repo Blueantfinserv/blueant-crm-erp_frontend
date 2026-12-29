@@ -6,7 +6,7 @@ import { isHiddenCompletedLead, isRemovedLead } from '../tasks/taskMeetingSelect
 
 type AnalyticsMeeting = MeetingResponse & { assignedEmployeeCode?: string };
 
-export type TrendPoint = { month: string; label: string; count: number | null };
+export type TrendPoint = { month: string; label: string; count: number | null; startDate?: string; endDate?: string };
 export type TrendSeries = { points: TrendPoint[]; growth: number | null };
 export type MonthlyPoint = TrendPoint;
 export type MonthlyTrend = TrendSeries;
@@ -90,6 +90,13 @@ const weekLabel = (start: Date) => {
   const weekOfMonth = Math.ceil(representative.getDate() / 7);
   return `${representative.toLocaleString('en-US', { month: 'short' })} ${ordinal(weekOfMonth)} week`;
 };
+
+export function formatWeeklyTrendLabel(startDate: string): string {
+  const key = calendarDate(startDate);
+  if (!key) return startDate;
+  const [year, month, day] = key.split('-').map(Number);
+  return weekLabel(new Date(year, month - 1, day, 12));
+}
 
 export function buildWeeklyTrend(dates: readonly (string | undefined)[], ready: boolean, now = new Date()): TrendSeries {
   const today = dateKey(now);

@@ -14,6 +14,15 @@ function harness() {
   return { ...module, effects, calls, render: (id, loading = false, error = null) => { cursor = 0; return module.useRmTlClientCreated(86, members, id, loading, error); } };
 }
 const data = () => ({ scope: { calendarYear: 2026, anchorDate: '2026-12-28' }, convertedLeads: { thisWeek: 0, thisMonth: 2, lastMonth: 1 }, clientTrendMonthly: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, distinctConvertedLeads: index === 11 ? 2 : 0, isFuture: false })) });
+
+test('RM-TL targets combine RM and SC and follow the selected member', () => {
+ const h = harness();
+ assert.deepEqual(h.render().metrics.map(metric => metric.target), [4,4,4]);
+ for (const id of [1,2]) assert.deepEqual(h.render(id).metrics.map(metric => metric.target), [2,2,2]);
+ for (const result of [h.render(undefined,true), h.render(undefined,false,'Roster unavailable'), h.render(999)]) {
+  assert.ok(result.metrics.every(metric => metric.target === undefined));
+ }
+});
 test('one analytics request supplies period counts and the full-year client trend', async () => {
   const h = harness(); h.render(); const stop = h.effects[0]();
   assert.deepEqual(h.calls[0].filter, { year: 2026, anchorDate: '2026-12-28', rmEmployeeIds: [1], scEmployeeIds: [2] });

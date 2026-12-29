@@ -246,6 +246,37 @@ test('RM SC layout matches side card sizes and gives the graph twice their width
   assert.ok(collectNodes(side).some(node => node.type === 'Text' && node.props.children === 4));
 });
 
+test('RM-TL keeps three columns and fits three summary cards inside the previous height', () => {
+  viewportWidth = 1440;
+  const flatten = node => Object.assign({}, ...node.props.style.filter(Boolean));
+  const tree = components.LeadMeetingPerformanceSection({
+    rmTlLayout: true, businessGeneratedLayout: true, contactCycles: [],
+    clientMetrics: [{label:'This Week',value:1,target:2}], meetingMetrics: [], meetingCounts: [],
+    businessSummary: {type:'BusinessSummary',props:{height:(228-8)/3}},
+    clientMeetingTrends: {status:{once:5,notMet:10},clients:{},meetings:{}},
+  });
+  const nodes = collectNodes(tree);
+  assert.equal(nodes.some(node => node.type === 'MeetingStatusTrendsSection'), false);
+  const heading = nodes.find(node => node.type === 'Text' && node.props.children === 'Week Meeting Bifurcation');
+  assert.ok(heading);
+  const content = nodes.find(node => node.type === 'View' && Array.isArray(node.props.style)
+    && flatten(node).height === 228 && flatten(node).flexDirection === 'row');
+  assert.ok(content);
+  const [left, chart, right] = content.props.children;
+  assert.equal(flatten(left).flex, 1);
+  assert.equal(flatten(chart).flex, 2);
+  assert.equal(flatten(right).flex, 1);
+  const cards = left.props.children.filter(Boolean);
+  assert.equal(cards.length, 3);
+  assert.equal(cards[0].type, 'BusinessSummary');
+  assert.ok(collectNodes(cards[1]).some(node => node.props.children === 'Meeting Conducted'));
+  assert.ok(collectNodes(cards[2]).some(node => node.props.children === 'Client Created'));
+  assert.equal(cards[0].props.height, flatten(cards[1]).height);
+  assert.equal(flatten(cards[1]).height, flatten(cards[2]).height);
+  assert.equal(cards[0].props.height + flatten(cards[1]).height + flatten(cards[2]).height + flatten(left).gap * 2, 228);
+  assert.equal(collectNodes(right).some(node => node.props.children === 'Client Created'), false);
+});
+
 test('meeting chart uses twenty-count intervals through at least 100', () => {
   const nodes = collectNodes(createTree(() => {}, [21, 11, 15, 11, 3, 1, 1, 0, 0, 0]));
   const labels = nodes

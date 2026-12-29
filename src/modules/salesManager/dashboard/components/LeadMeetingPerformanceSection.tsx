@@ -53,6 +53,8 @@ type Props = {
   businessGeneratedLayout?: boolean;
   businessSummary?: ReactNode;
   clientMetricTitle?: string;
+  rmTlLayout?: boolean;
+  weekMeetingBifurcation?: ReactNode;
   showOtherMeetings?: boolean;
   otherMeetingCount?: number | null;
   otherMeetingError?: string | null;
@@ -194,6 +196,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   businessGeneratedLayout = false,
   businessSummary,
   clientMetricTitle,
+  rmTlLayout = false,
+  weekMeetingBifurcation,
   showOtherMeetings = false,
   otherMeetingCount = null,
   otherMeetingError,
@@ -222,8 +226,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         <Icon source="chart-bar" size={23} color={palette.primary} />
         <Text accessibilityRole="header" style={styles.sectionTitle}>{businessGeneratedLayout ? 'Lead & Meeting Performance' : 'Sales Scorecard'}</Text>
       </View> : null}
-      <View style={[styles.content, chartOnly && styles.chartOnlyContent, !chartOnly && isDesktop && styles.desktopContent]}>
-        {!chartOnly ? <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && styles.tabletMetricCards]}>
+      <View style={[styles.content, chartOnly && styles.chartOnlyContent, !chartOnly && isDesktop && styles.desktopContent, !chartOnly && isDesktop && rmTlLayout && styles.rmTlContent]}>
+        {!chartOnly ? <View style={[styles.metricCards, isDesktop && styles.desktopMetricCards, isDesktop && clientMeetingTrends && { flex: 1, flexBasis: 80 / 3 }, isTablet && !rmTlLayout && styles.tabletMetricCards, rmTlLayout && styles.rmTlMetricCards]}>
           {businessSummary ?? <MetricCard
             title={businessGeneratedLayout ? 'Business Generated' : 'Client Created'}
             icon={businessGeneratedLayout ? 'briefcase-outline' : 'account-plus-outline'}
@@ -236,15 +240,17 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           />}
           <MetricCard
             title="Meeting Conducted"
-            height={clientMeetingTrends ? 112 : undefined}
+            height={rmTlLayout ? (228 - 8) / 3 : clientMeetingTrends ? 112 : undefined}
             icon="calendar-check-outline"
             accent={palette.success}
             background="#F1FAF3"
             metrics={showOtherMeetings ? [...meetingMetrics, { label: 'Other', value: otherMeetingCount ?? '—', period: 'today', disabled: otherMeetingCount === null || !onOpenOtherMeetings, onPress: onOpenOtherMeetings }] : meetingMetrics}
-            compact={isMobile}
+            compact={isMobile || rmTlLayout}
             error={otherMeetingError}
             onSelect={(period) => onOpenList?.('meeting-done-list', { period })}
           />
+          {rmTlLayout ? <MetricCard title={clientMetricTitle ?? 'Client Created'} icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
+            height={(228 - 8) / 3} metrics={clientMetrics} compact error={clientError} /> : null}
         </View> : null}
         <View style={[styles.chartColumn, chartOnly && styles.chartOnlyChartColumn, !chartOnly && isDesktop && styles.desktopChartColumn, !chartOnly && isDesktop && clientMeetingTrends && { flex: 2 }]}>
           <View style={styles.chartHeader}>
@@ -361,9 +367,12 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
           </View>}
         </View>
         {clientMeetingTrends && !chartOnly ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
-          <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />
-          <MetricCard title={clientMetricTitle ?? 'Client Created'} icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
-            height={112} metrics={clientMetrics} compact={isMobile} error={clientError} />
+          {rmTlLayout ? <Surface preserveLayout style={styles.weekBifurcationCard}>
+            <Text accessibilityRole="header" style={styles.metricTitle}>Week Meeting Bifurcation</Text>
+            {weekMeetingBifurcation}
+          </Surface> : <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />}
+          {!rmTlLayout ? <MetricCard title={clientMetricTitle ?? 'Client Created'} icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
+            height={112} metrics={clientMetrics} compact={isMobile} error={clientError} /> : null}
         </View> : null}
       </View>
     </View>
@@ -371,6 +380,10 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
 });
 
 const styles = StyleSheet.create({
+  // Three equal cards plus two 4px gaps fit the previous 228px column.
+  rmTlContent: { height: 228 },
+  rmTlMetricCards: { gap: 4, justifyContent: 'flex-start' },
+  weekBifurcationCard: { height: 228, padding: 10, borderWidth: 1, borderLeftWidth: 4, borderColor: '#DCE7FA', borderLeftColor: palette.primary, borderRadius: theme.radius.md, backgroundColor: '#F1F6FF' },
   section: {
     width: '100%',
     padding: theme.spacing.sm,

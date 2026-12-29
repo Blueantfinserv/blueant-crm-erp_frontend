@@ -1,5 +1,6 @@
 import { AnnualHoverTrend } from './salesTeam/AnnualHoverTrend';
-import { rmTlBusinessTrend, rmTlSipTrend } from './salesTeam/rmTlBusinessTrends';
+import { WeekMeetingBifurcation } from './salesTeam/WeekMeetingBifurcation';
+import { useRmTlWeeklyTrends } from './salesTeam/useRmTlWeeklyTrends';
 import { platformShadow } from '../theme/shadow';
 import { palette, fontTokens } from '../theme/designTokens';
 import { FilterActiveOutline } from '../components/FilterActiveOutline';
@@ -36,7 +37,6 @@ import { useRmTeamTotals } from './salesTeam/useRmTeamTotals';
 import { useRmTeamBusinessGenerated } from './salesTeam/useRmTeamBusinessGenerated';
 import { useRmTlClientCreated } from './salesTeam/useRmTlClientCreated';
 import { rmTlAnalyticsBusiness } from './salesTeam/rmTlAnalyticsBusiness';
-import { rmTlMeetingTrend } from './salesTeam/rmTlMeetingTrend';
 import { TodayOverviewSection } from '../modules/salesManager/dashboard/components/TodayOverviewSection';
 import type { TodayOverviewCard } from '../modules/salesManager/dashboard/types/dashboard';
 import { useMappedRmTeam } from './salesTeam/useMappedRmTeam';
@@ -100,7 +100,7 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
   const contactCoverage = useRmTlContactCycles(user.id, team.members, employeeId, true, team.loading, team.error);
   const clientCreated = useRmTlClientCreated(user.id, team.members, employeeId, team.loading, team.error);
   const businessSummary = rmTlAnalyticsBusiness(clientCreated.analytics, clientCreated.error);
-  const meetingTrend = rmTlMeetingTrend(clientCreated.analytics, teamCalendarDate(), clientCreated.error);
+  const weeklyTrends = useRmTlWeeklyTrends(user.id, team.members, employeeId, team.loading, team.error);
   const businessTotals = useRmTeamBusinessGenerated(user.id, team.members, employeeId, true, team.loading, team.error);
   const summaryCards = rmTlSummaryCards.map(card => {
     const metric = card.id === 'total-clients' ? totals.clients
@@ -114,7 +114,6 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
   const totalsError = totals.clients.error ?? totals.prospects.error ?? totals.notMet8w.error ?? totals.notMet12w.error ?? totals.otherClients.error ?? totals.metLastWeek.error;
   const meetingError = totals.meetings.today.error ?? totals.meetings.thisWeek.error ?? totals.meetings.thisMonth.error;
   const [greeting, setGreeting] = useState(() => dashboardGreeting(new Date()));
-  const trendYear = Number(teamCalendarDate().slice(0, 4));
   const annualSummary = totals.summary;
   const contactRecency = annualSummary?.combinedTeamClientMetrics?.contactRecency;
   const last2MonthsMet = validDashboardCount(contactRecency?.clientsMetLast2Months);
@@ -128,11 +127,9 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
       visitedNotMet: null,
       notMet: last2MonthsNotMet,
     },
-    clients: clientCreated.trend,
-    meetings: meetingTrend.trend,
+    clients: weeklyTrends.clients,
+    meetings: weeklyTrends.meetings,
   };
-  const businessTrend = rmTlBusinessTrend(clientCreated.analytics, trendYear, teamCalendarDate());
-  const sipTrend = rmTlSipTrend(clientCreated.analytics, trendYear, teamCalendarDate());
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const update = () => {
@@ -181,13 +178,15 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
         onSelectContactCyclePeriod={contactCoverage.loadPeriod}
         clientMetrics={clientMetrics}
         clientMetricTitle="Client Created"
+        rmTlLayout
+        weekMeetingBifurcation={<WeekMeetingBifurcation userId={user.id} members={team.members} selectedId={employeeId} loading={team.loading || totals.loading} error={team.error ?? totals.metLastWeek.error} expectedCount={totals.metLastWeek.value} weekStart={contactRecency?.lastWeekFromDate} weekEnd={contactRecency?.lastWeekToDate} />}
         clientError={clientCreated.error ?? clientCreated.countError}
         meetingMetrics={meetingMetrics}
         meetingCounts={Array<number | null>(10).fill(null)}
         totalMeetingCount={null}
         meetingEntityLabel="clients"
         businessGeneratedLayout
-        businessSummary={<BusinessGeneratedSummary model={businessSummary} role="RELATIONSHIP_MANAGER" targets={businessTotals.targets} showYearToDate={false} />}
+        businessSummary={<BusinessGeneratedSummary model={businessSummary} role="RELATIONSHIP_MANAGER" targets={businessTotals.targets} showYearToDate={false} compact />}
         showOtherMeetings
         otherMeetingCount={null}
         clientMeetingTrends={trends}
@@ -195,15 +194,15 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
       {!totalsError && meetingError ? <Pressable preserveLayout accessibilityRole="button" onPress={totals.retry}><Text style={styles.error}>{meetingError} Tap to retry.</Text></Pressable> : null}
       {clientCreated.error || clientCreated.countError || clientCreated.trendError ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{clientCreated.error ?? clientCreated.countError ?? clientCreated.trendError} Tap to retry.</Text></Pressable> : null}
       {!clientCreated.error && businessSummary.error ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{businessSummary.error} Tap to retry.</Text></Pressable> : null}
-      {!clientCreated.error && meetingTrend.error ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{meetingTrend.error} Tap to retry.</Text></Pressable> : null}
+      {weeklyTrends.error ? <Pressable preserveLayout accessibilityRole="button" onPress={weeklyTrends.retry}><Text style={styles.error}>{weeklyTrends.error} Tap to retry.</Text></Pressable> : null}
       {businessTotals.error ? <Pressable preserveLayout accessibilityRole="button" onPress={businessTotals.retry}><Text style={styles.error}>{businessTotals.error} Tap to retry.</Text></Pressable> : null}
       <MeetingStatusTrendsSection
         data={trends}
         individualTrendCards
-        clientTrend={<AnnualHoverTrend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={trends.clients} unavailableMessage={clientCreated.error ?? clientCreated.trendError} />}
-        sipTrend={<AnnualHoverTrend title="SIP Trend" icon="chart-line" color="#8754F7" data={sipTrend.trend} amount flatMissingPoints={false} loading={!clientCreated.analytics && !clientCreated.error} warningMessage={clientCreated.analytics ? sipTrend.incompleteMessage ?? undefined : undefined} unavailableMessage={clientCreated.error ?? undefined} />}
-        businessTrend={<AnnualHoverTrend title="Business Generated Trend" icon="briefcase-outline" color="#F97316" data={businessTrend.trend} amount flatMissingPoints={false} loading={!clientCreated.analytics && !clientCreated.error} warningMessage={clientCreated.analytics ? businessTrend.incompleteMessage ?? undefined : undefined} unavailableMessage={clientCreated.error ?? undefined} />}
-        meetingTrend={<AnnualHoverTrend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={trends.meetings} unavailableMessage={meetingTrend.error} />}
+        clientTrend={<AnnualHoverTrend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={trends.clients} weekly flatMissingPoints={false} loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.clients} unavailableMessage={weeklyTrends.error ?? undefined} />}
+        sipTrend={<AnnualHoverTrend title="SIP Trend" icon="chart-line" color="#8754F7" data={weeklyTrends.sip} weekly amount loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.sip} unavailableMessage={weeklyTrends.error ?? undefined} />}
+        businessTrend={<AnnualHoverTrend title="Business Generated Trend" icon="briefcase-outline" color="#F97316" data={weeklyTrends.business} weekly amount loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.business} unavailableMessage={weeklyTrends.error ?? undefined} />}
+        meetingTrend={<AnnualHoverTrend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={trends.meetings} weekly flatMissingPoints={false} loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.meetings} unavailableMessage={weeklyTrends.error ?? undefined} />}
         clientStatusLayout
         hideStatus
         extraTrendBottomPadding={10}

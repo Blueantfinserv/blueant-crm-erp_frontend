@@ -7,6 +7,9 @@ export type RmTlBusinessCategoryMetric = {
   itemCount?: number;
   missingAmountCount?: number;
   isComplete?: boolean;
+  amountsComplete?: boolean;
+  historicalCoverageStatus?: string;
+  dataStatus?: string;
 };
 export type RmTlBusinessPeriodCategories = {
   dataPeriodStarted?: boolean;
@@ -33,7 +36,11 @@ export type RmTlBusinessTrendMonthlyPoint = {
 };
 
 export type RmTlClientAnalytics = {
-  scope?: { calendarYear?: number; anchorDate?: string };
+  fromDate?: string;
+  toDate?: string;
+  granularity?: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  buckets?: RmTlAnalyticsBucket[];
+  scope?: { calendarYear?: number; anchorDate?: string; fromDate?: string; toDate?: string; granularity?: 'DAILY' | 'WEEKLY' | 'MONTHLY' };
   convertedLeads?: { thisWeek?: number | null; thisMonth?: number | null; lastMonth?: number | null };
   clientTrendMonthly?: Array<{ month?: string; distinctConvertedLeads?: number | null; isFuture?: boolean }>;
   businessGenerated?: { wtd?: RmTlBusinessPeriodCategories; ytd?: RmTlBusinessPeriodCategories };
@@ -46,6 +53,24 @@ export type RmTlClientAnalytics = {
     distinctCombinedMeetings?: number | null;
     isFuture?: boolean;
   }>;
+};
+
+export type RmTlAnalyticsBucket = {
+  bucketKey?: string;
+  label?: string;
+  startDate?: string;
+  endDate?: string;
+  clientCreated?: { count?: number | null; isComplete?: boolean; missingOwnershipCount?: number; dataStatus?: string };
+  convertedLeads?: { count?: number | null };
+  meetingsConducted?: { clientMeetingsConducted?: number | null; leadMeetingsConducted?: number | null; combinedMeetingsConducted?: number | null };
+  sipStart?: RmTlBusinessCategoryMetric;
+  sipStop?: RmTlBusinessCategoryMetric;
+  lumpsum?: RmTlBusinessCategoryMetric;
+  changeOfBroker?: RmTlBusinessCategoryMetric;
+  redeem?: RmTlBusinessCategoryMetric;
+  businessGeneratedTotal?: RmTlBusinessCategoryMetric;
+  isPartial?: boolean;
+  isFuture?: boolean;
 };
 
 export type RmTlClient360Response = {
@@ -92,6 +117,7 @@ export type ClientContactRecencyMetrics = {
   };
 };
 export type ClientPortfolioMetrics = {
+  completedClientMeetings?: number;
   contactRecency?: ClientContactRecencyMetrics;
   totalBusinessGenerated?: number;
   businessGeneratedThisWeek?: number;

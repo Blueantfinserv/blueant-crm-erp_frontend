@@ -22,6 +22,7 @@ export function BusinessGeneratedSummary({
   showBreakdown = true,
   showYearToDate = true,
   targets,
+  compact = false,
 }: {
   model: BusinessGeneratedSummaryModel;
   role: TargetRole;
@@ -29,6 +30,7 @@ export function BusinessGeneratedSummary({
   showBreakdown?: boolean;
   showYearToDate?: boolean;
   targets?: Partial<Record<BusinessPeriod, { sip: number | null; lumpsum: number | null }>>;
+  compact?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const [amountCellWidth, setAmountCellWidth] = useState(0);
@@ -40,22 +42,24 @@ export function BusinessGeneratedSummary({
     : period === 'WTD'
       ? (model.ready ? weekly : { sip: null, lumpsum: null })
       : businessTargets(role, period);
-  return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
-    <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color={palette.primary} size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
+  return <View style={[styles.summary, !compact && width >= 768 && width < 1024 && { flex: 1 }, compact && styles.compactSummary]}>
+    <View style={styles.heading}><View style={styles.identity}><View style={[styles.businessIcon, compact && styles.compactBusinessIcon]}><Icon source="briefcase-outline" color={palette.primary} size={compact ? 16 : 20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
-    <View style={styles.amounts}>
+    <View style={[styles.amounts, compact && { paddingTop: 0 }]}>
       {periods.map(item => <Pressable preserveLayout key={item.period}
-        style={({ pressed }) => [styles.amountCell, singlePeriod && styles.singleAmountCell, pressed && styles.amountCellPressed]}
+        style={({ pressed }) => [styles.amountCell, singlePeriod && styles.singleAmountCell, compact && styles.compactAmountCell, pressed && styles.amountCellPressed]}
         onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
         disabled={!model.ready || (!showBreakdown && !onOpen)} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
         accessibilityLabel={`${item.label} ${showBreakdown ? 'net business' : 'business generated'}, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}.${showBreakdown ? ` SIP ${targetMoney(targetFor(item.period).sip)}. Lumpsum ${targetMoney(targetFor(item.period).lumpsum)}.` : ''}${showBreakdown || onOpen ? ' Open transactions.' : ''}`}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.periodLabel}>{item.label}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
+        <View style={[styles.periodAmount, compact && styles.horizontalPeriodAmount]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.periodLabel, compact && styles.compactPeriodLabel]}>{item.label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, compact && styles.compactAmount, compact && styles.horizontalAmount, {
           // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
           // width per bold glyph, including Indian grouping commas and decimals.
-          fontSize: Math.min(singlePeriod ? 24 : 18, (amountCellWidth ? amountCellWidth - 8 : 90)
+          fontSize: Math.min(compact ? 18 : singlePeriod ? 21 : 16, (amountCellWidth ? Math.max(24, amountCellWidth - (compact ? 110 : 8)) : 90)
             / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
         }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
+        </View>
         {showBreakdown ? <View style={styles.targetBreakdown}>
           <View style={styles.targetRow}>
             <Text numberOfLines={1} style={styles.targetLabel}>SIP</Text>
@@ -83,6 +87,14 @@ export function BusinessGeneratedTrend({ model, kind = 'business' }: { model: Bu
   </View>;
 }
 const styles = StyleSheet.create({
+  periodAmount: { alignSelf: 'stretch', alignItems: 'center', gap: 1 },
+  horizontalPeriodAmount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  horizontalAmount: { width: 'auto', flexShrink: 1, textAlign: 'center' },
+  compactAmountCell: { gap: 2, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 4 },
+  compactSummary: { height: (228 - 8) / 3, flexGrow: 0, flexShrink: 0, paddingVertical: 2, gap: 0 },
+  compactBusinessIcon: { width: 18, height: 18, borderRadius: 9 },
+  compactPeriodLabel: { fontSize: 11, lineHeight: 18, fontWeight: '700', color: '#5B21B6', paddingHorizontal: 8, borderRadius: 4, backgroundColor: '#EDE9FE' },
+  compactAmount: { lineHeight: 18 },
   summaryAmount: { width: '100%', minWidth: 0, fontSize: fontTokens.heading, lineHeight: 23, textAlign: 'center' },
   amountCellPressed: { backgroundColor: '#E3ECFF' },
   summary: { minWidth: 0, height: 112, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#BDD2FF', borderLeftWidth: 4, borderLeftColor: palette.primary, borderRadius: 15, backgroundColor: '#F1F6FF', gap: 2 },
@@ -96,10 +108,10 @@ const styles = StyleSheet.create({
   amountCell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 2, borderWidth: 1, borderColor: '#DCE7F8', borderRadius: 9, backgroundColor: palette.white },
   singleAmountCell: { width: '100%', paddingHorizontal: 8 },
   periodLabel: { fontSize: fontTokens.small, lineHeight: 16, fontWeight: '700', color: '#17233C' },
-  targetBreakdown: { alignSelf: 'stretch', marginHorizontal: 4, marginTop: 1, paddingTop: 2, gap: 1, borderTopWidth: 1, borderTopColor: '#E2EAF6' },
-  targetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
-  targetLabel: { flex: 1, minWidth: 0, fontSize: 7, lineHeight: 9, fontWeight: '600', color: palette.muted },
-  targetValue: { fontSize: 8, lineHeight: 9, fontWeight: '700', color: palette.textBody },
+  targetBreakdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', marginHorizontal: 4, marginTop: 1, paddingTop: 2, gap: 8, borderTopWidth: 1, borderTopColor: '#E2EAF6' },
+  targetRow: { minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  targetLabel: { fontSize: 9.8, lineHeight: 13, fontWeight: '600', color: palette.muted },
+  targetValue: { flexShrink: 1, minWidth: 0, fontSize: 11.2, lineHeight: 13, fontWeight: '700', color: palette.textBody },
   category: { fontSize: fontTokens.small, fontWeight: '700', color: '#17233C' },
   note: { fontSize: 9, lineHeight: 14, color: palette.muted }, error: { color: '#B91C1C', fontSize: fontTokens.small },
   trend: { flex: 1, minWidth: 0, gap: 7 },

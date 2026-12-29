@@ -7,6 +7,23 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 const { isUserConvertedProspect, clientCreatedMetrics } = require('./clientCreatedMetrics.ts');
 const own = (leadId, date, extra = {}) => ({leadId,leadCode:`L${leadId}`,leadStatus:'CONVERTED',assignedEmployeeCode:'RM1',audit:{updatedAt:date},...extra});
 
+test('RM and SC targets round cumulative half-clients up and reset each month', () => {
+ for (const code of ['RM1', 'SC1']) {
+  for (const [day, weekly] of [[1,1],[7,1],[8,1],[14,1],[15,2],[21,2],[22,2],[28,2],[31,2]]) {
+   const result = clientCreatedMetrics([], code, 1, new Date(2026, 11, day));
+   assert.deepEqual(result.metrics.map(metric => metric.target), [weekly, 2, 2]);
+  }
+  assert.deepEqual(clientCreatedMetrics([], code, 1, new Date(2027, 0, 1)).metrics.map(metric => metric.target), [1,2,2]);
+ }
+});
+
+test('team targets round after combining members and handle unavailable or empty teams', () => {
+ const { clientCreationTargets } = require('./clientCreationTargets.ts');
+ assert.deepEqual([1,8,15,22,31].map(day => clientCreationTargets(day,5).thisWeek), [3,5,8,10,10]);
+ assert.deepEqual(clientCreationTargets(15,0), {thisWeek:0,thisMonth:0,lastMonth:0});
+ assert.deepEqual(clientCreationTargets(15,null), {thisWeek:undefined,thisMonth:undefined,lastMonth:undefined});
+});
+
 test('141 imported client registrations never count as prospect conversions', () => {
  const imported = Array.from({length:141},(_,id)=>({id,clientCode:`C${id}`,createdBySalesPersonCode:'RM1',clientSince:'2026-11-01',createdAt:'2026-11-01'}));
  const result = clientCreatedMetrics(imported,'RM1',1,new Date(2026,11,3));
