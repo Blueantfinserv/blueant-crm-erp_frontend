@@ -10,7 +10,7 @@ const fixture = getTeamProspects => {
   return { ...store, logout: () => clear() };
 };
 const pageData = (page, size, total) => ({ data: { content: Array.from({ length: Math.max(0, Math.min(size, total - page * size)) }, (_, index) => ({ leadId: page * size + index + 1 })), pageNumber: page, pageSize: size, totalElements: total, totalPages: Math.ceil(total / size) } });
-test('397 prospects load in four requests, at most three concurrent, with atomic cache publication', async () => {
+test('397 prospects load in four requests with identical atomic cache publication', async () => {
   const calls = []; let active = 0, peak = 0;
   const store = fixture(async (filter, page, size, signal) => {
     calls.push({ filter, page, size, signal }); peak = Math.max(peak, ++active);
@@ -60,4 +60,24 @@ test('Session changes abort requests and prevent stale data leaking to another a
   const loading = store.loadTeamProspects('A'); store.logout(); assert.equal(signal.aborted, true);
   finish(pageData(0, 100, 1)); await loading;
   assert.equal(store.getTeamProspects('A').prospects, null); assert.equal(store.getTeamProspects('B').prospects, null);
+});
+
+
+test('hard page-size limits preserve every prospect without making invalid requests', async () => {
+  const results=[];
+  for (const cap of [50,100]) {
+    let requests=0,active=0,peak=0;
+    const store=fixture(async(_,page,size)=>{
+      assert.ok(size<=100); requests++; peak=Math.max(peak,++active);
+      await new Promise(resolve=>setImmediate(resolve)); active--;
+      return pageData(page,Math.min(cap,size),1701);
+    });
+    await store.loadTeamProspects('batch-comparison');
+    const snapshot=store.getTeamProspects('batch-comparison');
+    assert.equal(snapshot.error,null); assert.equal(snapshot.prospects.length,1701);
+    assert.ok(peak<=3);
+    results.push({requests,rows:snapshot.prospects});
+  }
+  assert.deepEqual(results[0].rows,results[1].rows);
+  assert.equal(results[0].requests,35); assert.equal(results[1].requests,18);
 });

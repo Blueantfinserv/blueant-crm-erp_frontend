@@ -1,3 +1,6 @@
+import { RmTeamClientDetailScreen } from './src/screens/RmTeamClientDetailScreen';
+import { RmTeamTotalListScreen } from './src/screens/RmTeamTotalListScreen';
+import { platformShadow } from './src/theme/shadow';
 import { Button as Pressable } from './src/components/ui/Button';
 import { BusinessGeneratedListScreen } from './src/screens/dashboard/BusinessGeneratedListScreen';
 import type { BusinessEntry, BusinessPeriod } from './src/screens/dashboard/businessGenerated';
@@ -68,6 +71,11 @@ import { getTopTabsForExperience, getModuleItemsForExperience } from './src/navi
 registerTranslation('en', en);
 
 type ScreenState =
+  | 'rm-team-clients'
+  | 'rm-team-prospects'
+  | 'rm-team-not-met-8w'
+  | 'rm-team-not-met-12w'
+  | 'rm-team-met-last-week'
   | 'splash'
   | 'login'
   | 'dashboard'
@@ -310,7 +318,7 @@ function AppShell() {
       toValue: 1,
       duration: 450,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform?.OS !== 'web',
     }).start();
   }, [fade, screen]);
 
@@ -540,6 +548,14 @@ function AppShell() {
 
     const clientRole = backendRole === 'RELATIONSHIP_MANAGER' || backendRole === 'SALES_COORDINATOR';
     const returningList = screen === 'sales-task-details' ? screenHistory.current[screenHistory.current.length - 1] : screen;
+    if (backendRole === 'RM_TL' && auth.user && ['rm-team-clients', 'rm-team-prospects', 'rm-team-not-met-8w', 'rm-team-not-met-12w', 'rm-team-met-last-week'].includes(returningList ?? '') && (screen === returningList || screen === 'sales-task-details')) {
+      return renderShell(<View style={{ flex: 1, minHeight: 0 }}>
+        <View style={{ flex: 1, minHeight: 0, display: screen === 'sales-task-details' ? 'none' : 'flex' }}>
+          <RmTeamTotalListScreen key={`${authenticatedUserKey}:${returningList}:${teamTaskEmployeeId ?? 'all'}`} userId={auth.user.id} kind={returningList === 'rm-team-clients' ? 'clients' : returningList === 'rm-team-not-met-8w' ? 'notMet8w' : returningList === 'rm-team-not-met-12w' ? 'notMet12w' : returningList === 'rm-team-met-last-week' ? 'metLastWeek' : 'prospects'} employeeId={teamTaskEmployeeId} onBack={goBack} onOpenDetails={task => { setSelectedSalesTask(task); navigate('sales-task-details'); }} />
+        </View>
+        {screen === 'sales-task-details' && selectedSalesTask ? selectedSalesTask.taskKind === 'CLIENT' ? <RmTeamClientDetailScreen key={`${authenticatedUserKey}:${selectedSalesTask.id}`} client={selectedSalesTask} onBack={goBack} /> : <SalesManagerLeadDetailScreen key={`${authenticatedUserKey}:${selectedSalesTask.id}`} lead={selectedSalesTask} onBack={goBack} /> : null}
+      </View>, { headerOnly: true, scrollable: false });
+    }
     if (backendRole === 'SM_TL' && (['sales-team-prospects', 'sales-team-pending', 'sales-team-today', 'sales-team-overdue', 'sales-team-not-met-2', 'sales-team-not-met-4', 'sales-team-met-last-week', 'sales-team-week', 'sales-team-meetings', 'sales-team-clients-made', 'sales-team-meeting-count', 'sales-team-joined-leads'].includes(screen) || (screen === 'sales-task-details' && ['sales-team-prospects', 'sales-team-pending', 'sales-team-today', 'sales-team-overdue', 'sales-team-not-met-2', 'sales-team-not-met-4', 'sales-team-met-last-week', 'sales-team-week', 'sales-team-meetings', 'sales-team-clients-made', 'sales-team-meeting-count', 'sales-team-joined-leads'].includes(returningList ?? '')))) {
       return renderShell(<View style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flex: 1, minHeight: 0, display: screen === 'sales-task-details' ? 'none' : 'flex' }}>
@@ -632,9 +648,15 @@ function AppShell() {
       case 'sales-team-pending':
       case 'sales-team-prospects':
         return renderShell(null, { headerOnly: true, scrollable: false });
+      case 'rm-team-clients':
+      case 'rm-team-prospects':
+      case 'rm-team-not-met-8w':
+      case 'rm-team-not-met-12w':
+      case 'rm-team-met-last-week':
+        return null;
       case 'dashboard':
         if (backendRole === 'RM_TL' && auth.user) {
-          return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} uiOnly onOpenProspects={() => {}} onOpenTask={() => {}} onOpenMeetings={() => {}} onOpenClients={() => {}} onOpenMeetingCount={() => {}} onOpenJoinedLeads={() => {}} />, { headerOnly: true });
+          return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} uiOnly initialEmployeeId={dashboardMemberSelection?.userKey === authenticatedUserKey ? dashboardMemberSelection.employeeId : undefined} onSelectEmployee={employeeId => setDashboardMemberSelection({ userKey: authenticatedUserKey, employeeId })} onOpenTotalClients={employeeId => { setTeamTaskEmployeeId(employeeId); navigate('rm-team-clients'); }} onOpenProspects={employeeId => { setTeamTaskEmployeeId(employeeId); navigate('rm-team-prospects'); }} onOpenNotMet8w={employeeId => { setTeamTaskEmployeeId(employeeId); navigate('rm-team-not-met-8w'); }} onOpenNotMet12w={employeeId => { setTeamTaskEmployeeId(employeeId); navigate('rm-team-not-met-12w'); }} onOpenMetLastWeek={employeeId => { setTeamTaskEmployeeId(employeeId); navigate('rm-team-met-last-week'); }} onOpenTask={() => {}} onOpenMeetings={() => {}} onOpenClients={() => {}} onOpenMeetingCount={() => {}} onOpenJoinedLeads={() => {}} />, { headerOnly: true });
         }
         if (backendRole === 'SM_TL' && auth.user) {
           return renderShell(<SalesTeamLeaderDashboard key={authenticatedUserKey} user={auth.user} initialEmployeeId={dashboardMemberSelection?.userKey === authenticatedUserKey ? dashboardMemberSelection.employeeId : undefined} onSelectEmployee={employeeId => setDashboardMemberSelection({ userKey: authenticatedUserKey, employeeId })} onOpenProspects={(employeeId) => { setTeamTaskEmployeeId(employeeId); navigate('sales-team-prospects'); }} onOpenClients={(period, employeeId) => { setTeamTaskEmployeeId(employeeId); setTeamMeetingPeriod(period); navigate('sales-team-clients-made'); }} onOpenMeetings={(period, employeeId) => { setTeamTaskEmployeeId(employeeId); setTeamMeetingPeriod(period); navigate('sales-team-meetings'); }} onOpenMeetingCount={(meetingNumber, employeeId, mode = 'atLeast') => { setTeamMeetingCountMode(mode); setTeamTaskEmployeeId(employeeId); setTeamMeetingNumber(meetingNumber); navigate('sales-team-meeting-count'); }} onOpenJoinedLeads={(member) => { setSelectedTeamJoinedMember({ employeeId: member.employeeId, employeeName: member.employeeName }); navigate('sales-team-joined-leads'); }} onOpenTask={(mode, employeeId) => { setTeamTaskEmployeeId(employeeId); navigate(mode === 'notMet2' ? 'sales-team-not-met-2' : mode === 'notMet4' ? 'sales-team-not-met-4' : mode === 'metLastWeek' ? 'sales-team-met-last-week' : mode === 'week' ? 'sales-team-week' : mode === 'today' ? 'sales-team-today' : mode === 'overdue' ? 'sales-team-overdue' : 'sales-team-pending'); }} />, { headerOnly: true });
@@ -876,19 +898,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.58)',
   },
   newLeadModal: {
-    width: '100%',
-    maxWidth: 470,
-    height: '92%',
-    maxHeight: 900,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.42)',
-    borderRadius: 20,
-    backgroundColor: '#F8FAFC',
-    shadowColor: '#000000',
-    shadowOpacity: 0.3,
-    shadowRadius: 34,
-    shadowOffset: { width: 0, height: 16 },
-    elevation: 20,
+      width: '100%',
+      maxWidth: 470,
+      height: '92%',
+      maxHeight: 900,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.42)',
+      borderRadius: 20,
+      backgroundColor: '#F8FAFC',
+      elevation: 20,
+      ...platformShadow({ shadowColor: '#000000',
+          shadowOpacity: 0.3,
+          shadowRadius: 34,
+          shadowOffset: { width: 0, height: 16 } })
   },
 });

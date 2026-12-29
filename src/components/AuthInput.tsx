@@ -1,3 +1,4 @@
+import { platformShadow } from '../theme/shadow';
 import { Badge } from './ui/Badge';
 import { palette, fontTokens } from '../theme/designTokens';
 import { forwardRef } from 'react';
@@ -58,19 +59,19 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: fontTokens.bodyMedium, fontWeight: '700', color: theme.colors.secondary },
   input: {
-    minHeight: 40,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 16,
-    fontSize: 15,
-    color: theme.colors.text,
-    shadowColor: palette.text,
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
+      minHeight: 40,
+      borderRadius: 16,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      paddingHorizontal: 16,
+      fontSize: 15,
+      color: theme.colors.text,
+      elevation: 1,
+      ...platformShadow({ shadowColor: palette.text,
+          shadowOpacity: 0.05,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 } })
   },
   compactInput: { minHeight: 36, borderRadius: 14, paddingHorizontal: 14, fontSize: fontTokens.bodyMedium },
   inputError: { borderColor: theme.colors.error },

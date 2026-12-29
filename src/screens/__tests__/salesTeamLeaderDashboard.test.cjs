@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { loadTs } = require('../salesTeam/__tests__/loadTs.cjs');
 const selectors = loadTs('src/screens/salesTeam/taskSelectors.ts');
 const now = new Date('2026-12-16T10:00:00+05:30');
+const analyticsBusinessPeriod=amount=>({sipStart:{amount,isComplete:true,missingAmountCount:0},...Object.fromEntries(['sipStop','lumpsum','changeOfBroker','redeem'].map(key=>[key,{amount:0,isComplete:true,missingAmountCount:0}]))});
 const records = [
  {leadId:1,clientName:'Today Lead',assignedSalesPersonId:10,assignedEmployeeName:'SM A',assignmentDate:'2026-12-15',nextFollowupDate:'2026-12-16'},
  {leadId:2,clientName:'Pending Lead',assignedSalesPersonId:20,assignedEmployeeName:'SM B',assignmentDate:'2026-12-10',activeMeetingCode:'M2',activeMeetingStatus:'SCHEDULED',activeMeetingTitle:'2nd Meeting',dueDate:'2026-12-15',lastVerifiedDate:'2026-12-10'},
@@ -14,8 +15,18 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  const meetingPerformance={meetingCounts:Array(10).fill(1),outsideMeetingCounts:Array(10).fill(0),totalMeetingCount:4,conductedMeetings:[{meetingCode:'TEAM-M1',meetingDate:'2026-11-15'}],meetingsByCount:Array.from({length:10},()=>[]),loading:false,error:null,retry:()=>{}};
  const deps={react:{useState:initial=>{const i=cursor++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]},useEffect:effect=>effects.push(effect),useMemo:fn=>fn()},'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':Object.assign(Object.fromEntries(['View','Text','Pressable','TextInput','FlatList','ActivityIndicator'].map(x=>[x,x])),{StyleSheet:{create:x=>x},useWindowDimensions:()=>({width})}),'react-native-paper':{Icon:'Icon'},
  'src/components/CustomDateRangeFilter.tsx': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
- 'src/screens/salesTeam/useRmTeamTotals.ts':{useRmTeamTotals:(userId,members,selectedId)=>({clients:{value:selectedId===87?4:15,error:null},prospects:{value:selectedId===87?6:24,error:null},retry:()=>{}})},
+ 'src/screens/salesTeam/AnnualHoverTrend.tsx':{AnnualHoverTrend:'AnnualHoverTrend'},
+ 'src/screens/salesTeam/rmTlBusinessTrends.ts':{
+ rmTlSipTrend:()=>({year:2026,trend:{growth:null,points:Array.from({length:12},(_,i)=>({month:`2026-${String(i+1).padStart(2,'0')}`,label:String(i+1),count:i===1?1250:null}))},incompleteMessage:null}),
+ rmTlBusinessTrend:()=>({year:2026,trend:{growth:null,points:Array.from({length:12},(_,i)=>({month:`2026-${String(i+1).padStart(2,'0')}`,label:String(i+1),count:i===1?2500:null}))},incompleteMessage:null}),
+ },
+ 'src/screens/salesTeam/useRmTlClientCreated.ts':{useRmTlClientCreated:(_user,_members,id)=>({analytics:{businessGenerated:{wtd:analyticsBusinessPeriod(12500),ytd:analyticsBusinessPeriod(84000)},meetingConductedTrendMonthly:Array.from({length:12},(_,i)=>({month:`${new Date().getFullYear()}-${String(i+1).padStart(2,'0')}`,distinctClientMeetings:i===10?100:i===11?150:0,distinctCombinedMeetings:999}))},metrics:[{label:'This Week',value:0},{label:'This Month',value:id===87?1:4},{label:'Last Month',value:2}],trend:{growth:null,points:Array.from({length:12},(_,i)=>({month:`${new Date().getFullYear()}-${String(i+1).padStart(2,'0')}`,label:String(i+1),count:i===11?4:0}))},error:null,countError:null,trendError:undefined,retry:()=>{}})},
+ 'src/screens/salesTeam/useRmTlContactCycles.ts':{useRmTlContactCycles:()=>({cycles:Array.from({length:6},(_,index)=>({label:['Jan–Feb','Mar–Apr','May–Jun','Jul–Aug','Sep–Oct','Nov–Dec'][index],total:null,unique:null,notMet:null,physicalUnique:null,phoneUnique:null})),error:null,loadPeriod:()=>{},retry:()=>{}})},
+ 'src/screens/salesTeam/TeamRecordsListLayout.tsx':{TeamListSearchField:'SearchField',TeamRecordsListLayout:layoutProps=>node('TeamRecordsListLayout',{...layoutProps,children:[layoutProps.filters,layoutProps.warning,layoutProps.children]}),teamRecordsListStyles:{mobileControl:{width:'100%'},warning:{color:'warning'},gridRow:{gap:8},list:{flex:1},listContent:{padding:10},mobileListContent:{paddingHorizontal:18},cardCell:{flex:1}}},
+ 'src/screens/salesTeam/useRmTeamTotals.ts':{useRmTeamTotals:(userId,members,selectedId)=>({clients:{value:selectedId===87?4:15,error:null},prospects:{value:selectedId===87?6:24,error:null},notMet8w:{value:13,error:null},notMet12w:{value:7,error:null},otherClients:{value:9,error:null},metLastWeek:{value:8,error:null},convertedStatusLeads:{value:selectedId===87?1:4,error:null},meetings:{today:{value:3,error:null},thisWeek:{value:12,error:null},thisMonth:{value:39,error:null}},summary:{combinedTeamClientMetrics:{contactRecency:{notMetWeeks:8,clientsNotMet:13,clientsMetLast2Months:28,clientsNotMetLast2Months:93},clientMeetingMonthlyTrend:Array.from({length:12},(_,index)=>({month:`${new Date().getFullYear()}-${String(index+1).padStart(2,'0')}`,count:index===10?171:index===11?282:0})),uniqueClientMeetingMonthlyTrend:Array.from({length:12},(_,index)=>({month:`${new Date().getFullYear()}-${String(index+1).padStart(2,'0')}`,count:index===10?100:index===11?150:0})),businessGeneratedThisWeek:12500,totalBusinessGenerated:84000,businessGeneratedMonthlyTrend:[{month:`${new Date().getFullYear()}-02`,amount:2500}]},teamMetrics:{conversions:{thisWeek:0,thisMonth:0,lastMonth:0}}},summaryError:null,loading:false,retry:()=>{}})},
+ 'src/screens/salesTeam/useRmTeamBusinessGenerated.ts':{useRmTeamBusinessGenerated:()=>({ready:true,loading:false,error:null,periods:[{period:'WTD',label:'Week till date',amount:12500,complete:true,entries:[]},{period:'YTD',label:'Year till date',amount:84000,complete:true,entries:[]}],entries:[],monthlyTrend:[{month:'2026-02',amount:2500}],sipMonthlyTrend:[{month:'2026-02',amount:1250}],targets:{WTD:{sip:40000,lumpsum:700000},YTD:{sip:1700000,lumpsum:12500000}},retry:()=>{}})},
  'src/screens/salesTeam/useMappedRmTeam.ts':{useMappedRmTeam:()=>({members:[{employeeId:86,employeeName:'Mapped RM',roleCode:'RELATIONSHIP_MANAGER'},{employeeId:87,employeeName:'Mapped SC',roleCode:'SALES_COORDINATOR'}],loading:false,error:null,reload:async()=>{}})},
+ 'src/screens/salesTeam/useTeamTodayMeetingCount.ts':{useTeamTodayMeetingCount:()=>({count:{value:9,error:false},retry:()=>{}})},
  'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>{hookCalls.push('clients');return clientSnapshot}},
  'src/screens/salesTeam/useTeamProspects.ts':{useTeamProspects:()=>{hookCalls.push('prospects');return source}},
  'src/screens/salesTeam/useTeamMeetingPerformance.ts':{useTeamMeetingPerformance:()=>{hookCalls.push('meetings');return meetingPerformance}},
@@ -25,6 +36,12 @@ function harness(file, source = {prospects:records,day:'2026-12-16',loading:fals
  'src/screens/salesTeam/TeamWeeklyTrends.tsx':{TeamWeeklyTrends:'TeamWeeklyTrends'},
  'src/screens/salesTeam/TeamMeetingsCard.tsx':{TeamMeetingsCard:'TeamMeetingsCard'},
  'src/screens/salesTeam/TeamProspectMeetingCount.tsx':{TeamProspectMeetingCount:'TeamProspectMeetingCount'},
+ 'src/modules/salesManager/dashboard/components/TodayOverviewSection.tsx':{TodayOverviewSection:'TodayOverviewSection'},
+ 'src/screens/dashboard/ServiceRequestButton.tsx':{ServiceRequestButton:'ServiceRequestButton'},
+ 'src/modules/salesManager/dashboard/components/LeadMeetingPerformanceSection.tsx':{LeadMeetingPerformanceSection:'LeadMeetingPerformanceSection'},
+ 'src/modules/salesManager/dashboard/components/MeetingStatusTrendsSection.tsx':{MeetingStatusTrendsSection:'MeetingStatusTrendsSection',BusinessGeneratedTrend:'BusinessGeneratedTrend'},
+ 'src/screens/dashboard/BusinessGeneratedWidgets.tsx':{BusinessGeneratedSummary:'BusinessGeneratedSummary',BusinessGeneratedTrend:'BusinessGeneratedTrend'},
+ 'src/screens/dashboard/businessGenerated.ts':{summarizeBusiness:()=>[],summarizeNetBusiness:()=>({amount:0,complete:false}),businessYearlyTrend:(_entries,year)=>Array.from({length:12},(_,index)=>({month:`${year}-${String(index+1).padStart(2,'0')}`,amount:null}))},
  'src/components/FilterActiveOutline.tsx':{FilterActiveOutline:'FilterActiveOutline'},
  'src/components/LoadingSkeleton.tsx':{LoadingSkeleton:'LoadingSkeleton',SkeletonBlock:'SkeletonBlock'},
  'src/screens/salesTeam/taskSelectors.ts':{...selectors,teamTaskBuckets:rows=>selectors.teamTaskBuckets(rows,now),teamCalendarDate:()=> '2026-12-16'},
@@ -46,7 +63,7 @@ function getTeamMetricCards(tree){return getScorecard(tree).props.children[1].pr
 test('Dashboard cards derive Today, Pending and Overdue from the same complete team list',()=>{
  let opened;const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');const tree=h.render({...props,onOpenTask:mode=>opened=mode});const cards=getOverviewCards(tree);
  assert.equal(cards.length,5);assert.deepEqual(cards.slice(0,4).map(card=>displayedCount(card)),['4','1','1','1']);
- for(const [index,mode] of [[1,'today'],[2,'pending'],[3,'overdue']]){cards[index].props.onPress();assert.equal(opened,mode)}
+ for(const [index,mode] of [[1,'today'],[2,'pending'],[3,'overdue']]){cards[index].props.children[0].props.onPress();assert.equal(opened,mode)}
 });
 test('No partial counts: initial fetch shows loading and errors offer retry',()=>{
  let retries=0;const source={prospects:null,day:'2026-12-16',loading:true,error:null,reload:()=>retries++};const h=harness('src/screens/SalesTeamLeaderDashboard.tsx',source);
@@ -104,6 +121,15 @@ test('Yesterday requests only PC-verified meetings for the previous calendar day
 
 test('Number of Meetings card sits below the overview and opens the selected conducted period',()=>{
  let selected;const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');const tree=h.render({...props,onOpenMeetings:period=>selected=period});const meetingCard=getTeamMetricCards(tree)[0];assert.equal(meetingCard.type,'TeamMeetingsCard');assert.equal(meetingCard.props.userId,701);assert.equal(meetingCard.props.day,'2026-12-16');meetingCard.props.onOpen('last4Weeks');assert.equal(selected,'last4Weeks');
+});
+
+test('Today uses the fresh pending+verified total even while historical meeting data is unavailable', () => {
+ const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');
+ h.meetingPerformance.conductedMeetings=null;
+ h.meetingPerformance.loading=true;
+ h.meetingPerformance.error='History is still unavailable';
+ const meetingCard=getTeamMetricCards(h.render(props))[0];
+ assert.deepEqual(meetingCard.props.meetingCounts.today,{value:9,error:false});
 });
 
 test('Conducted meeting drilldown loads one selected page and reuses Details with correct dates/remarks',async()=>{
@@ -199,15 +225,20 @@ test('mobile prospect and meeting list pages use 2px side padding',()=>{
   ['src/screens/SalesTeamMeetingsScreen.tsx',{period:'today',userId:701,onPeriodChange:()=>{},onBack:()=>{},onOpenDetails:()=>{}}],
  ]){
   const tree=harness(file,undefined,undefined,360).render(screenProps);
+  if(file.includes('SalesTeamProspectsScreen')){
+   assert.equal(tree.type,'TeamRecordsListLayout');
+   assert.equal(tree.props.title,'Total Prospects');
+   assert.equal(tree.props.panelTitle,'Team Prospects');
+   assert.ok(tree.props.filters);
+   const list=find(tree,'FlatList');
+   assert.ok(list.props.contentContainerStyle.some(style=>style?.paddingHorizontal===18),file);
+   continue;
+  }
   assert.ok(tree.props.style.some(style=>style?.paddingHorizontal===2),file);
   const header=tree.props.children[0];
   assert.ok(header.props.style.some(style=>style?.paddingHorizontal===(file.includes('SalesTeamMeetingsScreen')?10:18)&&style.borderBottomWidth===1),file);
   const panel=tree.props.children.find(child=>child?.props?.style?.some(style=>style?.borderTopWidth===0));
   assert.ok(panel,file);
-  if(file.includes('SalesTeamProspectsScreen')){
-   const list=find(tree,'FlatList');
-   assert.ok(list.props.contentContainerStyle.some(style=>style?.paddingHorizontal===18),file);
-  }
  }
 });
 test('Clients Made drilldown reuses frontend records without conversion endpoint calls',async()=>{
@@ -389,29 +420,116 @@ test('conducted meeting custom range is sent to the server rather than filtering
 });
 
 
-test('RM-TL UI preview reuses the dashboard without mounting SM-TL data hooks or opening drilldowns', () => {
-  let opened = false;
+test('RM-TL summary fills both not-met recency cards alongside existing totals', () => {
   const h = harness('src/screens/SalesTeamLeaderDashboard.tsx');
-  const tree = h.render({ ...props, uiOnly: true, onOpenProspects: () => { opened = true; } });
+  const tree = h.render({ ...props, uiOnly: true });
   assert.deepEqual(h.hookCalls, []);
-  const filter=find(tree,'SalesManagerFilter');
-  assert.deepEqual(filter.props.members.map(member=>member.employeeName),['Mapped RM','Mapped SC']);
-  assert.equal(filter.props.memberLabel,'RM / SC');
-  filter.props.onChange('87');
-  const selectedTree=h.render({...props,uiOnly:true});
-  assert.equal(find(selectedTree,'SalesManagerFilter').props.value,'87');
-  const selectedTop=selectedTree.props.children[0].props.children[1];
-  assert.equal(displayedCount(selectedTop[0]),'4');
-  assert.equal(displayedCount(selectedTop[1]),'6');
-  const cards = getOverviewCards(tree);
-  assert.equal(displayedCount(cards[0]), '15');
-  const top=tree.props.children[0].props.children[1];
-  assert.equal(textContent(top[0].props.children[0]).trim(),'Total Clients');
-  assert.equal(textContent(top[1].props.children[0]).trim(),'Total Prospect');
-  assert.equal(displayedCount(top[1]),'24');
-  assert.equal(top.length,6);
-  cards[0].props.onPress();
-  assert.equal(opened, false);
-  assert.ok(getTeamMetricCards(tree).every(card => card.type === 'TeamMeetingsCard'));
-  assert.equal(tree.props.children[2].type, 'TeamWeeklyTrends');
+  const overview = find(tree, 'TodayOverviewSection');
+  assert.equal(overview.props.cards.length, 6);
+  assert.deepEqual(overview.props.cards.map(card => card.title), [
+    'Total Clients', 'Total Prospects', 'Not Met (8w)', 'Not Met (12w)', 'Met last week', 'Other Clients',
+  ]);
+  assert.equal(overview.props.cards[0].value, 15);
+  assert.equal(overview.props.cards[1].value,24);
+  assert.equal(overview.props.cards[2].value,13);
+  assert.equal(overview.props.cards[3].value,7);
+  assert.equal(overview.props.cards[4].value,8);
+  assert.equal(overview.props.cards[5].value,9);
+  assert.equal(overview.props.cards[3].value,7);
+  find(tree,'SalesManagerFilter').props.onChange('87');
+  const selectedCards = find(h.render({...props,uiOnly:true}),'TodayOverviewSection').props.cards;
+  assert.equal(selectedCards[0].value,4);
+  assert.equal(selectedCards[1].value,6);
+  assert.deepEqual(find(h.render({...props,uiOnly:true}),'LeadMeetingPerformanceSection').props.clientMetrics.map(metric=>metric.value),[0,1,2]);
+  assert.equal(overview.props.dashboardLayout, true);
+  const meetingSection = find(tree, 'LeadMeetingPerformanceSection');
+  assert.equal(meetingSection.props.totalMeetingCount, null);
+  assert.equal(meetingSection.props.contactCycles.length, 6);
+  assert.equal(meetingSection.props.showSecondCoverageGraph, true);
+  assert.equal(typeof meetingSection.props.onSelectContactCyclePeriod, 'function');
+  assert.equal(meetingSection.props.cycleError, null);
+  assert.equal(meetingSection.props.onRetryContactCycle, undefined);
+  assert.deepEqual(meetingSection.props.meetingMetrics.map(metric => metric.value), [3, 12, 39]);
+  assert.equal(meetingSection.props.businessSummary.props.showBreakdown, undefined);
+  assert.deepEqual(meetingSection.props.businessSummary.props.targets, {
+    WTD: { sip: 40000, lumpsum: 700000 },
+    YTD: { sip: 1700000, lumpsum: 12500000 },
+  });
+  assert.deepEqual(meetingSection.props.businessSummary.props.model.periods.map(period => period.amount), [12500, 84000]);
+  assert.deepEqual(find(tree, 'MeetingStatusTrendsSection').props.data.status, {
+    total: 121, twice: null, once: 28, visitedNotMet: null, notMet: 93,
+  });
+  assert.deepEqual(meetingSection.props.clientMetrics.map(metric => metric.value), [0,4,2]);
+  assert.equal(meetingSection.props.clientMetricTitle, 'Client Created');
+  assert.equal(find(tree, 'MeetingStatusTrendsSection').props.extraTrendBottomPadding, 10);
+  const filter = find(tree, 'SalesManagerFilter');
+  assert.equal(filter.props.memberLabel, 'RM / SC');
+  assert.equal(filter.props.allLabel, 'Entire Team');
+  assert.deepEqual(filter.props.members.map(member => member.employeeName), ['Mapped RM', 'Mapped SC']);
+  assert.equal(find(tree, 'RankBlock').props.label, 'Team Ranking');
+  assert.equal(find(tree, 'RankBlock').props.rank, null);
+  assert.equal(find(tree, 'TeamWeeklyTrends'), null);
+});
+
+
+test('task card headers and per-member buttons have no nested interactive ancestor', () => {
+ const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');
+ const tree=h.render(props);
+ function check(node,insideButton=false){
+  if(!node||typeof node!=='object')return;
+  const button=node.type==='Pressable';
+  assert.ok(!(insideButton&&button),'Nested button found');
+  for(const child of [node.props?.children].flat(Infinity))check(child,insideButton||button);
+ }
+ check(tree.props.children[2].props.taskCard);
+ const cards=tree.props.children[2].props.taskCard.props.children[1];
+ assert.ok(cards.every(card=>card.type==='View'&&card.props.children[0].type==='Pressable'));
+});
+
+
+test('RM-TL total cards open their lists with the selected member and preserve selection', () => {
+  const opened = [], selections = [];
+  const h = harness('src/screens/SalesTeamLeaderDashboard.tsx');
+  const input = { ...props, uiOnly: true, initialEmployeeId: 87,
+    onSelectEmployee: id => selections.push(id),
+    onOpenTotalClients: id => opened.push(['clients', id]),
+    onOpenProspects: id => opened.push(['prospects', id]),
+    onOpenNotMet8w: id => opened.push(['notMet8w', id]),
+    onOpenNotMet12w: id => opened.push(['notMet12w', id]),
+    onOpenMetLastWeek: id => opened.push(['metLastWeek', id]) };
+  let tree = h.render(input);
+  const overview = find(tree, 'TodayOverviewSection');
+  overview.props.onOpenCard('total-clients');
+  overview.props.onOpenCard('total-prospects');
+  overview.props.onOpenCard('not-met-8w');
+  overview.props.onOpenCard('not-met-12w');
+  overview.props.onOpenCard('met-last-week');
+  overview.props.onOpenCard('other-clients');
+  assert.deepEqual(opened, [['clients', 87], ['prospects', 87], ['notMet8w', 87], ['notMet12w', 87], ['metLastWeek', 87]]);
+  find(tree, 'SalesManagerFilter').props.onChange('86');
+  assert.deepEqual(selections, [86]);
+  tree = h.render(input);
+  find(tree, 'TodayOverviewSection').props.onOpenCard('total-clients');
+  assert.deepEqual(opened[2], ['notMet8w', 87]);
+  assert.deepEqual(opened[5], ['clients', 86]);
+});
+
+
+test('RM-TL reuses annual personal-dashboard charts for net SIP and business amounts',()=>{
+ const tree=harness('src/screens/SalesTeamLeaderDashboard.tsx').render({...props,uiOnly:true});
+ const section=find(tree,'MeetingStatusTrendsSection');
+ for(const key of ['clientTrend','sipTrend','businessTrend','meetingTrend']){
+  assert.equal(section.props[key].type,'AnnualHoverTrend');
+  assert.equal(section.props[key].props.data.points.length,12);
+  assert.deepEqual(section.props[key].props.data.points.map(point=>point.month.slice(5)),['01','02','03','04','05','06','07','08','09','10','11','12']);
+ }
+ assert.equal(section.props.sipTrend.props.amount,true);
+ assert.equal(section.props.sipTrend.props.data.points[1].count,1250);
+ assert.equal(section.props.sipTrend.props.flatMissingPoints,false);
+ assert.equal(section.props.businessTrend.props.amount,true);
+ assert.equal(section.props.businessTrend.props.data.points[1].count,2500);
+ assert.equal(section.props.businessTrend.props.flatMissingPoints,false);
+ assert.equal(section.props.meetingTrend.props.data.points[10].count,100);
+ assert.equal(section.props.meetingTrend.props.data.points[11].count,150);
+ assert.equal(section.props.meetingTrend.props.unavailableMessage,undefined);
 });

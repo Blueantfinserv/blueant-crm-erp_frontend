@@ -9,9 +9,10 @@ type Props = {
   cards: readonly TodayOverviewCardData[];
   onOpenTaskFilter?: (filter: DashboardTaskFilter) => void;
   dashboardLayout?: boolean;
+  onOpenCard?: (id: string) => void;
 };
 
-export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, onOpenTaskFilter, dashboardLayout = false }: Props) {
+export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, onOpenTaskFilter, onOpenCard, dashboardLayout = false }: Props) {
   const { width } = useWindowDimensions();
   const columns = useMemo<2 | 3 | 6>(() => {
     if (width >= 1200) return 6;
@@ -30,7 +31,7 @@ export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, 
           {standardCards.map(card => (
             <View key={card.id} style={desktop ? styles.smMetricDesktop : isMobile ? styles.smMetricPhone : styles.smMetricCompact}>
               <TodayOverviewCard card={card} columns={2} dashboardLayout showRankCircle={false}
-                onPress={() => onOpenTaskFilter?.(card.id === 'todays-meetings' ? 'Today' : card.id === 'pending-meetings' ? 'Overdue' : card.id === 'normal-pending-tasks' ? 'Pending' : card.id === 'task-to-do' ? 'Task To Do' : card.id === 'future-3-days' ? 'Future 3 Days' : 'All Task')} />
+                onPress={onOpenCard ? () => onOpenCard(card.id) : () => onOpenTaskFilter?.(card.id === 'todays-meetings' ? 'Today' : card.id === 'pending-meetings' ? 'Overdue' : card.id === 'normal-pending-tasks' ? 'Pending' : card.id === 'task-to-do' ? 'Task To Do' : card.id === 'future-3-days' ? 'Future 3 Days' : 'All Task')} />
             </View>
           ))}
           {scoreCard?.scoreDetails ? (
@@ -64,7 +65,7 @@ export const TodayOverviewSection = memo(function TodayOverviewSection({ cards, 
               />
             ))}
             {scoreCard?.scoreDetails ? (
-              <View pointerEvents="none" style={styles.mobileRankOverlay}>
+              <View  style={[styles.mobileRankOverlay, { pointerEvents: "none" }]}>
                 <RankingCircle rank={scoreCard.scoreDetails.rank} compact />
               </View>
             ) : null}

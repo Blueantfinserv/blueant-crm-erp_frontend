@@ -48,7 +48,10 @@ function nodes(tree) {
   return [tree, ...nodes(tree.props?.children)];
 }
 
-const style = node => Object.assign({}, ...(Array.isArray(node.props.style) ? node.props.style : [node.props.style]).filter(Boolean));
+const style = node => {
+  const value = typeof node.props.style === 'function' ? node.props.style({ pressed: false }) : node.props.style;
+  return Object.assign({}, ...(Array.isArray(value) ? value : [value]).filter(Boolean));
+};
 const model = {
   ready: true,
   error: null,
@@ -84,4 +87,54 @@ test('business summary keeps its outer card geometry and presents net totals wit
   assert.deepEqual(coordinator.filter(node => node.type === 'Text' && /^\u20B9(?:15,000|2,00,000|5,00,000|1,00,00,000)$/.test(node.props.children)).map(node => node.props.children), [
     '₹15,000', '₹2,00,000', '₹5,00,000', '₹1,00,00,000',
   ]);
+});
+
+test('business summary can display API totals without implying a SIP or lumpsum breakdown', () => {
+  const all = nodes(exported.BusinessGeneratedSummary({
+    model,
+    role: 'RELATIONSHIP_MANAGER',
+    showBreakdown: false,
+  }));
+  const periods = all.filter(node => node.type === 'Pressable');
+  assert.equal(periods.length, 2);
+  assert.ok(periods.every(node => node.props.disabled));
+  assert.ok(periods.every(node => !node.props.accessibilityLabel.includes('SIP')));
+  assert.ok(periods.every(node => !node.props.accessibilityLabel.includes('Lumpsum')));
+  assert.equal(all.some(node => node.type === 'Text' && ['SIP', 'Lumpsum'].includes(node.props.children)), false);
+  assert.ok(all.some(node => node.type === 'Text' && node.props.children === '₹0'));
+  assert.ok(all.some(node => node.type === 'Text' && node.props.children === '₹88,000'));
+});
+
+test('relationship and coordinator summaries can fill the card with WTD only', () => {
+  const all = nodes(exported.BusinessGeneratedSummary({
+    model,
+    role: 'RELATIONSHIP_MANAGER',
+    showYearToDate: false,
+  }));
+  const periods = all.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('Open transactions.'));
+  assert.equal(periods.length, 1);
+  assert.ok(periods[0].props.accessibilityLabel.startsWith('Week till date net business'));
+  assert.ok(all.some(node => node.type === 'Text' && node.props.children === '₹0'));
+  assert.equal(all.some(node => node.type === 'Text' && node.props.children === '₹88,000'), false);
+  assert.equal(all.filter(node => node.type === 'Text' && ['SIP', 'Lumpsum'].includes(node.props.children)).length, 2);
+
+  const amountCell = style(periods[0]);
+  assert.equal(amountCell.width, '100%');
+  assert.equal(amountCell.flex, 1);
+});
+
+test('team business summary displays the sum of RM and SC targets supplied by its model', () => {
+  const targets = {
+    WTD: { sip: 40000, lumpsum: 700000 },
+    YTD: { sip: 1700000, lumpsum: 12500000 },
+  };
+  const all = nodes(exported.BusinessGeneratedSummary({
+    model,
+    role: 'RELATIONSHIP_MANAGER',
+    targets,
+  }));
+  const periods = all.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('Open transactions.'));
+
+  assert.ok(periods[0].props.accessibilityLabel.includes('SIP ₹40,000. Lumpsum ₹7,00,000.'));
+  assert.ok(periods[1].props.accessibilityLabel.includes('SIP ₹17,00,000. Lumpsum ₹1,25,00,000.'));
 });

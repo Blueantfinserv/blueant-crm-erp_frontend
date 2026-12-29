@@ -1,3 +1,4 @@
+import { platformShadow } from '../../theme/shadow';
 import { palette, fontTokens } from '../../theme/designTokens';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button as Pressable } from '../ui/Button';
@@ -62,24 +63,24 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   inputButton: {
-    minWidth: 132,
-    maxWidth: 142,
-    flexGrow: 1,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    shadowColor: palette.text,
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+      minWidth: 132,
+      maxWidth: 142,
+      flexGrow: 1,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+      elevation: 1,
+      ...platformShadow({ shadowColor: palette.text,
+          shadowOpacity: 0.04,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 } })
   },
   inputTextBlock: {
     flex: 1,

@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../theme/shadow';
 import { Surface } from '../../../components/ui/Surface';
 import { palette, fontTokens } from '../../../theme/designTokens';
 import type { ReactNode } from 'react';
@@ -35,7 +36,7 @@ export function ClientVerificationWorkspace({ meeting: m, fields, categories, am
   const heading = (icon: string, title: string) => <View style={s.sectionHeading}><Icon source={icon} size={19} color={title === 'Client PC Verification' || title === 'Client Location' ? palette.teal : title === 'Remarks' ? '#B7791F' : '#3159AD'} /><Text style={s.sectionTitle}>{title}</Text></View>;
   return <View nativeID="blueant-client-verification" style={[s.root, { maxHeight: Math.max(240, Math.floor((height - (width < 760 ? 20 : 32)) * 0.94)) }]}>
     <View style={[s.header, { marginHorizontal: horizontalInset }, contentWidth > 0 && { width: Math.max(0, contentWidth - horizontalInset * 2), alignSelf: 'flex-start', marginRight: 0 }]}>
-      <View pointerEvents="none" style={s.patternCircle} /><View pointerEvents="none" style={s.patternRing} /><View pointerEvents="none" style={s.patternStripe} />
+      <View  style={[s.patternCircle, { pointerEvents: "none" }]} /><View  style={[s.patternRing, { pointerEvents: "none" }]} /><View  style={[s.patternStripe, { pointerEvents: "none" }]} />
       <View style={s.avatar}><Icon source="account-outline" size={23} color={palette.white} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={s.status}><View style={s.dot} /><Text style={s.statusText}>CLIENT MEETING VERIFICATION</Text></View>
@@ -70,7 +71,7 @@ export function ClientVerificationWorkspace({ meeting: m, fields, categories, am
 
 const s = StyleSheet.create({
   root: { flexShrink: 1, minHeight: 0, backgroundColor: '#F7F9FD' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginTop: 10, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#24366F', borderRadius: 14, overflow: 'hidden', shadowColor: '#182550', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.13, shadowRadius: 8, elevation: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginTop: 10, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#24366F', borderRadius: 14, overflow: 'hidden', elevation: 4, ...platformShadow({ shadowColor: '#182550', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.13, shadowRadius: 8 }) },
   patternCircle: { position: 'absolute', width: 180, height: 180, borderRadius: 90, right: 80, top: -120, backgroundColor: 'rgba(255,255,255,0.06)' },
   patternRing: { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 24, borderColor: 'rgba(255,255,255,0.04)', right: 145, bottom: -180 },
   patternStripe: { position: 'absolute', width: 70, height: 160, backgroundColor: 'rgba(255,255,255,0.04)', right: 30, top: -70, transform: [{ rotate: '-30deg' }] },
@@ -96,7 +97,7 @@ const s = StyleSheet.create({
   tintAmber: { backgroundColor: '#FFFAF0', borderColor: '#F1E5CC' },
   verificationCard: { backgroundColor: '#F0FAF7', borderColor: '#CBE7DD', borderLeftWidth: 3, borderLeftColor: '#20A58C' },
   summaryValue: { fontSize: fontTokens.bodySmall, fontWeight: '800', color: '#17264A' },
-  card: { gap: 7, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#DFE5F3', backgroundColor: palette.white, shadowColor: '#233B70', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.035, shadowRadius: 6 },
+  card: { gap: 7, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#DFE5F3', backgroundColor: palette.white, ...platformShadow({ shadowColor: '#233B70', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.035, shadowRadius: 6 }) },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionTitle: { fontSize: fontTokens.bodyMedium, fontWeight: '800', color: '#15254C' },
   subtitle: { fontSize: fontTokens.caption, color: palette.muted, marginTop: -4 },

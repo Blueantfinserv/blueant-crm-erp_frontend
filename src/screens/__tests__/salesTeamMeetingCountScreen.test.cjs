@@ -30,6 +30,7 @@ function harness({ records = meetings, loading = false, error = null, prospects 
       { StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width }) },
     ),
     'react-native-paper': { Icon: 'Icon' },
+    'src/components/ui/SearchField.tsx': { SearchField: 'TextInput' },
  'src/components/CustomDateRangeFilter.tsx': { CustomDateRangeFilter: 'CustomDateRangeFilter' },
     'src/screens/salesTeam/taskMapper.ts': {
       mapTeamProspectToSalesTask: (item, index) => ({ id: item.meetingCode, leadId: item.leadId, name: item.clientName, remarks: item.lastRemarks, index }),

@@ -28,6 +28,7 @@ import type { MeetingStatusCategory } from '../meetingTrends';
 import { paginateMeetingStatusListItems } from '../meetingStatusListUtils';
 
 type Props = {
+  footer?: import('react').ReactNode;
   list: DashboardListCard;
   userId?: number;
   employeeCode?: string;
@@ -104,7 +105,7 @@ const rowColors = [
   { accent: '#F97316', background: '#FFF9F4', border: '#FFEDD5', soft: '#FFF0E3' },
   { accent: palette.success, background: '#F5FCF7', border: '#DCFCE7', soft: '#E7F8EC' },
 ] as const;
-export function DashboardListScreen({ list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingCountMode = 'atLeast', meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
+export function DashboardListScreen({ footer, list, userId, employeeCode, includeClientMeetings = false, initialPeriod = 'today', meetingNumber, meetingCountMode = 'atLeast', meetingStatusCategory, onBack, onOpenDetails, externalState }: Props) {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<DashboardListPeriod | 'custom'>(initialPeriod);
   const [customRange, setCustomRange] = useState({ from: '', to: '' });
@@ -541,6 +542,7 @@ export function DashboardListScreen({ list, userId, employeeCode, includeClientM
             </View>
           </View>
         ) : null}
+        {footer}
         </Surface>
       </ScrollView>
 

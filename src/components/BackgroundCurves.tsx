@@ -10,7 +10,7 @@ export function BackgroundCurves({ variant }: Props) {
 
   if (variant === 'mobile') {
     return (
-      <View pointerEvents="none" style={styles.layer}>
+      <View  style={[styles.layer, { pointerEvents: "none" }]}>
         <View style={[styles.blob, styles.mobileBlobTop]} />
         <View style={[styles.blobShade, styles.mobileBlobTopShade]} />
         <View style={[styles.blobShadeDark, styles.mobileBlobTopShadeDark]} />
@@ -32,7 +32,7 @@ export function BackgroundCurves({ variant }: Props) {
 
   if (variant === 'tablet') {
     return (
-      <View pointerEvents="none" style={styles.layer}>
+      <View  style={[styles.layer, { pointerEvents: "none" }]}>
         <View style={[styles.blob, styles.tabletBlobTop]} />
         <View style={[styles.blobShade, styles.tabletBlobTopShade]} />
         <View style={[styles.blobShadeDark, styles.tabletBlobTopShadeDark]} />
@@ -52,7 +52,7 @@ export function BackgroundCurves({ variant }: Props) {
   }
 
   return (
-    <View pointerEvents="none" style={styles.layer}>
+    <View  style={[styles.layer, { pointerEvents: "none" }]}>
       <View style={[styles.blob, isUltraWide ? styles.desktopBlobTopUltra : styles.desktopBlobTop]} />
       <View style={[styles.blobShade, isUltraWide ? styles.desktopBlobTopShadeUltra : styles.desktopBlobTopShade]} />
       <View style={[styles.blobShadeDark, isUltraWide ? styles.desktopBlobTopShadeDarkUltra : styles.desktopBlobTopShadeDark]} />

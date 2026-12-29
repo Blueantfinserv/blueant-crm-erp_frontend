@@ -5,8 +5,8 @@ import type { MeetingSummary, PageResponse } from '../../types/meeting';
 import { getWeeklyTrendRange } from '../../modules/salesManager/dashboard/meetingTrends';
 import { getTeamMeetingPerformance, type TeamMeetingPerformance } from './teamMeetingPerformance';
 import { teamProspectScope } from './teamProspectStore';
+import { TEAM_DASHBOARD_PAGE_SIZE } from './dashboardRequestConfig';
 
-const PAGE_SIZE = 100;
 const DEFAULT_HISTORY_START = '2000-01-01';
 const emptyCounts = () => Array<number | null>(10).fill(null);
 const performanceCache = new Map<string, TeamMeetingPerformance>();
@@ -81,7 +81,7 @@ export function useTeamMeetingPerformance(userId: string | number | undefined, d
         const startDate = prospectStartDate < trendStartDate ? prospectStartDate : trendStartDate;
         const filter = { fromDate: startDate > day ? day : startDate, toDate: day, verificationStatuses: ['PENDING', 'VERIFIED'] };
         const first = validatePage(
-          (await meetingApi.getTeamConductedMeetings(filter, 0, PAGE_SIZE, controller.signal)).data,
+          (await meetingApi.getTeamConductedMeetings(filter, 0, TEAM_DASHBOARD_PAGE_SIZE, controller.signal)).data,
           0,
         );
         const pages: MeetingSummary[][] = [first.content ?? []];

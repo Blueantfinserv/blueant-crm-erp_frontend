@@ -29,7 +29,7 @@ export function Sidebar({ modules, activeModule, onModulePress, collapsed, onTog
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <ModuleMenu modules={modules} activeModule={activeModule} onModulePress={onModulePress} collapsed={collapsed} />
       </ScrollView>
-      <View pointerEvents="none" style={styles.shapeWrap}>
+      <View  style={[styles.shapeWrap, { pointerEvents: "none" }]}>
         <Svg width="100%" height="100%" viewBox="0 0 220 300" preserveAspectRatio="none">
           <Path
             d="M0 89
@@ -44,7 +44,7 @@ export function Sidebar({ modules, activeModule, onModulePress, collapsed, onTog
           />
         </Svg>
       </View>
-      <View pointerEvents="none" style={styles.shapeWrapTop}>
+      <View  style={[styles.shapeWrapTop, { pointerEvents: "none" }]}>
         <Svg width="100%" height="100%" viewBox="0 0 220 300" preserveAspectRatio="none">
           <Path
             d="M10 79

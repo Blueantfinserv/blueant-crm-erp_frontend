@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 export function LoadingSkeleton({ children, style, accessibilityLabel = 'Loading dashboard data' }: {
   children: ReactNode;
@@ -9,13 +9,13 @@ export function LoadingSkeleton({ children, style, accessibilityLabel = 'Loading
   const opacity = useRef(new Animated.Value(0.35)).current;
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
-      Animated.timing(opacity, { toValue: 0.8, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(opacity, { toValue: 0.35, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.8, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform?.OS !== 'web' }),
+      Animated.timing(opacity, { toValue: 0.35, duration: 650, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform?.OS !== 'web' }),
     ]));
     animation.start();
     return () => animation.stop();
   }, [opacity]);
-  return <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={accessibilityLabel} pointerEvents="none" style={[style, { opacity }]}>{children}</Animated.View>;
+  return <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={accessibilityLabel}  style={[style, { opacity }, { pointerEvents: "none" }]}>{children}</Animated.View>;
 }
 
 export function SkeletonBlock({ style }: { style?: StyleProp<ViewStyle> }) {

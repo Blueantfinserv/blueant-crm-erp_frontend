@@ -1,3 +1,4 @@
+import { platformShadow } from '../theme/shadow';
 import { Badge } from '../components/ui/Badge';
 import { Surface } from '../components/ui/Surface';
 import { palette, fontTokens } from '../theme/designTokens';
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   rows: { padding: 10, gap: 8 },
   mobileRows: { paddingHorizontal: 18, gap: 12 },
   row: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderRadius: 14 },
-  mobileRow: { minHeight: 0, flexWrap: 'wrap', padding: 14, borderRadius: 18, shadowColor: palette.text, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  mobileRow: { minHeight: 0, flexWrap: 'wrap', padding: 14, borderRadius: 18, elevation: 3, ...platformShadow({ shadowColor: palette.text, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }) },
   recordNumber: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   recordNumberText: { fontSize: fontTokens.bodySmall, fontWeight: '900' },
   recordCopy: { flex: 1, minWidth: 120, gap: 3 },

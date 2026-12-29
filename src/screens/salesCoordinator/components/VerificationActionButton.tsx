@@ -1,6 +1,6 @@
 import { palette } from '../../../theme/designTokens';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 
@@ -17,14 +17,14 @@ export function VerificationActionButton({ kind, label, disabled, onPress, style
   const press = () => {
     if (disabled || locked.current) return;
     locked.current = true; setActive(true); progress.setValue(0);
-    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(1.4)), useNativeDriver: Platform?.OS !== 'web' }).start();
     timer.current = setTimeout(() => {
       timer.current = null; locked.current = false; setActive(false); onPress();
     }, 420);
   };
   return <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || active, busy: active }} disabled={disabled || active} onPress={press}
     style={[style, { overflow: 'hidden' }, active && { backgroundColor: kind === 'verify' ? palette.success : '#E11D48', borderColor: kind === 'verify' ? palette.success : '#E11D48', opacity: 1 }]}>
-    <Animated.View pointerEvents="none" style={{ opacity: active ? 0 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>{children}</Animated.View>
-    {active ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }] }}><Icon source={kind === 'verify' ? 'check' : 'close'} size={30} color={palette.white} /></Animated.View> : null}
+    <Animated.View  style={[{ opacity: active ? 0 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, { pointerEvents: "none" }]}>{children}</Animated.View>
+    {active ? <Animated.View  style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }] }, { pointerEvents: "none" }]}><Icon source={kind === 'verify' ? 'check' : 'close'} size={30} color={palette.white} /></Animated.View> : null}
   </Pressable>;
 }

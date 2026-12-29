@@ -15,6 +15,17 @@ const model={status:{total:4,twice:1,once:1,notMet:1,visitedNotMet:1},clients:tr
 function nodes(tree){if(!tree||typeof tree!=='object')return[];if(Array.isArray(tree))return tree.flatMap(nodes);return[tree,...nodes(tree.props?.children)];}
 const style=node=>{const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;return Object.assign({},...([value].flat().filter(Boolean)));};
 
+test('web pie slices use DOM click events while native retains press events',()=>{
+ try {
+  for(const platform of ['web','ios']) {
+   dependencies['react-native'].Platform={OS:platform};
+   const slice=nodes(exported.MeetingStatusTrendsSection({data:model})).find(node=>node.props?.testID==='meeting-status-pie-slice');
+   assert.equal(typeof slice.props[platform==='web'?'onClick':'onPress'],'function');
+   assert.equal(slice.props[platform==='web'?'onPress':'onClick'],undefined);
+  }
+ } finally { delete dependencies['react-native'].Platform; }
+});
+
 test('annual weekly charts mark the first calendar day of all twelve months',()=>{
  const start=Date.UTC(2025,11,29);
  const points=Array.from({length:52},(_,index)=>({month:new Date(start+index*7*86400000).toISOString().slice(0,10),label:`Week ${index+1}`,count:index%7}));
@@ -54,6 +65,14 @@ test('unavailable data displays dashes without drawing false zero charts and SVG
  const unknown={status:{total:null,twice:null,once:null,notMet:null},clients:{...trend,points:trend.points.map(point=>({...point,count:null})),growth:null},meetings:{...trend,points:trend.points.map(point=>({...point,count:null})),growth:null}};
  const all=nodes(exported.MeetingStatusTrendsSection({data:unknown}));assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,0);
  const full=nodes(exported.MeetingStatusTrendsSection({data:model}));const ids=full.filter(node=>node.type==='LinearGradient').map(node=>node.props.id);assert.equal(new Set(ids).size,2);
+});
+
+test('trend empty messages replace unavailable data with a clear state instead of a zero line',()=>{
+ const points=trend.points.map(point=>({...point,count:null}));
+ const all=nodes(exported.Trend({title:'Meeting Conducted Trend',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,allowMissingPoints:false,flatMissingPoints:false,emptyMessage:'Unique meeting trend is not available yet.'}));
+ assert.equal(all.some(node=>node.type==='Text'&&node.props.children==='Unique meeting trend is not available yet.'),true);
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,0);
+ assert.equal(all.some(node=>node.type==='Svg'&&node.props.testID!=='meeting-status-pie'),false);
 });
 
 test('SM meeting status renders a pie chart and four buttons that open the matching lists',()=>{
@@ -272,4 +291,61 @@ test('pie hover shows the percentage for each role layout and clears on leave',(
   slice.props.onMouseLeave();
   assert.equal(hoveredStatus,null);
  }
+});
+
+
+test('annual missing-month gaps are not plotted as zero or bridged by a curve',()=>{
+ hoveredStatus=null;
+ const points=Array.from({length:12},(_,index)=>({month:`2026-${String(index+1).padStart(2,'0')}`,label:String(index),count:[8,9,11].includes(index)?index:null}));
+ const all=nodes(exported.Trend({title:'Annual Meetings',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,allowMissingPoints:true,pointUnit:'month',showValues:false,onSelectPoint(){}}));
+ const lines=all.filter(node=>node.type==='Path'&&node.props.stroke==='#14852A');
+ assert.equal(lines.length,2);
+ assert.ok(lines[0].props.d.includes('212.5'));assert.ok(!lines[0].props.d.includes('287.5'));
+ assert.equal(all.filter(node=>node.props?.testID==='trend-point').length,3);
+ const control=all.find(node=>node.props?.testID==='trend-point-selector');
+ assert.match(control.props.accessibilityLabel,/Select a month/);
+ assert.equal(control.props.accessibilityValue.max,11);
+});
+
+
+test('monthly annual plots show twelve guides and markers only where backend values exist',()=>{
+ hoveredStatus=null;
+ const points=Array.from({length:12},(_,index)=>({month:`2026-${String(index+1).padStart(2,'0')}`,label:String(index),count:index>=10?index:null}));
+ const all=nodes(exported.Trend({title:'Annual',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,showChartDetails:true,allowMissingPoints:true,showValues:false,onSelectPoint(){}}));
+ assert.equal(all.filter(node=>node.type==='Path'&&node.props.stroke==='#E8EEF7').length,12);
+ assert.deepEqual(all.filter(node=>node.props?.testID==='trend-month-marker').map(node=>node.props.accessibilityLabel),['2026-11-01','2026-12-01']);
+});
+test('individual yearly trend cards wrap independently without changing the default trend layout',()=>{
+ for(width of [390,900,1440]){
+  const tree=exported.MeetingStatusTrendsSection({data:model,individualTrendCards:true,clientTrend:'clients',sipTrend:'sip',businessTrend:'business',meetingTrend:'meetings'});
+  assert.equal(tree.props.children.length,4);
+  assert.deepEqual(tree.props.children.map(node=>node.props.children),['clients','sip','business','meetings']);
+  assert.equal(tree.props.children[0].props.style.flexBasis,width<768?'100%':width<1200?'48%':'23%');
+ }
+});
+
+
+test('flat missing months draw Jan-Dec at baseline without labels while hover retains unavailable values',()=>{
+ hoveredStatus=null;
+ const points=Array.from({length:12},(_,index)=>({month:`2026-${String(index+1).padStart(2,'0')}`,label:String(index),count:null}));
+ let selected;
+ const all=nodes(exported.Trend({title:'Annual',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,chartHeight:96,showChartDetails:true,allowMissingPoints:true,flatMissingPoints:true,showYAxisValues:false,onSelectPoint:point=>selected=point}));
+ assert.equal(all.filter(node=>node.props?.testID==='trend-axis-label').length,0);
+ assert.equal(all.filter(node=>node.type==='Path'&&node.props.stroke==='#DCE5F1').length,5);
+ const line=all.find(node=>node.type==='Path'&&node.props.stroke==='#14852A');
+ assert.ok(line.props.d.startsWith('M 6 88 L 12.5 88'));
+ assert.ok(line.props.d.endsWith('L 294 88'));
+ assert.equal(all.filter(node=>node.props?.testID==='trend-month-marker').length,12);
+ all.find(node=>node.props?.testID==='trend-point-selector').props.onPress({nativeEvent:{locationX:0}});
+ assert.equal(selected.count,null);
+});
+test('missing months between known months carry the last plotted level without mutating counts',()=>{
+ hoveredStatus=null;
+ const points=Array.from({length:12},(_,index)=>({month:`2026-${String(index+1).padStart(2,'0')}`,label:String(index),count:index===2?4:index===4?8:null}));
+ const all=nodes(exported.Trend({title:'Annual',icon:'calendar',color:'#14852A',data:{points,growth:null},compact:false,showChartDetails:true,allowMissingPoints:true,flatMissingPoints:true,showYAxisValues:false}));
+ const markers=all.filter(node=>node.props?.testID==='trend-point');
+ assert.equal(style(markers[0]).top,'88%');
+ assert.equal(style(markers[2]).top,style(markers[3]).top);
+ assert.equal(style(markers[4]).top,style(markers[11]).top);
+ assert.equal(points[3].count,null);assert.equal(points[11].count,null);
 });

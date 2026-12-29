@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '../../../..');
 const clientSource = fs.readFileSync(path.join(root, 'components/ClientMeetingScheduleForm.tsx'), 'utf8');
 const start = clientSource.indexOf('    if (!client.clientCode)');
 const end = clientSource.indexOf('    setSaving(true)', start);
-const validateClient = new Function('values', `let error; const { client, outcome, remarks, mode, aloneWith, businessChoice, meetingAddress, meetingLocation, coordinates, nextPlanDate } = values; const MEETING_LOCATIONS=['Noida']; const role=undefined; const getNotConductedFollowUp=()=>({value:'2026-11-04'}); const followUpOptions=()=>[{value:'2026-11-04'}]; const setError=value=>{error=value}; function validate(){${clientSource.slice(start, end)}} validate(); return error;`);
+const validateClient = new Function('values', `let error; const { client, outcome, remarks, mode, aloneWith, businessChoice, meetingAddress, meetingLocation, coordinates, nextPlanDate } = values; const MEETING_LOCATIONS=['Noida']; const role=undefined; const getNotConductedFollowUp=()=>({value:'2026-11-04'}); const getMeetingFollowUpOptions=()=>[{value:'2026-11-04'}]; const setError=value=>{error=value}; function validate(){${clientSource.slice(start, end)}} validate(); return error;`);
 const valid = { client: {clientCode:'C1'}, outcome:'CONDUCTED', remarks:'Discussion', mode:'PHYSICAL', aloneWith:'SELF', businessChoice:'SERVICE', meetingAddress:'Home address', meetingLocation:'Noida', coordinates:{latitude:0,longitude:0}, nextPlanDate:'2026-11-04' };
 test('conducted client meetings require every visible editable field', () => {
  assert.equal(validateClient(valid), undefined);

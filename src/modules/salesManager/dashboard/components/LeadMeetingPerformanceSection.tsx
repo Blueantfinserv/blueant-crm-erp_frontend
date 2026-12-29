@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../../theme/shadow';
 import { Surface } from '../../../../components/ui/Surface';
 import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo, useEffect, useRef, type ReactNode } from 'react';
@@ -16,7 +17,7 @@ type Metric = {
   label: string;
   value: number | string;
   target?: number | string;
-  period: DashboardListPeriod;
+  period?: DashboardListPeriod;
   disabled?: boolean;
   onPress?: () => void;
 };
@@ -41,6 +42,8 @@ type Props = {
   contactCycles?: readonly ContactCycle[];
   showSecondCoverageGraph?: boolean;
   cycleError?: string | null;
+  onSelectContactCyclePeriod?: (periodIndex: number) => void;
+  onRetryContactCycle?: () => void;
   clientMetrics: readonly Metric[];
   meetingMetrics: readonly Metric[];
   meetingCounts: readonly (number | null)[];
@@ -49,6 +52,7 @@ type Props = {
   meetingEntityLabel?: string;
   businessGeneratedLayout?: boolean;
   businessSummary?: ReactNode;
+  clientMetricTitle?: string;
   showOtherMeetings?: boolean;
   otherMeetingCount?: number | null;
   otherMeetingError?: string | null;
@@ -95,9 +99,9 @@ const MetricCard = memo(function MetricCard({
           <Pressable preserveLayout
             key={metric.label}
             accessibilityRole="button"
-            accessibilityLabel={`${metric.label}: ${metric.value}${onSelect && !metric.disabled ? `. Open ${title.toLowerCase()} list.` : ''}`}
-            disabled={!onSelect || metric.disabled}
-            onPress={() => { if (!metric.disabled) { if (metric.onPress) metric.onPress(); else onSelect?.(metric.period); } }}
+            accessibilityLabel={`${metric.label}: ${metric.value}${onSelect && !metric.disabled && metric.period ? `. Open ${title.toLowerCase()} list.` : ''}`}
+            disabled={!onSelect || metric.disabled || !metric.period}
+            onPress={() => { if (!metric.disabled) { if (metric.onPress) metric.onPress(); else if (metric.period) onSelect?.(metric.period); } }}
             style={({ pressed }) => [
               styles.metric,
               compact && styles.mobileMetric,
@@ -159,7 +163,7 @@ function AnimatedMeetingBar({ delay, height, colors, style, testID }: Omit<Meeti
 }
 
 function BarShine() {
-  return <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+  return <View  style={[StyleSheet.absoluteFillObject, { pointerEvents: "none" }]}>
     <LinearGradient colors={['rgba(255,255,255,0.48)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.barShine} />
     <View style={styles.barFoot} />
   </View>;
@@ -179,6 +183,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   contactCycles,
   showSecondCoverageGraph = false,
   cycleError,
+  onSelectContactCyclePeriod,
+  onRetryContactCycle,
   clientMetrics,
   meetingMetrics,
   meetingCounts,
@@ -187,6 +193,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
   meetingEntityLabel = 'leads',
   businessGeneratedLayout = false,
   businessSummary,
+  clientMetricTitle,
   showOtherMeetings = false,
   otherMeetingCount = null,
   otherMeetingError,
@@ -254,8 +261,8 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
             </View>}
           </View>
           {meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{meetingError}</Text> : null}
-          {cycleError && !meetingError ? <Text accessibilityRole="alert" style={styles.errorText}>{cycleError}</Text> : null}
-          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart showSecondCoverageGraph={showSecondCoverageGraph} cycles={contactCycles} height={graphHeight} onSelectMetric={(metric, periodIndex, year) => onOpenList?.('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, chartOnly && styles.chartOnlyChartBody, isMobile && styles.mobileChartBody]}>
+          {cycleError && !meetingError ? <View style={styles.cycleError}><Text accessibilityRole="alert" style={styles.errorText}>{cycleError}</Text>{onRetryContactCycle ? <Pressable label="Retry" onPress={onRetryContactCycle} /> : null}</View> : null}
+          {businessGeneratedLayout && contactCycles ? <ClientContactCycleChart showSecondCoverageGraph={showSecondCoverageGraph} cycles={contactCycles} height={graphHeight} onSelectPeriod={onSelectContactCyclePeriod} onSelectMetric={(metric, periodIndex, year) => onOpenList?.('client-contact-cycle-list', { contactCycle: { metric, periodIndex, year } })} /> : <View style={[styles.chartBody, chartOnly && styles.chartOnlyChartBody, isMobile && styles.mobileChartBody]}>
             <View style={[styles.yAxis, { height: graphHeight }]}>
               {ticks.map((tick) => (
                 <Text
@@ -280,12 +287,12 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
                 isMobile && { width: Math.max(exactMeetingCounts ? 640 : 0, width - 48), flexBasis: Math.max(exactMeetingCounts ? 640 : 0, width - 48) },
               ]}>
                 <View style={[styles.plotGraph, { height: graphHeight }]}>
-                  <LinearGradient pointerEvents="none" colors={[palette.white, '#F1F6FF']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFillObject, styles.plotBackdrop]} />
+                  <LinearGradient  colors={[palette.white, '#F1F6FF']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFillObject, styles.plotBackdrop, { pointerEvents: "none" }]} />
                   {ticks.map((tick) => (
                     <View
                       key={tick}
-                      pointerEvents="none"
-                      style={[styles.gridLine, { bottom: (graphHeight * tick) / maxCount }]}
+
+                      style={[styles.gridLine, { bottom: (graphHeight * tick) / maxCount }, { pointerEvents: "none" }]}
                     />
                   ))}
                   <View style={styles.barsRow}>
@@ -355,7 +362,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         </View>
         {clientMeetingTrends && !chartOnly ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
           <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />
-          <MetricCard title="Client Created" icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
+          <MetricCard title={clientMetricTitle ?? 'Client Created'} icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"
             height={112} metrics={clientMetrics} compact={isMobile} error={clientError} />
         </View> : null}
       </View>
@@ -375,15 +382,15 @@ const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   chartOnlySection: {
-    height: '100%',
-    padding: 0,
-    gap: 0,
-    borderWidth: 0,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    elevation: 0,
+      height: '100%',
+      padding: 0,
+      gap: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+      elevation: 0,
+      ...platformShadow({ shadowOpacity: 0,
+          shadowRadius: 0 })
   },
   sectionHeading: {
     minHeight: 24,
@@ -551,6 +558,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: '600',
   },
+  cycleError: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   chartColumn: {
     minWidth: 0,
     gap: theme.spacing.xs,
@@ -574,7 +582,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   chartIdentity: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#BED3FC', borderRadius: 16, backgroundColor: '#EAF2FF', shadowColor: palette.primary, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  totalBadge: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#BED3FC', borderRadius: 16, backgroundColor: '#EAF2FF', ...platformShadow({ shadowColor: palette.primary, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } }) },
   totalBadgeLabel: { fontSize: fontTokens.caption, lineHeight: 14, fontWeight: '600', color: '#365A91' },
   totalBadgeValue: { fontSize: fontTokens.bodySmall, lineHeight: 16, fontWeight: '900', color: palette.primary },
   chartTitle: {
@@ -658,29 +666,29 @@ const styles = StyleSheet.create({
   frequencyPrimaryColumn: { transform: [{ translateX: 6 }] },
   frequencyExactColumn: { transform: [{ translateX: -6 }] },
   barGlow: {
-    shadowColor: palette.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.55,
-    shadowRadius: 8,
-    elevation: 5,
+      elevation: 5,
+      ...platformShadow({ shadowColor: palette.primary,
+          shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: 0.55,
+          shadowRadius: 8 })
   },
   barCount: {
-    position: 'absolute',
-    color: '#1D4ED8',
-    backgroundColor: palette.white,
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#D5E4FC',
-    shadowColor: palette.primary,
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 2 },
-    fontSize: fontTokens.small,
-    lineHeight: 15,
-    fontWeight: '800',
-    overflow: 'hidden',
+      position: 'absolute',
+      color: '#1D4ED8',
+      backgroundColor: palette.white,
+      paddingHorizontal: 7,
+      paddingVertical: 1,
+      borderRadius: 7,
+      borderWidth: 1,
+      borderColor: '#D5E4FC',
+      fontSize: fontTokens.small,
+      lineHeight: 15,
+      fontWeight: '800',
+      overflow: 'hidden',
+      ...platformShadow({ shadowColor: palette.primary,
+          shadowOpacity: 0.08,
+          shadowRadius: 3,
+          shadowOffset: { width: 0, height: 2 } })
   },
   mobileBarCount: { fontSize: 9, lineHeight: 12, paddingHorizontal: 5 },
   featuredBarCount: { backgroundColor: palette.primary, borderColor: palette.primary, color: palette.white },

@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../theme/shadow';
 import { fontTokens } from '../../../theme/designTokens';
 import { Surface } from '../../../components/ui/Surface';
 import { DropdownTrigger, DropdownOption } from '../../../components/ui/DropdownControls';
@@ -170,21 +171,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionButton: {
-    flex: 1,
-    minHeight: 26,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    shadowColor: 'rgba(15, 23, 42, 0.30)',
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    elevation: 8,
-    overflow: 'hidden',
+      flex: 1,
+      minHeight: 26,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      elevation: 8,
+      overflow: 'hidden',
+      ...platformShadow({ shadowColor: 'rgba(15, 23, 42, 0.30)',
+          shadowOpacity: 1,
+          shadowRadius: 12,
+          shadowOffset: {
+              width: 0,
+              height: 6,
+          } })
   },
   actionButtonPrimary: {
     backgroundColor: 'rgba(37, 99, 235, 0.92)',

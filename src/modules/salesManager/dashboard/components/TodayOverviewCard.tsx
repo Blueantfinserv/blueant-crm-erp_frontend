@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../../theme/shadow';
 import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -128,12 +129,12 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
       ) : (
         <>
           <View
-            pointerEvents="none"
-            style={[styles.decorativeCircleLarge, { backgroundColor: `${card.accentColor}0D` }]}
+
+            style={[styles.decorativeCircleLarge, { backgroundColor: `${card.accentColor}0D` }, { pointerEvents: "none" }]}
           />
           <View
-            pointerEvents="none"
-            style={[styles.decorativeCircleSmall, { backgroundColor: `${card.accentColor}14` }]}
+
+            style={[styles.decorativeCircleSmall, { backgroundColor: `${card.accentColor}14` }, { pointerEvents: "none" }]}
           />
         </>
       )}
@@ -179,7 +180,7 @@ export const TodayOverviewCard = memo(function TodayOverviewCard({
 export function RankBlock({ rank, compact = false, label = 'Your Rank', emptyValue = '\u2014' }: { rank: number | null; compact?: boolean; label?: string; emptyValue?: string }) {
   return (
     <View accessible accessibilityLabel={`${label}: ${rank ?? 'unavailable'}`} style={[styles.rankBlock, compact && styles.rankBlockPhone]}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View  style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
         <Svg width="100%" height="100%" viewBox="0 0 280 90" preserveAspectRatio="none">
           <Path d="M90 90 C190 94 252 76 280 43 L280 90 Z" fill="#F5B92F" />
           <Path d="M0 0 H280 V33 C190 4 90 50 0 30 Z" fill={palette.white} opacity="0.035" />
@@ -211,7 +212,7 @@ function NotchedCardBackground({
   };
 
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View  style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]}>
       <Svg width="100%" height="100%" viewBox="0 0 160 72" preserveAspectRatio="none">
         <Path d={paths[position]} fill={fill} stroke={stroke} strokeWidth="1.3" />
       </Svg>
@@ -222,7 +223,7 @@ function NotchedCardBackground({
 export function RankingCircle({ rank, compact = false, prominent = false }: { rank: number | null; compact?: boolean; prominent?: boolean }) {
   return (
     <View accessible accessibilityLabel={`Rank: ${rank ?? 'unavailable'}`} style={[styles.rankCircle, compact && styles.rankCircleCompact, prominent && styles.smRank, prominent && compact && styles.smRankCompact]}>
-      <View pointerEvents="none" style={[styles.rankCircleGlow, compact && styles.rankCircleGlowCompact]} />
+      <View  style={[styles.rankCircleGlow, compact && styles.rankCircleGlowCompact, { pointerEvents: "none" }]} />
       <Icon source="trophy-outline" size={prominent ? 30 : compact ? 20 : 24} color={palette.white} />
       <Text style={[styles.rankCircleLabel, compact && styles.rankCircleLabelCompact, prominent && styles.smRankLabel]}>RANK</Text>
       <Text style={[styles.rankCircleValue, compact && styles.rankCircleValueCompact, prominent && styles.smRankValue]}>{rank == null ? (prominent ? '—' : '-') : `#${rank}`}</Text>
@@ -232,7 +233,7 @@ export function RankingCircle({ rank, compact = false, prominent = false }: { ra
 
 const styles = StyleSheet.create({
   smCardShell: { width: '100%', minHeight: 112 },
-  smCard: { width: '100%', minHeight: 88, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 14, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  smCard: { width: '100%', minHeight: 88, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 14, ...platformShadow({ shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }) },
   smCardPhone: { minHeight: 46, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10 },
   smIcon: { position: 'absolute', top: 11, left: 7, width: 20, height: 22, backgroundColor: 'transparent' },
   smIconPhone: { top: 7, left: 4, width: 17, height: 18 },
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   smCardTitlePhone: { paddingLeft: 18, minHeight: 14, fontSize: 8, lineHeight: 9 },
   smValue: { fontSize: 26, lineHeight: 32, fontWeight: '800' },
   smValuePhone: { fontSize: fontTokens.bodyLarge, lineHeight: 19 },
-  rankBlock: { flex: 1, width: '100%', minWidth: 0, minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#112041', overflow: 'hidden', shadowColor: palette.text, shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  rankBlock: { flex: 1, width: '100%', minWidth: 0, minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#112041', overflow: 'hidden', elevation: 3, ...platformShadow({ shadowColor: palette.text, shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }) },
   rankBlockPhone: { minHeight: 46, gap: 4, padding: 3, borderRadius: 10 },
   rankTrophy: { flexShrink: 1 },
   rankBlockCopy: { minWidth: 0, flexShrink: 1 },
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
   rankBlockLabelPhone: { fontSize: 8, lineHeight: 10 },
   rankBlockValue: { color: '#FBBF24', fontSize: 32, lineHeight: 36, fontWeight: '800' },
   rankBlockValuePhone: { fontSize: fontTokens.headingLarge, lineHeight: 22 },
-  smScoreCard: { minHeight: 112, paddingHorizontal: 14, borderRadius: 18, shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  smScoreCard: { minHeight: 112, paddingHorizontal: 14, borderRadius: 18, ...platformShadow({ shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }) },
   smScoreTitle: { fontSize: fontTokens.caption, lineHeight: 14 },
   smNeutralBadge: { borderColor: '#DCE7E0', backgroundColor: '#F8FAF9' },
   smRank: { width: 128, height: 128, borderRadius: 64 },
@@ -298,22 +299,22 @@ const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   rankCircle: {
-    position: 'relative',
-    width: 108,
-    height: 108,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: 4,
-    borderColor: '#BBF7D0',
-    borderRadius: 54,
-    backgroundColor: palette.success,
-    shadowColor: palette.success,
-    shadowOpacity: 0.38,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+      position: 'relative',
+      width: 108,
+      height: 108,
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      borderWidth: 4,
+      borderColor: '#BBF7D0',
+      borderRadius: 54,
+      backgroundColor: palette.success,
+      elevation: 10,
+      ...platformShadow({ shadowColor: palette.success,
+          shadowOpacity: 0.38,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 } })
   },
   rankCircleGlow: {
     position: 'absolute',
@@ -339,12 +340,12 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   rankCircleCompact: {
-    width: 88,
-    height: 88,
-    borderWidth: 4,
-    borderRadius: 44,
-    shadowRadius: 15,
-    shadowOffset: { width: 0, height: 7 },
+      width: 88,
+      height: 88,
+      borderWidth: 4,
+      borderRadius: 44,
+      ...platformShadow({ shadowRadius: 15,
+          shadowOffset: { width: 0, height: 7 } })
   },
   rankCircleGlowCompact: {
     width: 64,
@@ -369,10 +370,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
   },
   notchedCard: {
-    minHeight: 72,
-    borderWidth: 0,
-    borderRadius: 0,
-    shadowOpacity: 0.08,
+      minHeight: 72,
+      borderWidth: 0,
+      borderRadius: 0,
+      ...platformShadow({ shadowOpacity: 0.08 })
   },
   leftNotchedCard: {
     paddingRight: 48,

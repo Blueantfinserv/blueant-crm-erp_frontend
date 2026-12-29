@@ -240,7 +240,7 @@ test('meeting-number graphs and lists use active-prospect history instead of sch
 test('dashboard list headings are compact and omit helper lines', () => {
   const source = fs.readFileSync(path.join(__dirname, '../DashboardListScreen.tsx'), 'utf8');
   assert.doesNotMatch(source, /PERSONAL ACTIVITY|Activity assigned to|Leads with Meeting/);
-  assert.match(source, /compactTitle: \{ fontSize: 14, lineHeight: 18/);
+  assert.match(source, /compactTitle: \{ fontSize: fontTokens\.bodyMedium, lineHeight: 18/);
 });
 
 test('SM conducted list includes verified history absent from the queue without accessing client history', async () => {

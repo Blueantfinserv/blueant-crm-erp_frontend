@@ -39,7 +39,7 @@ test('member roster uses the existing authenticated dashboard endpoint with no u
     assert.equal(calls[0][1].method, 'POST');
     assert.deepEqual(JSON.parse(calls[0][1].body), {});
     assert.equal(calls[0][1].headers.Authorization, 'Bearer test-session');
-    assert.equal(calls[0][1].signal, controller.signal);
+    assert.ok(calls[0][1].signal instanceof AbortSignal);
   } finally { global.fetch = previousFetch; }
 });
 
@@ -50,14 +50,19 @@ function harness() {
     react: {
       useState: initial => {
         const index = cursor++;
-        if (!(index in states)) states[index] = initial;
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
         return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
       },
       useEffect: effect => effects.push(effect),
     },
     'src/api/meeting.ts': { meetingApi: { getSalesTeamMembers: signal => new Promise((resolve, reject) => requests.push({ signal, resolve, reject })) } },
+    'src/services/SecureStorageService.ts': { SecureStorageService: { getSessionScope: () => 'test-session', subscribeSessionChanges: () => () => {} } },
   });
-  return { effects, requests, render: id => { cursor = 0; return useMappedRmTeam(id); } };
+  return {
+    effects, requests,
+    render: id => { cursor = 0; return useMappedRmTeam(id); },
+    remount: () => { states.length = 0; effects.length = 0; },
+  };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -71,6 +76,20 @@ test('mapped roster loads for current RM-TL and clears old members on account ch
   assert.deepEqual(h.render(90).members, []);
   stop();
   assert.equal(h.requests[0].signal.aborted, true);
+});
+
+test('cached roster is immediately available and is not fetched again after leaving and returning', async () => {
+  const h = harness();
+  h.render(86);
+  h.effects[0]();
+  h.requests[0].resolve({ data: [{ employeeId: 1, employeeName: 'Mapped RM', roleCode: 'RELATIONSHIP_MANAGER' }] });
+  await settle();
+  h.remount();
+  const returned = h.render(86);
+  assert.equal(returned.loading, false);
+  assert.equal(returned.members[0].employeeName, 'Mapped RM');
+  h.effects[0]();
+  assert.equal(h.requests.length, 1);
 });
 
 test('aborted requests cannot publish names and backend errors remain visible for retry', async () => {

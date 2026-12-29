@@ -100,7 +100,8 @@ test('team scorecard loads every history page before publishing the cumulative c
   const result = hook.render(701, '2026-12-16', prospects);
   assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(call => call.page), [0, 1]);
-  assert.ok(calls.every(call => call.size === 100));
+  assert.equal(calls[0].size, 100);
+  assert.equal(calls[1].size, 100);
   assert.ok(calls.every(call => call.filter.fromDate === '2024-01-03' && call.filter.toDate === '2026-12-16'
     && !Object.hasOwn(call.filter, 'smEmployeeId') && !Object.hasOwn(call.filter, 'smTlEmployeeId')));
   assert.deepEqual(result.meetingCounts, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
@@ -194,4 +195,26 @@ test('exact-frequency lists equal adjacent cumulative differences, including ten
  assert.deepEqual(result.exactMeetingsByCount[1].map(row=>row.leadId),[2]);
  assert.equal(result.exactMeetingCounts[9],0);
  assert.equal(result.meetingCounts[9],1);
+});
+
+
+test('meeting history preserves results under smaller server caps and the hard 100-row limit', async () => {
+  const records=Array.from({length:1701},(_,index)=>makeMeeting(`BATCH-${index}`,index%5+1));
+  const prospects=Array.from({length:5},(_,index)=>({leadId:index+1,assignmentDate:'2024-01-03'}));
+  const results=[];
+  for (const cap of [50,100]) {
+    const calls=[];
+    const hook=createHookHarness({getTeamConductedMeetings:async(filter,page,requested)=>{
+      assert.ok(requested<=100); calls.push({filter,page,requested}); const size=Math.min(cap,requested);
+      return {data:{content:records.slice(page*size,(page+1)*size),pageNumber:page,pageSize:size,totalElements:records.length,totalPages:Math.ceil(records.length/size)}};
+    }});
+    hook.render(701,'2026-12-16',prospects); const stop=hook.effects[0]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const result=hook.render(701,'2026-12-16',prospects);
+    assert.equal(result.error,null); assert.equal(result.loading,false);
+    assert.ok(calls.every(call=>JSON.stringify(call.filter)===JSON.stringify({fromDate:'2024-01-03',toDate:'2026-12-16',verificationStatuses:['PENDING','VERIFIED']})));
+    results.push({calls:calls.length,result}); stop();
+  }
+  assert.equal(results[0].calls,35);assert.equal(results[1].calls,18);
+  for(const key of ['meetingCounts','exactMeetingCounts','outsideMeetingCounts','totalMeetingCount','conductedMeetings','periodMeetings']) assert.deepEqual(results[0].result[key],results[1].result[key]);
 });

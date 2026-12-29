@@ -1,3 +1,4 @@
+import { platformShadow } from '../../theme/shadow';
 import { Surface } from '../ui/Surface';
 import { palette, fontTokens } from '../../theme/designTokens';
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
@@ -60,20 +61,20 @@ function formatScore(score: number) {
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
-    flexBasis: 0,
-    minWidth: 0,
-    borderRadius: 20,
-    padding: 13,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.12)',
-    overflow: 'hidden',
-    shadowColor: palette.text,
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 2,
+      flex: 1,
+      flexBasis: 0,
+      minWidth: 0,
+      borderRadius: 20,
+      padding: 13,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: 'rgba(148, 163, 184, 0.12)',
+      overflow: 'hidden',
+      elevation: 2,
+      ...platformShadow({ shadowColor: palette.text,
+          shadowOpacity: 0.06,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 } })
   },
   cardFullWidth: {
     flex: 0,

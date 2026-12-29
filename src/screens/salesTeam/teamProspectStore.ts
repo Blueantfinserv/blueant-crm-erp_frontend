@@ -1,6 +1,7 @@
 import { meetingApi, type TeamProspect } from '../../api/meeting';
 import { SecureStorageService } from '../../services/SecureStorageService';
 import { teamProspectKey } from './taskSelectors';
+import { TEAM_DASHBOARD_PAGE_SIZE } from './dashboardRequestConfig';
 
 export type TeamProspectSnapshot = { scope: string; prospects: TeamProspect[] | null; loading: boolean; error: string | null };
 let snapshot: TeamProspectSnapshot = { scope: '', prospects: null, loading: false, error: null };
@@ -30,7 +31,7 @@ export function loadTeamProspects(scope: string, force = false): Promise<void> {
   const current = () => !controller.signal.aborted && snapshot.scope === scope;
   const promise = (async () => {
     try {
-      const first = (await meetingApi.getTeamProspects({}, 0, 100, controller.signal)).data;
+      const first = (await meetingApi.getTeamProspects({}, 0, TEAM_DASHBOARD_PAGE_SIZE, controller.signal)).data;
       if (!current()) return;
       if (!Array.isArray(first?.content) || !Number.isSafeInteger(first.totalElements) || first.totalElements! < 0
         || !Number.isSafeInteger(first.totalPages) || first.totalPages! < 0

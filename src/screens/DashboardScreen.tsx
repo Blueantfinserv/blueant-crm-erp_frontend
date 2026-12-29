@@ -435,7 +435,7 @@ export function DashboardScreen({ onOpenBusiness, onLogout, role, user, onMenuIt
                     clientMeetingTrends={isLayoutOnlyDashboard && meetingTrends ? { ...meetingTrends, status: clientConducted.status } : undefined}
                     onSelectStatus={onOpenMeetingStatus}
                     clientStatusError={isLayoutOnlyDashboard ? clientConducted.statusError : null}
-                    businessSummary={isLayoutOnlyDashboard ? <BusinessGeneratedSummary onOpen={onOpenBusiness} model={business} role={role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR'} /> : undefined}
+                    businessSummary={isLayoutOnlyDashboard ? <BusinessGeneratedSummary onOpen={onOpenBusiness} model={business} role={role === 'RELATIONSHIP_MANAGER' ? 'RELATIONSHIP_MANAGER' : 'SALES_COORDINATOR'} showYearToDate={false} /> : undefined}
                     clientError={isLayoutOnlyDashboard ? createdClients.error : leadMeetingPerformance.clientError}
                     meetingError={isLayoutOnlyDashboard ? clientConducted.error : leadMeetingPerformance.meetingError}
                     onOpenList={(listId, selection) => {

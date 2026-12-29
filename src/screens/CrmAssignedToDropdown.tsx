@@ -1,3 +1,4 @@
+import { platformShadow } from '../theme/shadow';
 import { Surface } from '../components/ui/Surface';
 import { DropdownTrigger, DropdownOption } from '../components/ui/DropdownControls';
 import { palette, fontTokens } from '../theme/designTokens';
@@ -65,7 +66,7 @@ const styles = StyleSheet.create({
   value: { flex: 1, color: '#28447F', fontSize: fontTokens.small, fontWeight: '700' },
   pressed: { opacity: 0.75 },
   backdrop: { ...StyleSheet.absoluteFillObject },
-  menu: { position: 'absolute', padding: 6, borderWidth: 1, borderColor: '#DFE6F5', borderRadius: 14, backgroundColor: palette.white, shadowColor: '#172B50', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+  menu: { position: 'absolute', padding: 6, borderWidth: 1, borderColor: '#DFE6F5', borderRadius: 14, backgroundColor: palette.white, elevation: 12, ...platformShadow({ shadowColor: '#172B50', shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } }) },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 4, marginBottom: 8, paddingHorizontal: 10, borderRadius: 9, backgroundColor: '#F3F6FC' },
   search: { flex: 1, minHeight: 32, fontSize: fontTokens.bodySmall, color: '#203761' },
   option: { minHeight: 34, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },

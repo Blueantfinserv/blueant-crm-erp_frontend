@@ -6,6 +6,7 @@ import type { PageResponse, MeetingSummary } from '../../types/meeting';
 import { getWeeklyTrendRange } from '../../modules/salesManager/dashboard/meetingTrends';
 import { buildTeamCreatedClients, teamClientStatuses } from './clientCreatedSelectors';
 import { selectSalesManagers } from './teamMemberSelectors';
+import { TEAM_DASHBOARD_PAGE_SIZE } from './dashboardRequestConfig';
 
 export type TeamCreatedClientsSnapshot = { identity: string; records: TeamConversion[] | null; members: SalesHierarchyMember[]; loading: boolean; error: string | null };
 const empty = (identity: string): TeamCreatedClientsSnapshot => ({ identity, records: null, members: [], loading: false, error: null });
@@ -34,7 +35,7 @@ export function loadTeamCreatedClients(identity: string, day: string, force = fa
     try {
       const [year, month, date] = day.split('-').map(Number);
       const range = getWeeklyTrendRange(new Date(year, month - 1, date, 12));
-      const firstMeetingPromise = meetingApi.getTeamConductedMeetings(range, 0, 100, controller.signal).then(
+      const firstMeetingPromise = meetingApi.getTeamConductedMeetings(range, 0, TEAM_DASHBOARD_PAGE_SIZE, controller.signal).then(
         response => ({ success: true as const, response }),
         error => ({ success: false as const, error }),
       );
@@ -45,7 +46,7 @@ export function loadTeamCreatedClients(identity: string, day: string, force = fa
       const leadsPromise = (async () => {
         const leads: LeadResponse[] = [], jobs: (() => Promise<void>)[] = [];
         for (const member of members) for (const leadStatus of teamClientStatuses) jobs.push(async () => {
-          let expectedTotal: number | undefined, size = 100, page = 0, pages = 1;
+          let expectedTotal: number | undefined, size = TEAM_DASHBOARD_PAGE_SIZE, page = 0, pages = 1;
           const owned: LeadResponse[] = [];
           while (current() && page < pages) {
             const response = await leadSearchApi.search({ filter: { assignedUserId: member.employeeId, leadStatus }, page, size }, controller.signal);

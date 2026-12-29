@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Platform, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Logo } from '../../components/Logo';
 import { theme } from '../../theme/theme';
 import { useAppTheme } from '../../theme/ThemeProvider';
@@ -13,12 +13,12 @@ export function SplashScreen() {
     Animated.loop(
       Animated.parallel([
         Animated.sequence([
-          Animated.timing(scale, { toValue: 1.02, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-          Animated.timing(scale, { toValue: 0.92, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(scale, { toValue: 1.02, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform?.OS !== 'web' }),
+          Animated.timing(scale, { toValue: 0.92, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform?.OS !== 'web' }),
         ]),
         Animated.sequence([
-          Animated.timing(opacity, { toValue: 1, duration: 900, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0.35, duration: 900, useNativeDriver: true }),
+          Animated.timing(opacity, { toValue: 1, duration: 900, useNativeDriver: Platform?.OS !== 'web' }),
+          Animated.timing(opacity, { toValue: 0.35, duration: 900, useNativeDriver: Platform?.OS !== 'web' }),
         ]),
       ])
     ).start();

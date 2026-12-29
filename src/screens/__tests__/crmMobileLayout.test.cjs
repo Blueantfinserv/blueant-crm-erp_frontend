@@ -10,7 +10,7 @@ const styleStatement = parsed.statements.find(node => ts.isVariableStatement(nod
 let width = 375;
 const exportsObject = {};
 const code = ts.transpileModule(`${styleStatement}\n${hook}\nexports.api = { useCrmStyles, styles };`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-new Function('exports', 'StyleSheet', 'theme', 'useWindowDimensions', 'palette', 'fontTokens', code)(exportsObject, { create: s => s }, { colors: { text: '#000' } }, () => ({ width }), uiTestTokens.palette, uiTestTokens.fontTokens);
+new Function('exports', 'StyleSheet', 'theme', 'useWindowDimensions', 'palette', 'fontTokens', 'platformShadow', code)(exportsObject, { create: s => s }, { colors: { text: '#000' } }, () => ({ width }), uiTestTokens.palette, uiTestTokens.fontTokens, style => style);
 test('narrow CRM view keeps controls and cards within the available width', () => {
   for (width of [320, 375, 430]) {
     const s = exportsObject.api.useCrmStyles();

@@ -11,31 +11,52 @@ import { businessTargets, cumulativeBusinessTargets, type TargetRole } from './d
 const money = (value: number) => `${value < 0 ? '-₹' : '₹'}${Math.abs(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const targetMoney = (value: number | null) => value === null ? 'Unavailable' : `\u20B9${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const labelDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-function Status({ model }: { model: BusinessGeneratedModel }) {
+function Status({ model }: { model: Pick<BusinessGeneratedModel, 'error'> }) {
   return model.error ? <Text accessibilityRole="alert" style={styles.error}>{model.error}</Text> : null;
 }
-export function BusinessGeneratedSummary({ model, role, onOpen }: { model: BusinessGeneratedModel; role: TargetRole; onOpen?: (period: BusinessPeriod, entries: BusinessEntry[]) => void }) {
+type BusinessGeneratedSummaryModel = Pick<BusinessGeneratedModel, 'periods' | 'entries' | 'ready' | 'error'>;
+export function BusinessGeneratedSummary({
+  model,
+  role,
+  onOpen,
+  showBreakdown = true,
+  showYearToDate = true,
+  targets,
+}: {
+  model: BusinessGeneratedSummaryModel;
+  role: TargetRole;
+  onOpen?: (period: BusinessPeriod, entries: BusinessEntry[]) => void;
+  showBreakdown?: boolean;
+  showYearToDate?: boolean;
+  targets?: Partial<Record<BusinessPeriod, { sip: number | null; lumpsum: number | null }>>;
+}) {
   const { width } = useWindowDimensions();
   const [amountCellWidth, setAmountCellWidth] = useState(0);
-  const weekly = cumulativeBusinessTargets(role, model.entries);
-  const targetFor = (period: BusinessPeriod) => period === 'WTD' ? (model.ready ? weekly : { sip: null, lumpsum: null }) : businessTargets(role, period);
+  const weekly = showBreakdown ? cumulativeBusinessTargets(role, model.entries) : { sip: null, lumpsum: null };
+  const periods = model.periods.filter(item => showYearToDate || item.period !== 'YTD');
+  const singlePeriod = periods.length === 1;
+  const targetFor = (period: BusinessPeriod) => targets
+    ? model.ready ? targets[period] ?? { sip: null, lumpsum: null } : { sip: null, lumpsum: null }
+    : period === 'WTD'
+      ? (model.ready ? weekly : { sip: null, lumpsum: null })
+      : businessTargets(role, period);
   return <View style={[styles.summary, width >= 768 && width < 1024 && { flex: 1 }]}>
     <View style={styles.heading}><View style={styles.identity}><View style={styles.businessIcon}><Icon source="briefcase-outline" color={palette.primary} size={20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
     <View style={styles.amounts}>
-      {model.periods.map(item => <Pressable preserveLayout key={item.period}
-        style={({ pressed }) => [styles.amountCell, pressed && styles.amountCellPressed]}
+      {periods.map(item => <Pressable preserveLayout key={item.period}
+        style={({ pressed }) => [styles.amountCell, singlePeriod && styles.singleAmountCell, pressed && styles.amountCellPressed]}
         onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
-        disabled={!model.ready} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
-        accessibilityLabel={`${item.label} net business, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}. SIP ${targetMoney(targetFor(item.period).sip)}. Lumpsum ${targetMoney(targetFor(item.period).lumpsum)}. Open transactions.`}>
+        disabled={!model.ready || (!showBreakdown && !onOpen)} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
+        accessibilityLabel={`${item.label} ${showBreakdown ? 'net business' : 'business generated'}, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}.${showBreakdown ? ` SIP ${targetMoney(targetFor(item.period).sip)}. Lumpsum ${targetMoney(targetFor(item.period).lumpsum)}.` : ''}${showBreakdown || onOpen ? ' Open transactions.' : ''}`}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.periodLabel}>{item.label}</Text>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, {
           // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
           // width per bold glyph, including Indian grouping commas and decimals.
-          fontSize: Math.min(18, (amountCellWidth ? amountCellWidth - 8 : 90)
+          fontSize: Math.min(singlePeriod ? 24 : 18, (amountCellWidth ? amountCellWidth - 8 : 90)
             / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
         }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
-        <View style={styles.targetBreakdown}>
+        {showBreakdown ? <View style={styles.targetBreakdown}>
           <View style={styles.targetRow}>
             <Text numberOfLines={1} style={styles.targetLabel}>SIP</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).sip)}</Text>
@@ -44,7 +65,7 @@ export function BusinessGeneratedSummary({ model, role, onOpen }: { model: Busin
             <Text numberOfLines={1} style={styles.targetLabel}>Lumpsum</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).lumpsum)}</Text>
           </View>
-        </View>
+        </View> : null}
       </Pressable>)}
     </View>
 
@@ -73,6 +94,7 @@ const styles = StyleSheet.create({
   netLabel: { fontSize: fontTokens.caption, fontWeight: '700', color: palette.muted }, netAmount: { fontSize: fontTokens.heading, lineHeight: 23, fontWeight: '900', color: palette.success },
   amounts: { flex: 1, flexDirection: 'row', gap: 5, paddingTop: 2 },
   amountCell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 2, borderWidth: 1, borderColor: '#DCE7F8', borderRadius: 9, backgroundColor: palette.white },
+  singleAmountCell: { width: '100%', paddingHorizontal: 8 },
   periodLabel: { fontSize: fontTokens.small, lineHeight: 16, fontWeight: '700', color: '#17233C' },
   targetBreakdown: { alignSelf: 'stretch', marginHorizontal: 4, marginTop: 1, paddingTop: 2, gap: 1, borderTopWidth: 1, borderTopColor: '#E2EAF6' },
   targetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },

@@ -92,6 +92,7 @@ const ensurePwaDocumentMetadata = () => {
 
   const metaValues = [
     ['theme-color', palette.primary],
+    ['mobile-web-app-capable', 'yes'],
     ['apple-mobile-web-app-capable', 'yes'],
     ['apple-mobile-web-app-status-bar-style', 'default'],
     ['apple-mobile-web-app-title', 'BlueAnt ERP'],
@@ -135,6 +136,9 @@ export function PwaInstallPrompt() {
     if (isStandalone() || wasInstalled()) return undefined;
 
     const onBeforeInstallPrompt = (event: Event) => {
+      // Desktop keeps the browser's own install UI. Only intercept when our
+      // Android install action will actually be offered to the user.
+      if (!isAndroid() || wasRecentlyDismissed()) return;
       const installEvent = event as BeforeInstallPromptEvent;
       installEvent.preventDefault();
       installEventRef.current = installEvent;

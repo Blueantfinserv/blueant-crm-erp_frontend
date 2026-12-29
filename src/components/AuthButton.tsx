@@ -1,3 +1,4 @@
+import { platformShadow } from '../theme/shadow';
 import { fontTokens } from '../theme/designTokens';
 import { ActivityIndicator, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Button as Pressable } from './ui/Button';
@@ -40,8 +41,8 @@ const styles = StyleSheet.create({
     ...theme.shadow.button,
   },
   primary: { backgroundColor: theme.colors.primary },
-  secondary: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, shadowOpacity: 0.08 },
-  ghost: { backgroundColor: 'transparent', shadowOpacity: 0 },
+  secondary: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, ...platformShadow({ shadowOpacity: 0.08 }) },
+  ghost: { backgroundColor: 'transparent', ...platformShadow({ shadowOpacity: 0 }) },
   pressed: { transform: [{ scale: 0.985 }], opacity: 0.95 },
   disabled: { opacity: 0.65 },
   content: { flexDirection: 'row', alignItems: 'center', gap: 10 },

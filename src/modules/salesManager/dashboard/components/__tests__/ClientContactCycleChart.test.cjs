@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '../ClientContactCycleChart.
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const animationEffects = [], animationConfigs = [];
 class FakeAnimatedValue { setValue() {} interpolate(config) { return config; } }
-function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
+function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440, platform = 'ios') {
   let selected;
   const exports = {};
   const element = (type, props) => ({ type, props });
@@ -16,6 +16,7 @@ function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
     react: { useId: () => 'test-coverage', useRef: initial => ({ current: initial }), useEffect: effect => animationEffects.push(effect), useState(initial) { selected ??= initial; return [selected, value => { selected = value; }]; } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': {
+      Platform: { OS: platform },
       useWindowDimensions: () => ({ width: viewportWidth }), View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: x => x },
       Animated: { Value: FakeAnimatedValue, View: 'AnimatedView', timing: (_value, config) => { animationConfigs.push(config); return { start() {}, stop() {} }; } },
       Easing: { out: easing => easing, cubic: 'cubic' },
@@ -36,6 +37,18 @@ function harness(cycles, onSelectMetric, options = {}, viewportWidth = 1440) {
   };
   return render;
 }
+
+test('decorative SVGs use aria-hidden on web without leaking native accessible props', () => {
+ const cycles=Array.from({length:6},()=>({label:'Period',total:0,unique:0,notMet:0}));
+ for(const platform of ['web','ios']) {
+  const svgs=harness(cycles,undefined,{},1440,platform)().filter(node=>node.type==='Svg');
+  assert.ok(svgs.length>=2);
+  for(const svg of svgs) {
+   assert.equal(svg.props.accessible,platform==='web'?undefined:false);
+   assert.equal(svg.props['aria-hidden'],platform==='web'?true:undefined);
+  }
+ }
+});
 test('defaults to current period, computes client coverage, and switches period metrics', () => {
   const current = Math.floor(new Date().getMonth() / 2);
   const cycles = Array.from({ length: 6 }, (_, index) => ({ label: `Period ${index}`, total: 28, unique: 23, notMet: 118 }));
@@ -130,6 +143,16 @@ test('contact coverage gauges animate in together after their data loads', () =>
   assert.equal(animationConfigs.length, 1);
   assert.equal(animationConfigs[0].duration, 650);
   assert.equal(animationConfigs[0].useNativeDriver, true);
+});
+
+test('selected contact period requests its cycle data', () => {
+  animationEffects.length = 0;
+  const calls = [];
+  const current = Math.floor(new Date().getMonth() / 2);
+  const cycles = Array.from({ length: 6 }, (_, index) => ({ label: `Period ${index}`, total: null, unique: null, notMet: null }));
+  harness(cycles, undefined, { onSelectPeriod: period => calls.push(period) })();
+  animationEffects[0]();
+  assert.deepEqual(calls, [current]);
 });
 
 test('phone layout reserves its height and places the vertical picker between smaller gauges',()=>{

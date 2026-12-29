@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../theme/shadow';
 import { palette, fontTokens } from '../../../theme/designTokens';
 import { StyleSheet } from 'react-native';
 import { theme } from '../../../theme/theme';
@@ -119,17 +120,17 @@ export const styles = StyleSheet.create({
     fontWeight: '900',
   },
   primaryAction: {
-    minHeight: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: 8,
-    backgroundColor: theme.colors.primary,
-    shadowColor: palette.primary,
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+      minHeight: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: 8,
+      backgroundColor: theme.colors.primary,
+      elevation: 2,
+      ...platformShadow({ shadowColor: palette.primary,
+          shadowOpacity: 0.14,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 } })
   },
   primaryActionText: {
     color: palette.white,
@@ -176,11 +177,11 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.white,
   },
   searchContainerFocused: {
-    borderColor: theme.colors.primary,
-    shadowColor: palette.primary,
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+      borderColor: theme.colors.primary,
+      ...platformShadow({ shadowColor: palette.primary,
+          shadowOpacity: 0.1,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 } })
   },
   searchIcon: {
     width: 22,

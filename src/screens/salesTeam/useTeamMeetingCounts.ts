@@ -18,7 +18,7 @@ function cachedCounts(scope: string, day: string, kind: TeamPeriodMetric) {
   return counts;
 }
 export function useTeamMeetingCounts(userId: string | number, day: string, kind: TeamPeriodMetric = 'meetings', enabled = true) {
-  const clients = useTeamCreatedClients(userId, day, kind === 'clients');
+  const clients = useTeamCreatedClients(userId, day, enabled && kind === 'clients');
   const scope = teamProspectScope(userId);
   const identity = `${scope}:${kind}:${day}`;
   const [state, setState] = useState(() => ({ identity, counts: cachedCounts(scope, day, kind) }));

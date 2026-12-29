@@ -6,6 +6,7 @@ export interface SalesTask {
   id: string;
   taskKind: 'LEAD' | 'MEETING' | 'CLIENT';
   clientCode?: string;
+  clientId?: number;
   historyLoadState?: 'loading' | 'error';
   clientMeetingCount?: number;
   uniqueLeadId?: string;

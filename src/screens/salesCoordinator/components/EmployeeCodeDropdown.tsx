@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../theme/shadow';
 import { createElement, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
   compact: { height: 32, borderRadius: 8, backgroundColor: '#F7FAFF' },
   active: { borderColor: '#818CF8' },
   selected: { flex: 1, color: '#172033', fontSize: 11, fontWeight: '700' },
-  menu: { maxHeight: 180, borderWidth: 1, borderColor: '#D9DFE9', borderRadius: 9, backgroundColor: '#FFF', overflow: 'hidden', shadowColor: '#172033', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  menu: { maxHeight: 180, borderWidth: 1, borderColor: '#D9DFE9', borderRadius: 9, backgroundColor: '#FFF', overflow: 'hidden', elevation: 5, ...platformShadow({ shadowColor: '#172033', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }) },
   nativeMenu: { position: 'absolute', left: 0, right: 0, bottom: '100%', marginBottom: 4, zIndex: 10 },
   search: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, borderBottomWidth: 1, borderBottomColor: '#E8EDF5' },
   searchInput: { flex: 1, minWidth: 0, height: 28, padding: 0, color: '#172033', fontSize: 10 },

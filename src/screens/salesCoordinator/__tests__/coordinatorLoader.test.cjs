@@ -30,6 +30,7 @@ function harness(progress) {
     if (name === 'react-native-paper') return {};
     if (name.endsWith('/salesCoordinatorStyles')) return { styles, popupStyles: styles };
     if (name.endsWith('/coordinatorConstants')) return { PAGE_SIZE: 100 };
+    if (name.endsWith('/SearchField')) return { SearchField: 'TextInput' };
     if (name.endsWith('/VerificationDropdown')) return {};
     if (name.endsWith('/VerificationActionButton')) return {};
     return require(name);

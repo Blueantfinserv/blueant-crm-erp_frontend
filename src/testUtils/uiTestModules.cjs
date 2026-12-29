@@ -10,6 +10,7 @@ new Function('exports', ts.transpileModule(fs.readFileSync(path.join(__dirname, 
 }).outputText)(tokens);
 
 exports.withUiModules = original => request => {
+  if (typeof request === 'string' && /\/theme\/shadow$/.test(request)) return { platformShadow: style => style };
   if (typeof request === 'string' && /\/theme\/designTokens$/.test(request)) return tokens;
   if (typeof request === 'string' && /\/ui\/(Button|Input|DropdownControls|Surface|Badge)$/.test(request)) {
     let native;

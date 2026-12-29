@@ -1,7 +1,8 @@
+import { platformShadow } from '../theme/shadow';
 import { Surface } from '../components/ui/Surface';
 import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Alert, Animated, Image, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
 import { Path, Svg } from 'react-native-svg';
 import { Icon } from 'react-native-paper';
@@ -111,12 +112,12 @@ export function TopNavigation({
     <View style={[styles.shell, isCompact && styles.shellCompact, isCompact && user?.role === 'PC_COORDINATOR' && { paddingVertical: 3 }]}>
       {!isCompact ? (
         <>
-          <View pointerEvents="none" style={styles.blobWrap}>
+          <View  style={[styles.blobWrap, { pointerEvents: "none" }]}>
             <Svg width="100%" height="100%" viewBox="0 0 420 120" preserveAspectRatio="none">
               <Path d="M8 98C24 14, 104 10, 150 22C196 34, 224 62, 256 78C279 94, 334 96, 392 78V120H18Z" fill={shellColors.topBlobPrimary} />
             </Svg>
           </View>
-          <View pointerEvents="none" style={styles.blobWrapSecondary}>
+          <View  style={[styles.blobWrapSecondary, { pointerEvents: "none" }]}>
             <Svg width="100%" height="100%" viewBox="0 0 420 120" preserveAspectRatio="none">
               <Path d="M18 89C31 24, 101 20, 143 30C187 40, 212 63, 240 76C263 87, 309 89, 375 75V118H28Z" fill={shellColors.topBlobSecondary} />
             </Svg>
@@ -275,7 +276,7 @@ export function TopNavigation({
 function ThemeToggle({ isDark, onToggle, compact = false }: { isDark: boolean; onToggle: () => void; compact?: boolean }) {
   const position = useRef(new Animated.Value(isDark ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(position, { toValue: isDark ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+    Animated.timing(position, { toValue: isDark ? 1 : 0, duration: 180, useNativeDriver: Platform?.OS !== 'web' }).start();
   }, [isDark, position]);
 
   const travelDistance = compact ? 16 : 20;
@@ -438,19 +439,19 @@ const styles = StyleSheet.create({
     borderColor: '#4F8CFF',
   },
   themeToggleThumb: {
-    position: 'absolute',
-    left: 3,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: palette.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#1E3A8A',
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+      position: 'absolute',
+      left: 3,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: palette.white,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 2,
+      ...platformShadow({ shadowColor: '#1E3A8A',
+          shadowOpacity: 0.18,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 2 } })
   },
   dropdownLabelDisabled: {
     color: theme.colors.subtle,

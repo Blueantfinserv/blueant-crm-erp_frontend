@@ -20,7 +20,7 @@ test('CRM screens use a fixed shell so the client rows own vertical scrolling', 
   assert.ok(assignedClientList.includes('error && !visibleClients.length'));
   assert.ok(screen.includes('table: { flex: 1, minWidth: 1050 }'));
   assert.ok(screen.includes('row: { flexDirection: \'row\', alignItems: \'center\', minHeight: 34'));
-  assert.ok(screen.includes('paddingVertical: 5, fontSize: 13'));
+  assert.ok(screen.includes('paddingVertical: 5, fontSize: fontTokens.body'));
   assert.ok(screen.includes('details: { minHeight: 26'));
   assert.ok(assignedClientList.includes("'PAN number'"));
   assert.equal(assignedClientList.includes("'Role'"), false);
@@ -28,7 +28,7 @@ test('CRM screens use a fixed shell so the client rows own vertical scrolling', 
   assert.ok(assignedClientList.includes('show(client.panNumber)'));
   assert.ok(assignedClientList.includes('panNumber: client.panNumber'));
   assert.ok(assignedClientList.includes('mobile: client.mobileNumber'));
-  assert.ok(screen.includes("name: { fontSize: 11, fontWeight: '800'"));
+  assert.ok(screen.includes("name: { fontSize: fontTokens.small, fontWeight: '800'"));
   assert.ok(screen.includes('crmAssignmentApi.getTargets()'));
   assert.ok(screen.includes('targets={assignedClientTargets} filters={clientFilters}'));
   assert.ok(screen.includes('assignedEmployeeName: target?.fullName'));

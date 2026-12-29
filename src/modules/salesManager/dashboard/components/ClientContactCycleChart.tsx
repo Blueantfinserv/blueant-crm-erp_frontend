@@ -1,6 +1,6 @@
 import { palette, fontTokens } from '../../../../theme/designTokens';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop, Text as SvgText, TSpan } from 'react-native-svg';
@@ -25,7 +25,7 @@ export function getContactCyclePace(periodIndex: number, now = new Date()) {
   return { fraction: elapsed / days, expected: Math.round(elapsed / days * 100), remaining: days - elapsed };
 }
 
-export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSecondCoverageGraph = false }: { cycles: readonly ContactCycle[]; height: number; showSecondCoverageGraph?: boolean; onSelectMetric?: (metric: ContactCycleMetric, periodIndex: number, year: number) => void }) {
+export function ClientContactCycleChart({ cycles, height, onSelectMetric, onSelectPeriod, showSecondCoverageGraph = false }: { cycles: readonly ContactCycle[]; height: number; showSecondCoverageGraph?: boolean; onSelectMetric?: (metric: ContactCycleMetric, periodIndex: number, year: number) => void; onSelectPeriod?: (periodIndex: number) => void }) {
   const { width } = useWindowDimensions();
   const mobilePair = showSecondCoverageGraph && width < 768;
   const scrollPosition = (index: number) => ({ x: 0, y: index * 32 });
@@ -37,6 +37,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
   const ready = cycle != null && cycle.total !== null && cycle.unique !== null && cycle.notMet !== null;
   const animationKey = [selectedPeriod, cycle?.total, cycle?.unique, cycle?.notMet, cycle?.physicalUnique, cycle?.phoneUnique].join(':');
   const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => { onSelectPeriod?.(selectedPeriod); }, [onSelectPeriod, selectedPeriod]);
   useEffect(() => {
     if (!ready) return;
     progress.setValue(0);
@@ -44,7 +45,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
       toValue: 1,
       duration: 650,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform?.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
@@ -73,7 +74,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
         accessibilityValue={gaugeReady && totalClients > 0 ? { min: 0, max: totalClients, now: unique! } : { text: future ? 'Upcoming period' : ready ? 'No assigned clients' : 'Unavailable' }}
         style={[styles.progressChart, showSecondCoverageGraph && styles.pairedProgressChart, mobilePair && styles.mobileProgressChart]}>
         <Animated.View style={[styles.gaugeEntrance, gaugeReady && { opacity: progress, transform: [{ scale }] }]}>
-        <Svg width="100%" height="100%" viewBox="0 -20 200 120" accessible={false}>
+        <Svg width="100%" height="100%" viewBox="0 -20 200 120" {...(Platform?.OS === 'web' ? { 'aria-hidden': true } : { accessible: false })}>
           <Defs>
             {[{ key: 'track', color: palette.borderStrong }, { key: 'expected', color: '#A78BFA' }, { key: 'actual', color: '#F97316' }].map(gradient => (
               <RadialGradient key={gradient.key} id={`${id}-${gradient.key}`} gradientUnits="userSpaceOnUse" cx={100} cy={84} r={80}>
@@ -122,8 +123,8 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
       </Pressable>)}
     </View>
     <View style={[styles.coverage, mobilePair && styles.mobileCoverage]}>
-      <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.decoration}>
-        <Svg width="100%" height="100%" viewBox="0 0 800 160" preserveAspectRatio="none" accessible={false}>
+      <View  accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.decoration, { pointerEvents: "none" }]}>
+        <Svg width="100%" height="100%" viewBox="0 0 800 160" preserveAspectRatio="none" {...(Platform?.OS === 'web' ? { 'aria-hidden': true } : { accessible: false })}>
           {[0, 1, 2].map(index => <Path key={`wave-${index}`}
             d={`M ${-70 + index * 24} -20 C ${180 + index * 24} 25, ${-90 + index * 24} 110, ${180 + index * 24} 180`}
             fill="none" stroke="#008CB8" strokeWidth={1.5} opacity={0.06} />)}
@@ -147,7 +148,7 @@ export function ClientContactCycleChart({ cycles, height, onSelectMetric, showSe
           <Icon source="chevron-up" size={16} color={palette.muted} />
         </Pressable> : null}
         <View style={[styles.wheel, showSecondCoverageGraph && styles.periodRail, mobilePair && styles.mobileWheel]}>
-          <View pointerEvents="none" style={[styles.selectionBand, showSecondCoverageGraph && styles.railSelection, mobilePair && styles.mobileSelectionBand]} />
+          <View  style={[styles.selectionBand, showSecondCoverageGraph && styles.railSelection, mobilePair && styles.mobileSelectionBand, { pointerEvents: "none" }]} />
           <ScrollView ref={pickerRef} horizontal={false} showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} nestedScrollEnabled
             snapToInterval={32} decelerationRate="fast" scrollEventThrottle={32}
             contentOffset={scrollPosition(currentPeriod)}

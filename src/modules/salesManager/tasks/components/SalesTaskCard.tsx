@@ -1,3 +1,4 @@
+import { platformShadow } from '../../../../theme/shadow';
 import { palette, fontTokens } from '../../../../theme/designTokens';
 import { memo } from 'react';
 import { GestureResponderEvent, Linking, Platform, StyleSheet, Text, View } from 'react-native';
@@ -14,6 +15,8 @@ type Props = {
   highlightTaskLabel?: boolean;
   actionMode?: 'update' | 'details';
   assignedTo?: string;
+  assignedToLabel?: string;
+  meetingCountAvailable?: boolean;
   verificationBadge?: 'Verified' | 'Not Verified';
 };
 
@@ -25,7 +28,7 @@ const prospectTones = {
   Unscheduled: { accent: palette.warning, soft: '#FFF8E8', border: '#FDE4A8' },
 } as const;
 
-export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo, verificationBadge }: Props) {
+export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdateMeeting, onOpenDetails, highlightTaskLabel = false, actionMode = 'update', assignedTo, assignedToLabel = 'Sales Manager', meetingCountAvailable = true, verificationBadge }: Props) {
   const tone = task.taskKind === 'CLIENT' ? { accent: palette.teal, soft: palette.successSoft, border: '#5EEAD4' } : prospectTones[task.schedule];
   const isRemovedLead = task.taskKind === 'LEAD'
     && (task.leadStatus === 'REMOVED' || task.leadStatus === 'NOT_INTERESTED');
@@ -91,6 +94,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
             <Pressable preserveLayout
               accessibilityRole="link"
               accessibilityLabel={`Open WhatsApp chat with ${task.name}`}
+              disabled={!whatsappNumber}
               hitSlop={6}
               onPress={(event) => openContactLink(event, `https://wa.me/${whatsappNumber}`)}
               style={({ pressed }) => [
@@ -104,6 +108,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
             <Pressable preserveLayout
               accessibilityRole="link"
               accessibilityLabel={`Call ${task.name}`}
+              disabled={!dialerNumber}
               hitSlop={6}
               onPress={(event) => openContactLink(event, `tel:${dialerNumber}`)}
               style={({ pressed }) => [
@@ -134,7 +139,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
         <View style={styles.clientMeetingSummary}>
           <Icon source="calendar-check-outline" size={13} color={tone.accent} />
           <Text style={[styles.clientMeetingSummaryText, { color: tone.accent }]}>
-            {task.historyLoadState === 'loading' ? 'Loading meeting history...' : task.historyLoadState === 'error' ? 'Meeting history unavailable' : clientMeetingSummary}
+            {!meetingCountAvailable ? 'Meeting count unavailable' : task.historyLoadState === 'loading' ? 'Loading meeting history...' : task.historyLoadState === 'error' ? 'Meeting history unavailable' : clientMeetingSummary}
           </Text>
         </View>
       ) : null}
@@ -169,7 +174,7 @@ export const SalesTaskCard = memo(function SalesTaskCard({ task, width, onUpdate
         </View>
         {actionMode === 'details' ? (
           <View style={styles.assignedBlock}>
-            <Text style={styles.dateLabel}>Sales Manager</Text>
+            <Text style={styles.dateLabel}>{assignedToLabel}</Text>
             <Text style={styles.assignedTo}>{assignedTo || '—'}</Text>
           </View>
         ) : !isRemovedLead ? (
@@ -312,19 +317,19 @@ const styles = StyleSheet.create({
   dateValue: { color: theme.colors.text, fontSize: 9, lineHeight: 13, fontWeight: '800' },
   footerDivider: { width: 1, height: 25, backgroundColor: theme.colors.border },
   updateMeetingButton: {
-    minHeight: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    borderWidth: 1,
-    borderRadius: 7,
-    shadowColor: palette.text,
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+      minHeight: 24,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 7,
+      borderWidth: 1,
+      borderRadius: 7,
+      elevation: 1,
+      ...platformShadow({ shadowColor: palette.text,
+          shadowOpacity: 0.12,
+          shadowRadius: 5,
+          shadowOffset: { width: 0, height: 2 } })
   },
   updateMeetingButtonDisabled: { opacity: 0.5 },
   updateMeetingText: {

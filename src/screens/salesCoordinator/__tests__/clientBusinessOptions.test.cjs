@@ -82,7 +82,7 @@ test('category search filters without losing selections or refetching options', 
   assert.deepEqual(h.nodes(tree).filter(node => node.props?.accessibilityRole === 'checkbox').map(node => node.props.accessibilityLabel), ['Bank Change / Update']);
   assert.equal(h.form().businessItems[0].businessType, 'Redeem');
   assert.ok(h.text(tree).includes('1 selected'));
-  h.nodes(tree).find(node => node.props?.accessibilityLabel === 'Clear category search').props.onPress();
+  h.nodes(tree).find(node => node.props?.accessibilityLabel === 'Search business categories').props.onClear();
   tree = h.render();
   assert.equal(h.nodes(tree).filter(node => node.props?.accessibilityRole === 'checkbox').length, 3);
   assert.equal(h.calls(), 1);

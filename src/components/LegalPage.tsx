@@ -1,6 +1,7 @@
+import { platformShadow } from '../theme/shadow';
 import { palette, fontTokens } from '../theme/designTokens';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Animated, Image, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button as Pressable } from './ui/Button';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { theme } from '../theme/theme';
@@ -78,7 +79,7 @@ export function LegalDocsLayout({
     Animated.timing(slide, {
       toValue: drawerOpen ? 1 : 0,
       duration: 220,
-      useNativeDriver: true,
+      useNativeDriver: Platform?.OS !== 'web',
     }).start();
   }, [drawerOpen, slide]);
 
@@ -171,7 +172,7 @@ export function LegalDocsLayout({
                 ]}
               >
                 {active ? (
-                  <Svg pointerEvents="none" style={styles.navActiveGradient}>
+                  <Svg  style={[styles.navActiveGradient, { pointerEvents: "none" }]}>
                     <Defs>
                         <LinearGradient id={`nav-gradient-${item.key}`} x1="0%" y1="0%" x2="100%" y2="0%">
                           <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.26" />
@@ -393,14 +394,14 @@ const styles = StyleSheet.create({
   },
   navItemMobile: { paddingVertical: 6, paddingHorizontal: 8, gap: 6 },
   navItemActive: {
-    backgroundColor: '#FFF8EC',
-    borderWidth: 1,
-    borderColor: '#F8E1B1',
-    shadowColor: palette.warning,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
+      backgroundColor: '#FFF8EC',
+      borderWidth: 1,
+      borderColor: '#F8E1B1',
+      elevation: 2,
+      ...platformShadow({ shadowColor: palette.warning,
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 } })
   },
   navItemPressed: { opacity: 0.96, transform: [{ translateX: 2 }] },
   navActiveGradient: {

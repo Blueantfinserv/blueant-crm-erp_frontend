@@ -3,15 +3,15 @@ const assert = require('node:assert/strict');
 const { loadTs } = require('./loadTs.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture(getMeetings, getClients) {
-  const states = [], effects = []; let cursor = 0;
+  const states = [], effects = [], clientEnabled = []; let cursor = 0;
   const { useTeamMeetingCounts } = loadTs('src/screens/salesTeam/useTeamMeetingCounts.ts', {
     react: { useState: initial => { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; return [states[i], next => states[i] = typeof next === 'function' ? next(states[i]) : next]; }, useEffect: fn => effects.push(fn) },
-    'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:()=>({records:[{leadId:1,clientCreatedDate:'2026-12-16'},{leadId:2,clientCreatedDate:'2026-12-16'}],error:null,reload:()=>{}})},
+    'src/screens/salesTeam/useTeamCreatedClients.ts':{useTeamCreatedClients:(_user,_day,enabled)=>{clientEnabled.push(enabled);return({records:[{leadId:1,clientCreatedDate:'2026-12-16'},{leadId:2,clientCreatedDate:'2026-12-16'}],error:null,reload:()=>{}})}},
     'src/api/meeting.ts': { meetingApi: { getTeamConductedMeetings: getMeetings, getTeamConversions: getClients } },
     'src/services/SecureStorageService.ts': { SecureStorageService: { subscribeSessionChanges: () => () => {} } },
     'src/screens/salesTeam/teamProspectStore.ts': { teamProspectScope: id => `session:${id}` },
   });
-  return { effects, render: (day = '2026-12-16', kind = 'meetings') => { cursor = 0; return useTeamMeetingCounts(81, day, kind); }, remount: () => { states.length = 0; effects.length = 0; } };
+  return { effects, clientEnabled, render: (day = '2026-12-16', kind = 'meetings', enabled = true) => { cursor = 0; return useTeamMeetingCounts(81, day, kind, enabled); }, remount: () => { states.length = 0; effects.length = 0; } };
 }
 test('Meeting counts request only four single-row pages and preserve zero/cache on return', async () => {
   const calls = [];
@@ -44,4 +44,14 @@ test('Aborted metadata requests never publish stale meeting counts', async () =>
 test('Clients Made derives all three counts from shared frontend records without conversion metadata requests',async()=>{
  let network=0;const h=fixture(async()=>{network++;return{data:{totalElements:99}}},async()=>{network++;throw new Error('Do not use conversion aggregate')});
  const value=h.render('2026-12-16','clients');const cleanup=h.effects[0]();await tick();assert.equal(value.counts.today.value,2);assert.equal(value.counts.thisWeek.value,2);assert.equal(value.counts.last4Weeks.value,2);assert.equal(network,0);cleanup?.();
+});
+
+
+test('parent-provided counts disable all child network loaders including client sources', async () => {
+ let requests=0;const h=fixture(async()=>{requests++;return{data:{totalElements:0}}});
+ h.render('2026-12-16','clients',false);
+ h.effects.at(-1)();await tick();
+ assert.equal(h.clientEnabled.at(-1),false);assert.equal(requests,0);
+ h.render('2026-12-16','clients',true);
+ assert.equal(h.clientEnabled.at(-1),true);
 });

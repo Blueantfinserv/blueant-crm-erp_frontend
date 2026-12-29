@@ -1,3 +1,6 @@
+import { AnnualHoverTrend } from './salesTeam/AnnualHoverTrend';
+import { rmTlBusinessTrend, rmTlSipTrend } from './salesTeam/rmTlBusinessTrends';
+import { platformShadow } from '../theme/shadow';
 import { palette, fontTokens } from '../theme/designTokens';
 import { FilterActiveOutline } from '../components/FilterActiveOutline';
 import { teamDashboardTargets } from './salesTeam/dashboardTargets';
@@ -19,6 +22,7 @@ import { buildTeamTaskMemberCounts } from './salesTeam/teamTaskMemberCounts';
 import { TeamMeetingsCard } from './salesTeam/TeamMeetingsCard';
 import { TeamProspectMeetingCount } from './salesTeam/TeamProspectMeetingCount';
 import { useTeamMeetingPerformance } from './salesTeam/useTeamMeetingPerformance';
+import { useTeamTodayMeetingCount } from './salesTeam/useTeamTodayMeetingCount';
 import { useTeamCreatedClients } from './salesTeam/useTeamCreatedClients';
 import { buildTeamMeetingPeriodCounts, buildTeamWeeklyTrends, type TeamMeetingPeriodCounts } from './salesTeam/teamTrendSelectors';
 import { buildTeamJoinedLeadMetrics, cacheTeamJoinedLeadMetrics, getCachedTeamJoinedLeadMetrics, type TeamJoinedLeadMetric } from './salesTeam/teamJoinedLeadSelectors';
@@ -28,10 +32,21 @@ import type { TeamMeetingPeriod } from './salesTeam/meetingPeriods';
 import type { AuthUser } from '../types/auth';
 import { dashboardGreeting, nextGreetingDelay } from '../modules/salesManager/dashboard/greeting';
 import { theme } from '../theme/theme';
-import { useMappedRmTeam } from './salesTeam/useMappedRmTeam';
 import { useRmTeamTotals } from './salesTeam/useRmTeamTotals';
+import { useRmTeamBusinessGenerated } from './salesTeam/useRmTeamBusinessGenerated';
+import { useRmTlClientCreated } from './salesTeam/useRmTlClientCreated';
+import { rmTlAnalyticsBusiness } from './salesTeam/rmTlAnalyticsBusiness';
+import { rmTlMeetingTrend } from './salesTeam/rmTlMeetingTrend';
+import { TodayOverviewSection } from '../modules/salesManager/dashboard/components/TodayOverviewSection';
+import type { TodayOverviewCard } from '../modules/salesManager/dashboard/types/dashboard';
+import { useMappedRmTeam } from './salesTeam/useMappedRmTeam';
+import { useRmTlContactCycles } from './salesTeam/useRmTlContactCycles';
+import { LeadMeetingPerformanceSection } from '../modules/salesManager/dashboard/components/LeadMeetingPerformanceSection';
+import { MeetingStatusTrendsSection } from '../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
+import type { MeetingTrends, MonthlyTrend } from '../modules/salesManager/dashboard/meetingTrends';
+import { BusinessGeneratedSummary } from './dashboard/BusinessGeneratedWidgets';
 
-type DashboardProps = { uiOnly?: boolean;  initialEmployeeId?: number; onSelectEmployee?: (employeeId?: number) => void; user: AuthUser; onOpenProspects: (employeeId?: number) => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>, employeeId?: number) => void; onOpenMeetings: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenClients: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenMeetingCount: (meetingNumber: number, employeeId?: number, mode?: 'atLeast' | 'exact') => void; onOpenJoinedLeads: (member: TeamJoinedLeadMetric) => void };
+type DashboardProps = { uiOnly?: boolean; onOpenTotalClients?: (employeeId?: number) => void; onOpenNotMet8w?: (employeeId?: number) => void; onOpenNotMet12w?: (employeeId?: number) => void; onOpenMetLastWeek?: (employeeId?: number) => void; initialEmployeeId?: number; onSelectEmployee?: (employeeId?: number) => void; user: AuthUser; onOpenProspects: (employeeId?: number) => void; onOpenTask: (mode: Exclude<TeamTaskMode, 'all'>, employeeId?: number) => void; onOpenMeetings: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenClients: (period: TeamMeetingPeriod, employeeId?: number) => void; onOpenMeetingCount: (meetingNumber: number, employeeId?: number, mode?: 'atLeast' | 'exact') => void; onOpenJoinedLeads: (member: TeamJoinedLeadMetric) => void };
 type DashboardData = {
   source: ReturnType<typeof useTeamProspects>;
   meetingPerformance: ReturnType<typeof useTeamMeetingPerformance>;
@@ -39,21 +54,163 @@ type DashboardData = {
 };
 const noop = () => {};
 
-// RM-TL reuses the shared view; roster and the two total cards load separately.
 export function SalesTeamLeaderDashboard(props: DashboardProps) {
   return props.uiOnly ? <RmTeamLeaderDashboard {...props} /> : <LiveTeamLeaderDashboard {...props} />;
 }
 
-function RmTeamLeaderDashboard(props: DashboardProps) {
-  const team = useMappedRmTeam(props.user.id);
-  const day = teamCalendarDate();
-  const data: DashboardData = {
-    source: { scope: 'ui-only', day, prospects: [], loading: false, error: null, reload: async () => {} },
-    meetingPerformance: { ...getTeamMeetingPerformance([], []), loading: false, error: null, retry: noop },
-    teamClients: { identity: 'ui-only', records: [], members: team.members, loading: team.loading, error: team.error, reload: team.reload },
+const rmTlSummaryCards: readonly TodayOverviewCard[] = [
+  { id: 'total-clients', title: 'Total Clients', value: '—', icon: 'account-multiple-outline', accentColor: '#0C9572', iconBackgroundColor: '#E4F8EF', cardBackgroundColor: '#F0FCF7' },
+  { id: 'total-prospects', title: 'Total Prospects', value: '—', icon: 'account-plus-outline', accentColor: '#0096B9', iconBackgroundColor: '#E2F7FC', cardBackgroundColor: '#F0FBFF' },
+  { id: 'not-met-8w', title: 'Not Met (8w)', value: '—', icon: 'calendar-clock', accentColor: '#D98200', iconBackgroundColor: '#FFF0D5', cardBackgroundColor: '#FFF9F0' },
+  { id: 'not-met-12w', title: 'Not Met (12w)', value: '—', icon: 'alert-outline', accentColor: '#F02049', iconBackgroundColor: '#FFE7EB', cardBackgroundColor: '#FFF5F6' },
+  { id: 'met-last-week', title: 'Met last week', value: '—', icon: 'calendar-today', accentColor: '#2864E8', iconBackgroundColor: '#E6EEFF', cardBackgroundColor: '#F4F7FF' },
+  { id: 'other-clients', title: 'Other Clients', value: '', icon: 'account-plus-outline', accentColor: '#8754F7', iconBackgroundColor: '#F0E9FF', cardBackgroundColor: '#FAF6FF' },
+];
+
+const emptyTrend = (): MonthlyTrend => {
+  const now = new Date();
+  return {
+    growth: null,
+    points: Array.from({ length: 8 }, (_, index) => {
+      const month = new Date(now.getFullYear(), now.getMonth() - 7 + index, 1);
+      return {
+        month: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`,
+        label: month.toLocaleString('en-US', { month: 'short' }),
+        count: null,
+      };
+    }),
   };
-  return <TeamLeaderDashboardView {...props} {...data} initialEmployeeId={undefined} onSelectEmployee={undefined}
-    onOpenProspects={noop} onOpenTask={noop} onOpenMeetings={noop} onOpenClients={noop} onOpenMeetingCount={noop} onOpenJoinedLeads={noop} />;
+};
+
+const emptyMeetingTrends = (): MeetingTrends => ({
+  status: { total: null, twice: null, once: null, visitedNotMet: null, notMet: null },
+  clients: emptyTrend(),
+  meetings: emptyTrend(),
+});
+
+const validDashboardCount = (value: number | undefined) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOpenProspects, onOpenTotalClients, onOpenNotMet8w, onOpenNotMet12w, onOpenMetLastWeek }: DashboardProps) {
+  const width = useWindowDimensions().width;
+  const compact = width < 768;
+  const desktop = width >= 1024;
+  const team = useMappedRmTeam(user.id);
+  const [employeeId, setEmployeeId] = useState<number | undefined>(initialEmployeeId);
+  const totals = useRmTeamTotals(user.id, team.members, employeeId, true, team.loading, team.error);
+  const contactCoverage = useRmTlContactCycles(user.id, team.members, employeeId, true, team.loading, team.error);
+  const clientCreated = useRmTlClientCreated(user.id, team.members, employeeId, team.loading, team.error);
+  const businessSummary = rmTlAnalyticsBusiness(clientCreated.analytics, clientCreated.error);
+  const meetingTrend = rmTlMeetingTrend(clientCreated.analytics, teamCalendarDate(), clientCreated.error);
+  const businessTotals = useRmTeamBusinessGenerated(user.id, team.members, employeeId, true, team.loading, team.error);
+  const summaryCards = rmTlSummaryCards.map(card => {
+    const metric = card.id === 'total-clients' ? totals.clients
+      : card.id === 'total-prospects' ? totals.prospects
+        : card.id === 'not-met-8w' ? totals.notMet8w
+      : card.id === 'not-met-12w' ? totals.notMet12w
+        : card.id === 'other-clients' ? totals.otherClients
+          : card.id === 'met-last-week' ? totals.metLastWeek : null;
+    return metric ? { ...card, value: metric.value ?? (metric.error ? 'Retry' : '—') } : card;
+  });
+  const totalsError = totals.clients.error ?? totals.prospects.error ?? totals.notMet8w.error ?? totals.notMet12w.error ?? totals.otherClients.error ?? totals.metLastWeek.error;
+  const meetingError = totals.meetings.today.error ?? totals.meetings.thisWeek.error ?? totals.meetings.thisMonth.error;
+  const [greeting, setGreeting] = useState(() => dashboardGreeting(new Date()));
+  const trendYear = Number(teamCalendarDate().slice(0, 4));
+  const annualSummary = totals.summary;
+  const contactRecency = annualSummary?.combinedTeamClientMetrics?.contactRecency;
+  const last2MonthsMet = validDashboardCount(contactRecency?.clientsMetLast2Months);
+  const last2MonthsNotMet = validDashboardCount(contactRecency?.clientsNotMetLast2Months);
+  const trends = {
+    ...emptyMeetingTrends(),
+    status: {
+      total: last2MonthsMet !== null && last2MonthsNotMet !== null ? last2MonthsMet + last2MonthsNotMet : null,
+      twice: null,
+      once: last2MonthsMet,
+      visitedNotMet: null,
+      notMet: last2MonthsNotMet,
+    },
+    clients: clientCreated.trend,
+    meetings: meetingTrend.trend,
+  };
+  const businessTrend = rmTlBusinessTrend(clientCreated.analytics, trendYear, teamCalendarDate());
+  const sipTrend = rmTlSipTrend(clientCreated.analytics, trendYear, teamCalendarDate());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      const now = new Date();
+      setGreeting(dashboardGreeting(now));
+      timer = setTimeout(update, nextGreetingDelay(now));
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, []);
+  const clientMetrics = clientCreated.metrics;
+  const meetingMetrics = [
+    { label: 'Today', value: totals.meetings.today.value ?? (totals.meetings.today.error ? 'Retry' : '—'), target: 5, period: 'today' as const },
+    { label: 'This Week', value: totals.meetings.thisWeek.value ?? (totals.meetings.thisWeek.error ? 'Retry' : '—'), target: 25, period: 'thisWeek' as const },
+    { label: 'This Month', value: totals.meetings.thisMonth.value ?? (totals.meetings.thisMonth.error ? 'Retry' : '—'), target: 100, period: 'thisMonth' as const },
+  ];
+  return <View style={styles.container}>
+    <View style={styles.rmPreviewShell}>
+      <View style={[styles.rmPreviewTopRow, !desktop && styles.rmPreviewTopStack, compact && styles.rmPreviewTopPhone]}>
+        <View style={[styles.rmPreviewGreeting, desktop && styles.rmPreviewGreetingDesktop, !desktop && styles.rmPreviewGreetingPhone]}>
+          <Text accessibilityRole="header" style={styles.rmPreviewGreetingText}>{`${greeting}${compact ? ' ' : '\n'}${user.fullName.trim().split(/\s+/)[0] || 'Executive'} 👋`}</Text>
+          <View style={[styles.rmPreviewFilter, compact && styles.rmPreviewFilterPhone]}>
+            <SalesManagerFilter
+              memberLabel="RM / SC"
+              allLabel={team.loading ? 'Loading team…' : 'Entire Team'}
+              members={team.members}
+              value={employeeId === undefined ? '' : String(employeeId)}
+              onChange={value => { const id = value ? Number(value) : undefined; setEmployeeId(id); onSelectEmployee?.(id); }}
+            />
+          </View>
+          {team.error ? <Pressable preserveLayout accessibilityRole="button" onPress={() => { void team.reload(); }}><Text style={styles.error}>{team.error} Tap to retry.</Text></Pressable> : null}
+        </View>
+        <View style={styles.rmPreviewCards}>
+          <TodayOverviewSection cards={summaryCards} dashboardLayout onOpenCard={id => { if (id === 'total-clients') onOpenTotalClients?.(employeeId); else if (id === 'total-prospects') onOpenProspects(employeeId); else if (id === 'not-met-8w' && totals.notMet8w.value !== undefined) onOpenNotMet8w?.(employeeId); else if (id === 'not-met-12w' && totals.notMet12w.value !== undefined) onOpenNotMet12w?.(employeeId); else if (id === 'met-last-week' && totals.metLastWeek.value !== undefined) onOpenMetLastWeek?.(employeeId); }} />
+          {totalsError ? <Pressable preserveLayout accessibilityRole="button" onPress={totals.retry}><Text style={styles.error}>{totalsError} Tap to retry.</Text></Pressable> : null}
+        </View>
+        <View style={[styles.rmPreviewRank, !desktop && styles.rmPreviewRankStack, compact && styles.rmPreviewRankPhone]}>
+          <RankBlock rank={null} label="Team Ranking" emptyValue="—" compact={compact} />
+        </View>
+      </View>
+      <LeadMeetingPerformanceSection
+        animateBars
+        showSecondCoverageGraph
+        contactCycles={contactCoverage.cycles}
+        cycleError={null}
+        onSelectContactCyclePeriod={contactCoverage.loadPeriod}
+        clientMetrics={clientMetrics}
+        clientMetricTitle="Client Created"
+        clientError={clientCreated.error ?? clientCreated.countError}
+        meetingMetrics={meetingMetrics}
+        meetingCounts={Array<number | null>(10).fill(null)}
+        totalMeetingCount={null}
+        meetingEntityLabel="clients"
+        businessGeneratedLayout
+        businessSummary={<BusinessGeneratedSummary model={businessSummary} role="RELATIONSHIP_MANAGER" targets={businessTotals.targets} showYearToDate={false} />}
+        showOtherMeetings
+        otherMeetingCount={null}
+        clientMeetingTrends={trends}
+      />
+      {!totalsError && meetingError ? <Pressable preserveLayout accessibilityRole="button" onPress={totals.retry}><Text style={styles.error}>{meetingError} Tap to retry.</Text></Pressable> : null}
+      {clientCreated.error || clientCreated.countError || clientCreated.trendError ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{clientCreated.error ?? clientCreated.countError ?? clientCreated.trendError} Tap to retry.</Text></Pressable> : null}
+      {!clientCreated.error && businessSummary.error ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{businessSummary.error} Tap to retry.</Text></Pressable> : null}
+      {!clientCreated.error && meetingTrend.error ? <Pressable preserveLayout accessibilityRole="button" onPress={clientCreated.retry}><Text style={styles.error}>{meetingTrend.error} Tap to retry.</Text></Pressable> : null}
+      {businessTotals.error ? <Pressable preserveLayout accessibilityRole="button" onPress={businessTotals.retry}><Text style={styles.error}>{businessTotals.error} Tap to retry.</Text></Pressable> : null}
+      <MeetingStatusTrendsSection
+        data={trends}
+        individualTrendCards
+        clientTrend={<AnnualHoverTrend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={trends.clients} unavailableMessage={clientCreated.error ?? clientCreated.trendError} />}
+        sipTrend={<AnnualHoverTrend title="SIP Trend" icon="chart-line" color="#8754F7" data={sipTrend.trend} amount flatMissingPoints={false} loading={!clientCreated.analytics && !clientCreated.error} warningMessage={clientCreated.analytics ? sipTrend.incompleteMessage ?? undefined : undefined} unavailableMessage={clientCreated.error ?? undefined} />}
+        businessTrend={<AnnualHoverTrend title="Business Generated Trend" icon="briefcase-outline" color="#F97316" data={businessTrend.trend} amount flatMissingPoints={false} loading={!clientCreated.analytics && !clientCreated.error} warningMessage={clientCreated.analytics ? businessTrend.incompleteMessage ?? undefined : undefined} unavailableMessage={clientCreated.error ?? undefined} />}
+        meetingTrend={<AnnualHoverTrend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={trends.meetings} unavailableMessage={meetingTrend.error} />}
+        clientStatusLayout
+        hideStatus
+        extraTrendBottomPadding={10}
+      />
+
+    </View>
+  </View>;
 }
 
 function LiveTeamLeaderDashboard(props: DashboardProps) {
@@ -71,6 +228,8 @@ function TeamLeaderDashboardView({ user, onOpenProspects, onOpenTask, onOpenMeet
   const scoped = useMemo(() => scopeDashboardRecords(source.prospects, meetingPerformance.conductedMeetings, teamClients.records, roster, employeeId),
     [source.prospects, meetingPerformance.conductedMeetings, teamClients.records, roster, employeeId]);
   const scopeError = employeeId !== undefined && scoped.prospects === null ? teamClients.error : null;
+  const todayScopeReady = employeeId === undefined || roster.some(member => member.employeeId === employeeId);
+  const todayMeetings = useTeamTodayMeetingCount(user.id, source.day, employeeId, !uiOnly, todayScopeReady);
   const scopedPerformance = useMemo(() => employeeId === undefined ? meetingPerformance : {
     ...meetingPerformance,
     ...(scoped.meetings && scoped.prospects ? getTeamMeetingPerformance(scoped.meetings, scoped.prospects) : {
@@ -137,18 +296,22 @@ function TeamLeaderDashboardView({ user, onOpenProspects, onOpenTask, onOpenMeet
     update();
     return () => clearTimeout(timer);
   }, []);
-  const renderCard = (card: (typeof cards)[number], task = false) => <Pressable preserveLayout key={card.title} accessibilityRole="button" accessibilityHint={card.errorMessage ?? undefined} accessibilityLabel={card.failed ? `Retry ${card.title}` : `Open ${card.title}`} onPress={card.failed ? card.retry : card.open} style={[styles.card, desktop && styles.desktopCard, compact && styles.mobileCard, uiOnly && desktop && !task && styles.rmDesktopCard, task && styles.taskCard, { backgroundColor: card.background, borderColor: card.border }]}>
-      <View style={[styles.cardTitle, compact && styles.mobileCardTitle, task && styles.taskCardTitle]}><View style={[styles.cardIcon, compact && styles.mobileCardIcon]}><Icon source={card.icon} size={compact ? 14 : 21} color={card.color} /></View><Text numberOfLines={compact || uiOnly ? 2 : 1} style={[styles.cardLabel, !task && !compact && styles.topCardLabel, uiOnly && desktop && !task && styles.rmCardLabel, compact && styles.mobileCardLabel]}>{card.title}</Text></View>
+  const renderCard = (card: (typeof cards)[number], task = false) => {
+    const Container = task ? View : Pressable;
+    const Heading = task ? Pressable : View;
+    const action = { preserveLayout: true, accessibilityRole: 'button' as const, accessibilityHint: card.errorMessage ?? undefined, accessibilityLabel: card.failed ? `Retry ${card.title}` : `Open ${card.title}`, onPress: card.failed ? card.retry : card.open };
+    return <Container key={card.title} {...(!task ? action : {})} style={[styles.card, desktop && styles.desktopCard, compact && styles.mobileCard, uiOnly && desktop && !task && styles.rmDesktopCard, task && styles.taskCard, { backgroundColor: card.background, borderColor: card.border }]}>
+      <Heading {...(task ? action : {})} style={[styles.cardTitle, compact && styles.mobileCardTitle, task && styles.taskCardTitle]}><View style={[styles.cardIcon, compact && styles.mobileCardIcon]}><Icon source={card.icon} size={compact ? 14 : 21} color={card.color} /></View><Text numberOfLines={compact || uiOnly ? 2 : 1} style={[styles.cardLabel, !task && !compact && styles.topCardLabel, uiOnly && desktop && !task && styles.rmCardLabel, compact && styles.mobileCardLabel]}>{card.title}</Text></Heading>
       {card.count !== undefined ? <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.count, compact && styles.mobileCount, task && styles.taskTotal, { color: card.color }]}>{card.target === undefined ? card.count.toLocaleString('en-IN') : <>{card.count.toLocaleString('en-IN')}<Text style={[styles.countTarget, compact && styles.mobileCountTarget]}> / {card.target === null ? '-' : card.target.toLocaleString('en-IN')}</Text></>}</Text>
         : card.failed ? <Text style={[styles.count, compact && styles.mobileCount, { color: card.color }]}>Retry</Text>
           : <LoadingSkeleton accessibilityLabel={`Loading ${card.title}`} style={[styles.countSkeleton, compact && styles.mobileCountSkeleton]}><SkeletonBlock style={styles.countSkeletonBlock} /></LoadingSkeleton>}
       {task ? <ScrollView nativeID={`team-task-scroll-${card.title.replace(/\W+/g, '-').toLowerCase()}`} nestedScrollEnabled showsVerticalScrollIndicator style={styles.taskMembers} contentContainerStyle={styles.taskMembersContent}>
         {taskMembers ? taskMembers.length ? taskMembers.map(member => {
           const mode = card.title === "Today's Task" ? 'today' : card.title === 'Pending Task' ? 'pending' : 'overdue';
-          return <Pressable preserveLayout key={member.employeeId} accessibilityRole="button" accessibilityLabel={`Open ${member.employeeName}: ${member[mode]} ${card.title}`} onPress={event => { event.stopPropagation(); onOpenTask(mode, member.employeeId); }} style={({ pressed }) => [styles.taskMemberRow, { backgroundColor: `${card.color}14`, borderColor: `${card.color}38`, shadowColor: card.color }, pressed && styles.capsulePressed]}>
+          return <Pressable preserveLayout key={member.employeeId} accessibilityRole="button" accessibilityLabel={`Open ${member.employeeName}: ${member[mode]} ${card.title}`} onPress={event => { event.stopPropagation(); onOpenTask(mode, member.employeeId); }} style={({ pressed }) => [styles.taskMemberRow, { backgroundColor: `${card.color}14`, borderColor: `${card.color}38`, ...platformShadow({ shadowColor: card.color }) }, pressed && styles.capsulePressed]}>
             <Text numberOfLines={1} style={styles.taskMemberName}>{member.employeeName}</Text>
             <Text style={[styles.taskMemberCount, { color: palette.white, backgroundColor: card.color }]}>{member[mode].toLocaleString('en-IN')}</Text>
-            <View pointerEvents="none" style={styles.capsuleShine} />
+            <View  style={[styles.capsuleShine, { pointerEvents: "none" }]} />
           </Pressable>;
         }) : <Text style={styles.taskMemberEmpty}>No Sales Managers found in this team.</Text>
           : taskMemberError ? <Pressable preserveLayout accessibilityRole="button" onPress={() => { void teamClients.reload(); }}><Text style={styles.error}>Team members could not load. Tap to retry.</Text></Pressable>
@@ -156,7 +319,8 @@ function TeamLeaderDashboardView({ user, onOpenProspects, onOpenTask, onOpenMeet
       </ScrollView> : null}
       {!task && employeeId !== undefined ? <FilterActiveOutline /> : null}
       {card.errorMessage ? <Text numberOfLines={2} style={styles.totalError}>{card.errorMessage}</Text> : null}
-    </Pressable>;
+    </Container>;
+  };
   return <View style={styles.container}><View style={[styles.page, desktop && styles.desktopPage, uiOnly && desktop && styles.rmDesktopPage, compact && styles.mobilePage]}>
     <View style={[styles.greeting, desktop && styles.desktopGreeting, uiOnly && desktop && styles.rmDesktopGreeting, compact && styles.greetingCompact]}>
       <Text accessibilityRole="header" numberOfLines={compact ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.greetingText, compact && styles.greetingTextCompact, width < 360 && styles.greetingTextNarrow]}>
@@ -181,8 +345,10 @@ function TeamLeaderDashboardView({ user, onOpenProspects, onOpenTask, onOpenMeet
     <View style={styles.scorecardHeading}><Icon source="chart-bar" size={21} color={palette.primary} /><Text accessibilityRole="header" style={styles.scorecardTitle}>Sales Scorecard</Text></View>
     <View style={[styles.secondRow, desktop && styles.desktopSecondRow]}>
       <View style={[styles.metricStack, desktop && styles.desktopMetricStack]}>
-        <TeamMeetingsCard filterActive={employeeId !== undefined} userId={user.id} day={source.day} onOpen={period => onOpenMeetings(period, employeeId)} meetingCounts={meetingPeriodCounts} targets={targets.meetings}
+        <TeamMeetingsCard filterActive={employeeId !== undefined} userId={user.id} day={source.day} onOpen={period => onOpenMeetings(period, employeeId)} meetingCounts={uiOnly ? meetingPeriodCounts : { ...meetingPeriodCounts, today: scopeError && !todayScopeReady ? { value: null, error: true } : todayMeetings.count }} targets={targets.meetings}
           onRetryMeetingCounts={() => {
+            todayMeetings.retry();
+            if (todayMeetings.count.error && !scopeError) return;
             meetingPerformance.retry();
             if (scopeError) void teamClients.reload();
             if (!source.prospects && source.error) void source.reload();
@@ -206,6 +372,20 @@ function TeamLeaderDashboardView({ user, onOpenProspects, onOpenTask, onOpenMeet
   </View>;
 }
 const styles = StyleSheet.create({
+  rmPreviewTopRow: { width: '100%', marginTop: 12, marginBottom: 0, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  rmPreviewShell: { gap: 10, width: '100%', maxWidth: 1480, alignSelf: 'center' },
+  rmPreviewTopStack: { flexDirection: 'column', gap: 8 },
+  rmPreviewTopPhone: { paddingHorizontal: 0 },
+  rmPreviewGreeting: { width: 150, minHeight: 96, justifyContent: 'center' },
+  rmPreviewGreetingDesktop: { flexShrink: 0 },
+  rmPreviewGreetingPhone: { width: '100%', minHeight: 42, paddingHorizontal: 12, flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 4 },
+  rmPreviewGreetingText: { color: theme.colors.text, fontSize: 15, lineHeight: 22, fontWeight: '800' },
+  rmPreviewFilter: { width: '100%', marginTop: 6 },
+  rmPreviewFilterPhone: { width: '100%', marginTop: 0 },
+  rmPreviewCards: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  rmPreviewRank: { width: 150, height: 90, flexShrink: 0, justifyContent: 'center' },
+  rmPreviewRankStack: { alignSelf: 'flex-start' },
+  rmPreviewRankPhone: { width: '100%', height: 48 },
   rmDesktopPage: { gap: 8 },
   rmDesktopGreeting: { width: 150 },
   rmDesktopCard: { width: 'auto', flexBasis: 0, flexGrow: 1, flexShrink: 1, paddingHorizontal: 7 },
@@ -233,11 +413,11 @@ const styles = StyleSheet.create({
   taskTotal: { position: 'absolute', right: 10, top: 8, fontSize: fontTokens.caption, lineHeight: 12, marginTop: 0, textAlign: 'right' },
   taskMembers: { flex: 1, minHeight: 0, marginTop: 2 },
   taskMembersContent: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingBottom: 2 },
-  taskMemberRow: { flexBasis: '30%', flexGrow: 1, minWidth: 100, maxWidth: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 4, paddingVertical: 3, borderWidth: 1, borderRadius: 999, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 3, elevation: 2, overflow: 'hidden' },
+  taskMemberRow: { flexBasis: '30%', flexGrow: 1, minWidth: 100, maxWidth: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 4, paddingVertical: 3, borderWidth: 1, borderRadius: 999, elevation: 2, overflow: 'hidden', ...platformShadow({ shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 3 }) },
   taskMemberName: { flex: 1, minWidth: 0, color: '#24334B', fontSize: fontTokens.caption, lineHeight: 13, fontWeight: '700', zIndex: 1 },
-  taskMemberCount: { minWidth: 21, textAlign: 'center', fontSize: fontTokens.small, lineHeight: 13, fontWeight: '800', borderRadius: 999, paddingHorizontal: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)', shadowColor: palette.text, shadowOpacity: 0.15, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, zIndex: 1 },
+  taskMemberCount: { minWidth: 21, textAlign: 'center', fontSize: fontTokens.small, lineHeight: 13, fontWeight: '800', borderRadius: 999, paddingHorizontal: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)', zIndex: 1, ...platformShadow({ shadowColor: palette.text, shadowOpacity: 0.15, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } }) },
   capsuleShine: { position: 'absolute', top: 0, left: 0, right: 0, height: '48%', backgroundColor: 'rgba(255,255,255,0.45)', borderTopLeftRadius: 999, borderTopRightRadius: 999 },
-  capsulePressed: { opacity: 0.85, transform: [{ translateY: 1 }], shadowOpacity: 0.1 },
+  capsulePressed: { opacity: 0.85, transform: [{ translateY: 1 }], ...platformShadow({ shadowOpacity: 0.1 }) },
   taskMemberEmpty: { color: palette.muted, fontSize: fontTokens.small, lineHeight: 16 },
   memberSkeleton: { width: '100%', height: 36 },
   universalFilter: { width: '100%', marginTop: 6 },
@@ -246,7 +426,7 @@ const styles = StyleSheet.create({
   mobilePage: { gap: 6, paddingHorizontal: 0, paddingBottom: 4, marginTop: -7, alignItems: 'stretch' },
   mobileRankSlot: { flexBasis: '100%', width: '100%', height: 46, minWidth: 0 },
   desktopError: { position: 'absolute', top: 120, left: 18, right: 18 },
-  mobileCard: { width: 'auto', flexBasis: '30%', flexGrow: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10, overflow: 'hidden', shadowColor: palette.text, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  mobileCard: { width: 'auto', flexBasis: '30%', flexGrow: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10, overflow: 'hidden', elevation: 5, ...platformShadow({ shadowColor: palette.text, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }) },
   mobileScorecardSection: { marginHorizontal: 0, marginTop: 6, padding: theme.spacing.sm, gap: theme.spacing.xs, borderRadius: theme.radius.lg, ...theme.shadow.card },
   error: { color: palette.warning, fontSize: fontTokens.bodySmall },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },

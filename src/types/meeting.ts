@@ -17,7 +17,7 @@ export type MeetingSummary = {
   meetingTitle?: string; meetingStatus?: MeetingStatus; meetingDate?: string; meetingTime?: LocalTime;
   nextMeetingDate?: string; nextMeetingTime?: LocalTime; aloneWith?: string; personName?: string;
   position?: string; clientName?: string; leadId?: number; leadCode?: string;
-  assignedEmployeeName?: string; location?: string; createdAt?: string; updatedAt?: string;
+  assignedEmployeeId?: number; assignedEmployeeName?: string; location?: string; createdAt?: string; updatedAt?: string;
   assignedEmployeeFullName?: string; employeeCode?: string; employeeRole?: string; mobileNumber?: string;
   meetingMode?: MeetingMode; meetingConducted?: 'CONDUCTED' | 'NOT_CONDUCTED';
   verificationStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'CLARIFICATION';

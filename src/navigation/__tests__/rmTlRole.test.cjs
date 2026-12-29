@@ -42,3 +42,18 @@ test('RM-TL dashboard route replaces Coming Soon with the shared SM-TL UI-only d
   assert.doesNotMatch(branch, /ComingSoon/);
   assert.doesNotMatch(branch, /scrollable: false/);
 });
+
+
+test('RM-TL total lists retain their page underneath details and use a single scrolling shell', () => {
+  const app = fs.readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
+  const start = app.indexOf("if (backendRole === 'RM_TL' && auth.user &&");
+  const end = app.indexOf("if (backendRole === 'SM_TL' && ([", start);
+  const branch = app.slice(start, end);
+  assert.match(branch, /rm-team-clients/);
+  assert.match(branch, /rm-team-prospects/);
+  assert.match(branch, /rm-team-met-last-week/);
+  assert.match(branch, /display: screen === 'sales-task-details' \? 'none' : 'flex'/);
+  assert.match(branch, /employeeId=\{teamTaskEmployeeId\}/);
+  assert.match(branch, /scrollable: false/);
+  assert.match(branch, /SalesManagerLeadDetailScreen/);
+});

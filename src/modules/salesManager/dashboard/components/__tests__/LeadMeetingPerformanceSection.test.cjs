@@ -228,9 +228,9 @@ test('mobile active-prospect bar labels shrink without changing desktop labels',
 test('RM SC layout matches side card sizes and gives the graph twice their width', () => {
   viewportWidth = 1440;
   const tree = components.LeadMeetingPerformanceSection({ clientMetrics: [
-    {label:'This Week',value:'—',period:'thisWeek'}, {label:'This Month',value:'—',period:'thisMonth'}, {label:'Last Month',value:'—',period:'lastMonth'},
+    {label:'Total',value:4},
   ], meetingMetrics: [], meetingCounts: [], businessSummary: { type: 'BusinessSummary', props: {} },
-    clientMeetingTrends: { status: { once: 5, notMet: 10 }, clients: {}, meetings: {} }, onOpenList: () => {} });
+    clientMeetingTrends: { status: { once: 5, notMet: 10 }, clients: {}, meetings: {} }, clientMetricTitle: 'Converted Leads', onOpenList: () => {} });
   const nodes = collectNodes(tree);
   const side = nodes.find(node => node.type === 'View' && Array.isArray(node.props.children)
     && node.props.children[0]?.type === 'MeetingStatusTrendsSection');
@@ -242,7 +242,8 @@ test('RM SC layout matches side card sizes and gives the graph twice their width
   assert.equal(Object.assign({},...content.props.children[1].props.style.filter(Boolean)).flex,2);
   assert.equal(side.props.children[0].props.statusHeight,112);
   assert.ok(side.props.style.some(style => style?.flex === 1));
-  assert.ok(collectNodes(side).some(node => node.type === 'Text' && node.props.children === 'Client Created'));
+  assert.ok(collectNodes(side).some(node => node.type === 'Text' && node.props.children === 'Converted Leads'));
+  assert.ok(collectNodes(side).some(node => node.type === 'Text' && node.props.children === 4));
 });
 
 test('meeting chart uses twenty-count intervals through at least 100', () => {

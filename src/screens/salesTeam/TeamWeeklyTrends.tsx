@@ -1,3 +1,5 @@
+import { platformShadow } from '../../theme/shadow';
+import { yearlyTrendCardStyles } from './yearlyTrendCardStyles';
 import { fontTokens } from '../../theme/designTokens';
 import { Surface } from '../../components/ui/Surface';
 import { FilterActiveOutline } from '../../components/FilterActiveOutline';
@@ -163,29 +165,29 @@ function TrendSkeleton({ title, icon, color, points, rangeLabel }: { title: stri
 const styles = StyleSheet.create({
   row: { marginHorizontal: 18, marginTop: 12, flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   stacked: { marginHorizontal: 0, marginTop: 10, flexDirection: 'column', gap: 10 },
-  section: { minWidth: 0, padding: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 2 },
+  section: { minWidth: 0, padding: 10, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF', elevation: 2, ...platformShadow({ shadowColor: '#365DA8', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7 }) },
   trendSection: { flex: 2 },
   narrowTrendSection: { flex: 1.2 },
   narrowGraphSection: { flex: 0.7 },
-  teamPanel: { flex: 1.8, height: 348, flexDirection: 'row', gap: 12 },
-  mobileTeamPanel: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 'auto', width: '100%', flexDirection: 'column', gap: 8 },
+  teamPanel: { flex: 1.8, minHeight: 348, alignSelf: 'stretch', flexDirection: 'row', gap: 12 },
+  mobileTeamPanel: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, height: 'auto', width: '100%', flexDirection: 'column', gap: 8 },
   taskSection: { flex: 1.1, minWidth: 0 },
   taskDivider: { paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: '#E6ECF5' },
   mobileTaskSection: { width: '100%', flex: 0, flexBasis: 'auto', paddingLeft: 0, paddingTop: 8, borderLeftWidth: 0, borderTopWidth: 1, borderTopColor: '#E6ECF5' },
   mobileTrendSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 380, height: 380, minHeight: 380 },
-  mobileCard: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 174, height: 174, minHeight: 174, padding: 0, borderWidth: 0, borderRadius: 0, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
+  mobileCard: yearlyTrendCardStyles.mobileCard,
   mobileSecondCard: { paddingTop: 10, borderTopWidth: 1, borderTopColor: '#C0CCE9' },
-  card: { minWidth: 0, minHeight: 0, padding: 14, borderWidth: 1, borderColor: '#DCE5FF', borderRadius: 17, backgroundColor: '#FCFDFF' },
+  card: yearlyTrendCardStyles.card,
   trendStack: { flex: 1, minWidth: 0, gap: 10 },
   mobileTrendStack: { width: '100%', flex: 0 },
-  compactTrendCard: { flex: 1, minHeight: 0, paddingVertical: 8, paddingHorizontal: 12 },
+  compactTrendCard: yearlyTrendCardStyles.compactTrendCard,
   graphSection: { flex: 1, minHeight: 220, height: 326, maxHeight: 326, overflow: 'hidden' },
   mobileGraphSection: { width: '100%', flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, maxHeight: 296 },
   error: { marginTop: 6, color: '#B91C1C', fontSize: fontTokens.small },
   trend: { flex: 1, minWidth: 0 },
   trendHeader: { minHeight: 24, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 5 },
   headingCopy: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, flexShrink: 1 },
-  dateRange: { color: '#718096', fontSize: 8, lineHeight: 11, fontWeight: '600', flexShrink: 1 },
+  dateRange: yearlyTrendCardStyles.dateRange,
   trendTitle: { color: '#10172B', fontSize: fontTokens.small, lineHeight: 15, fontWeight: '800', flexShrink: 1 },
   skeletonBody: { minWidth: 0 },
   skeletonChart: { height: 64, marginTop: -2, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },

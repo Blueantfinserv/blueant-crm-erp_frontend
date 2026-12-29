@@ -6,7 +6,7 @@ const exported = {};
 new Function('exports', ts.transpileModule(fs.readFileSync(require('node:path').join(__dirname, 'businessGenerated.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(exported);
-const { businessEntries, summarizeBusiness, summarizeNetBusiness, businessPeriodDates } = exported;
+const { businessEntries, summarizeBusiness, summarizeNetBusiness, businessPeriodDates, buildBusinessGeneratedReport, businessYearlyTrend } = exported;
 const row = (meetingCode, date, extra = {}) => ({ meetingCode, meetingDate: date,
   assignedEmployeeCode: 'RM1', verificationStatus: 'VERIFIED', businessGenerated: 'YES',
   clientCode: meetingCode, businessItems: [{ businessType: 'SIP STP Start', amount: 100 }], ...extra });
@@ -93,4 +93,24 @@ test('missing relevant amounts stay unavailable without blocking the other trend
  ]})],'RM1','2026-12-03'));
  assert.equal(exported.netTrendAmount(summary,'business'),null);
  assert.equal(exported.netTrendAmount(summary,'sip'),500);
+});
+test('shared business report and annual SIP/business series use the same normalized entries', () => {
+ const entries = businessEntries([
+  row('nov','2026-11-30',{assignedEmployeeCode:'RM1',businessItems:[
+   {businessType:'SIP STP Start',amount:1000},{businessType:'Lumpsum',amount:2000},
+  ]}),
+  row('dec','2026-12-21',{assignedEmployeeCode:'RM1',businessItems:[
+   {businessType:'SIP STP Start',amount:3000},{businessType:'Lumpsum',amount:4000},
+   {businessType:'SIP STP Stop',amount:500},
+  ]}),
+ ],'RM1','2026-12-24');
+ const report = buildBusinessGeneratedReport(entries,'2026-12-24');
+ assert.equal(report.periods.find(item=>item.period==='WTD').amount,6500);
+ assert.equal(report.periods.find(item=>item.period==='YTD').amount,9500);
+ const sip = businessYearlyTrend(entries,2026,'sip','2026-12-24');
+ const business = businessYearlyTrend(entries,2026,'business','2026-12-24');
+ assert.ok(sip.slice(0,10).every(point=>point.amount===null));
+ assert.deepEqual(sip.slice(10).map(point=>point.amount),[1000,2500]);
+ assert.deepEqual(business.slice(10).map(point=>point.amount),[2000,4000]);
+ assert.ok(businessYearlyTrend(entries,2027,'business','2026-12-24').every(point=>point.amount===null));
 });

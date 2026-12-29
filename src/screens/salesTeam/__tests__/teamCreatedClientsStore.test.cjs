@@ -56,7 +56,7 @@ test('Lead searches start before the first meeting page finishes loading', async
   let finishMeetings;
   const store = fixture({ pending: () => new Promise(resolve => { finishMeetings = resolve; }) });
   const loading = store.loadTeamCreatedClients('A', '2026-12-16');
-  await new Promise(resolve => setTimeout(resolve, 10));
+  for (let turn=0;turn<20 && store.calls.filter(call=>call.name==='leads').length<4;turn++) await new Promise(resolve=>setImmediate(resolve));
   assert.equal(store.calls.filter(call => call.name === 'leads').length, 4);
   finishMeetings(page([]));
   await loading;
@@ -66,4 +66,24 @@ test('Logout aborts list requests and ignores a late response', async () => {
   let finish, signal;
   const store = fixture({ pending: (...args) => { signal = args[3]; return new Promise(resolve => { finish = resolve; }); } });
   const loading = store.loadTeamCreatedClients('A', '2026-12-16'); store.logout(); finish(page([])); await loading; assert.equal(signal.aborted, true); assert.equal(store.getTeamCreatedClients('A').records, null);
+});
+
+
+test('client creation dates and counts remain identical while respecting the 100-row limit', async () => {
+ const history=Array.from({length:1701},(_,index)=>({id:index+1,leadId:index===1?2:1,meetingCode:`H-${index}`,meetingDate:index===0?'2026-12-16':index===1?'2026-12-12':'2026-12-01',meetingStatus:'COMPLETED',meetingConducted:'CONDUCTED'}));
+ const results=[];
+ for(const cap of [50,100]){
+  let requests=0;
+  const store=fixture({pending:async(filter,number,requested)=>{
+   assert.ok(requested<=100);requests++;const size=Math.min(cap,requested);
+   assert.deepEqual(filter,{fromDate:'2026-09-28',toDate:'2026-12-16'});
+   return page(history.slice(number*size,(number+1)*size),number,history.length,size);
+  }});
+  await store.loadTeamCreatedClients('bulk-comparison','2026-12-16');
+  const value=store.getTeamCreatedClients('bulk-comparison');assert.equal(value.error,null);assert.equal(value.records.length,2);
+  assert.ok(store.calls.filter(call=>call.name==='leads').every(call=>call.args[0].size===100));
+  results.push({requests,records:value.records});
+ }
+ assert.deepEqual(results[0].records,results[1].records);
+ assert.equal(results[0].requests,35);assert.equal(results[1].requests,18);
 });

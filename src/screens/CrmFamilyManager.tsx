@@ -206,7 +206,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
 
   const familyOverview = family ? <View style={[s.overview, desktop && s.topCard, { borderColor: palette.border, backgroundColor: palette.surface }]}>
     <LinearGradient colors={['#1766E8', '#0B347A', '#B21D48']} locations={[0, 0.56, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[s.overviewHero, desktop && s.topCard]}>
-      <View pointerEvents="none" style={s.heroArt}>
+      <View  style={[s.heroArt, { pointerEvents: "none" }]}>
         <View style={s.heroArtCircleLarge} />
         <View style={s.heroArtCircleSmall} />
         <View style={s.heroArtIcon}><Icon source="account-group" size={104} color={uiPalette.white} /></View>
@@ -286,7 +286,7 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
   }) : null;
   const addFamilyAction = <View style={s.memberActionRow}>
     <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Add a family member" disabled={working || !profile?.id} onPress={() => setAddMemberOpen(true)} style={({ pressed }) => [s.memberActionButton, (working || !profile?.id) && s.disabled, pressed && s.pressed]}>
-      <LinearGradient pointerEvents="none" colors={['#6264F4', '#4334AA', '#292064']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.memberActionFace}>
+      <LinearGradient  colors={['#6264F4', '#4334AA', '#292064']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.memberActionFace, { pointerEvents: "none" }]}>
         <Icon source="account-plus-outline" size={21} color={uiPalette.white} />
         <Text style={s.memberActionLabel}>Add Member</Text>
       </LinearGradient>
@@ -531,8 +531,8 @@ export function CrmFamilyManager({ clientCode, clientName, onClose, embedded = f
   const content = <View style={embedded ? s.embeddedBackdrop : s.backdrop}>
       <View style={[s.dialog, embedded ? s.embeddedDialog : { maxWidth: desktop ? 1080 : 560, height: Math.max(0, Math.min(height - 32, desktop ? 636 : 736)) }]}>
         <LinearGradient colors={['#27256E', '#373486', '#51489C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.header}>
-          <View pointerEvents="none" style={s.headerGlowLarge} />
-          <View pointerEvents="none" style={s.headerGlowSmall} />
+          <View  style={[s.headerGlowLarge, { pointerEvents: "none" }]} />
+          <View  style={[s.headerGlowSmall, { pointerEvents: "none" }]} />
           <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Back to client details" accessibilityState={{ disabled: working }} disabled={working}
             onPress={() => { if (!working) { if (embedded) onClose(); else close(); } }}
             onFocus={() => setFocusedInput('header-back')} onBlur={() => setFocusedInput('')}

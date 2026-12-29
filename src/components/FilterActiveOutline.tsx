@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 export function FilterActiveOutline() {
-  return <View pointerEvents="none" accessible accessibilityLabel="Salesperson filter active" style={styles.outline}>
+  return <View  accessible accessibilityLabel="Salesperson filter active" style={[styles.outline, { pointerEvents: "none" }]}>
     <View style={styles.innerGlow} />
   </View>;
 }

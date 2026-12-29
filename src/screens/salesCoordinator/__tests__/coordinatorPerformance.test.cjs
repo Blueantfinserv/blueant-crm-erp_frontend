@@ -380,7 +380,7 @@ test('progressive pending table never requests optional client profiles',async()
     const styles = fs.readFileSync(path.join(__dirname, '../../salesCoordinatorStyles.ts'), 'utf8');
     const table = fs.readFileSync(path.join(__dirname, '../components/MeetingTable.tsx'), 'utf8');
     assert.ok(screen.includes('verifiedListBusy ? <View style={[styles.verifiedListOverlay'));
-    assert.ok(screen.includes("pointerEvents={verifiedListBusy ? 'none' : 'auto'}"));
+    assert.ok(screen.includes("pointerEvents: verifiedListBusy ? 'none' : 'auto'"));
     assert.ok(!screen.includes('styles.verifiedSearchLoader'));
     assert.match(styles, /verifiedListOverlay: \{ position: 'absolute'/);
     assert.ok(styles.includes('verifiedRowsLoading: { opacity: 0.55 }'));

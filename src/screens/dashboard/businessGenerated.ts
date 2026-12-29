@@ -66,6 +66,57 @@ export function businessPeriodDates(period: BusinessPeriod, now = new Date()) {
   }
   return dates;
 }
+
+const dateFromKey = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+};
+
+export function buildBusinessGeneratedReport(entries: readonly BusinessEntry[], today = businessDateKey(new Date())) {
+  const reportEntries = [...entries];
+  const periods: BusinessPeriod[] = ['WTD', 'YTD'];
+  const summaries = periods.map(period => {
+    const dates = new Set(businessPeriodDates(period, dateFromKey(today)));
+    const periodEntries = reportEntries.filter(entry => dates.has(entry.date));
+    return {
+      period,
+      label: period === 'WTD' ? 'Week till date' : 'Year till date',
+      ...summarizeNetBusiness(periodEntries),
+      entries: periodEntries,
+    };
+  });
+  const now = dateFromKey(today);
+  const months = [1, 0].map(offset => {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1, 12);
+    const month = businessDateKey(date).slice(0, 7);
+    return {
+      month,
+      label: `${date.toLocaleString('en-US', { month: 'short' })} '${String(date.getFullYear()).slice(-2)}`,
+      summary: summarizeBusiness(reportEntries.filter(entry => entry.date.startsWith(month))),
+    };
+  });
+  return { periods: summaries, months, entries: reportEntries };
+}
+
+export function businessYearlyTrend(
+  entries: readonly BusinessEntry[],
+  year: number,
+  kind: 'business' | 'sip',
+  today = businessDateKey(new Date()),
+) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = `${year}-${String(index + 1).padStart(2, '0')}`;
+    const monthStart = `${month}-01`;
+    const monthEnd = businessDateKey(new Date(year, index + 1, 0, 12));
+    const available = monthEnd >= BUSINESS_START_DATE && monthStart <= today;
+    const monthEntries = entries.filter(entry => entry.date.startsWith(month));
+    return {
+      month,
+      amount: available ? netTrendAmount(summarizeBusiness(monthEntries), kind) : null,
+    };
+  });
+}
+
 export function summarizeBusiness(entries: readonly BusinessEntry[]) {
   return BUSINESS_CATEGORIES.map(category => {
     const rows = entries.filter(entry => entry.category === category.key);
