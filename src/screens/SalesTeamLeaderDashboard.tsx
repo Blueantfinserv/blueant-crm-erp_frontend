@@ -201,7 +201,7 @@ function RmTeamLeaderDashboard({ user, initialEmployeeId, onSelectEmployee, onOp
         individualTrendCards
         clientTrend={<AnnualHoverTrend title="Client Created Trend" icon="account-multiple-plus-outline" color="#0865F9" data={trends.clients} weekly flatMissingPoints={false} loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.clients} unavailableMessage={weeklyTrends.error ?? undefined} />}
         sipTrend={<AnnualHoverTrend title="SIP Trend" icon="chart-line" color="#8754F7" data={weeklyTrends.sip} weekly amount loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.sip} unavailableMessage={weeklyTrends.error ?? undefined} />}
-        businessTrend={<AnnualHoverTrend title="Business Generated Trend" icon="briefcase-outline" color="#F97316" data={weeklyTrends.business} weekly amount loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.business} unavailableMessage={weeklyTrends.error ?? undefined} />}
+        businessTrend={<AnnualHoverTrend title="Business Generated Trend" icon="briefcase-outline" color="#F97316" data={weeklyTrends.business} weekly amount dropMissingPointsToBaseline loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.business} unavailableMessage={weeklyTrends.error ?? undefined} />}
         meetingTrend={<AnnualHoverTrend title="Meeting Conducted Trend" icon="calendar-check-outline" color="#14852A" data={trends.meetings} weekly flatMissingPoints={false} loading={weeklyTrends.loading} warningMessage={weeklyTrends.warnings.meetings} unavailableMessage={weeklyTrends.error ?? undefined} />}
         clientStatusLayout
         hideStatus

@@ -7,9 +7,9 @@ import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import type { MeetingResponse } from '../../../types/meeting';
 import { styles } from '../../salesCoordinatorStyles';
-import { FILTER_COLUMNS,SALES_PERSONS,VERIFIED_FILTER_OPTIONS } from '../coordinatorConstants';
+import { FILTER_COLUMNS, SALES_PERSONS, VERIFIED_FILTER_OPTIONS } from '../coordinatorConstants';
 import type { MeetingColumnFilter } from '../coordinatorTypes';
-import { maskedMobile,meetingRole,show } from '../coordinatorUtils';
+import { assignedEmployeeDisplayName, maskedMobile, meetingFilterOptionValues, meetingRole, show } from '../coordinatorUtils';
 import { CustomDateRangeFilter } from '../../../components/CustomDateRangeFilter';
 import { State } from './CoordinatorControls';
 
@@ -26,7 +26,7 @@ const joinedOption = (value: string) => {
   return '';
 };
 
-export function MeetingTableHeader({ verified = false, taskOnly = false, hideMeetingDate = false, records, filters, onFiltersChange, loadAssignedEmployeeNames }: { verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; records: readonly MeetingResponse[]; filters: MeetingColumnFilter; onFiltersChange: React.Dispatch<React.SetStateAction<MeetingColumnFilter>>; loadAssignedEmployeeNames?: (onDirectoryNames?: (names: string[]) => void) => Promise<string[]> }) {
+export function MeetingTableHeader({ verified = false, taskOnly = false, hideMeetingDate = false, records, filters, onFiltersChange, employeeNamesByCode, loadAssignedEmployeeNames }: { verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; records: readonly MeetingResponse[]; filters: MeetingColumnFilter; onFiltersChange: React.Dispatch<React.SetStateAction<MeetingColumnFilter>>; employeeNamesByCode?: ReadonlyMap<string, string>; loadAssignedEmployeeNames?: (onDirectoryNames?: (names: string[]) => void) => Promise<string[]> }) {
   const [openFilter, setOpenFilter] = useState<keyof MeetingColumnFilter | null>(null);
   const [draftChoices, setDraftChoices] = useState<string[]>([]);
   const [choiceSearch, setChoiceSearch] = useState('');
@@ -46,12 +46,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     const options = new Map<keyof MeetingColumnFilter, string[]>();
     for (const column of columns) {
       const key = column.key;
-      const currentValues = records.map(record => String(
-        key === 'meetingTitle' ? record.isClientMeeting ? 'Client Meeting' : record.meetingTitle ?? record.meetingType ?? ''
-          : key === 'employeeRole' ? meetingRole(record)
-            : key === 'aloneWith' ? record.aloneWith ?? record.meetingWith ?? ''
-            : record[key as keyof MeetingResponse] ?? '',
-      )).map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(Boolean);
+      const currentValues = meetingFilterOptionValues(records, key, employeeNamesByCode);
       const selectedValues = (filters[key] ?? '').split('|').map(value => key === 'aloneWith' ? joinedOption(value) : value).filter(value => Boolean(value)
         && !(key === 'employeeName' && isTestEmployeeName(value))
         && !(verified && key === 'employeeName' && isRemovedVerifiedEmployeeName(value))
@@ -78,7 +73,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       options.set(key, values.filter(name => !prefixes.has(name.toLowerCase())));
     }
     return options;
-  }, [columns, directoryNames, filters, records, verified]);
+  }, [columns, directoryNames, employeeNamesByCode, filters, records, taskOnly, verified]);
   const optionsFor = (key: keyof MeetingColumnFilter) => optionsByColumn.get(key) ?? [];
   const openChoices = (key: keyof MeetingColumnFilter) => {
     const selected = (filters[key] ?? '').split('|').filter(Boolean);
@@ -113,9 +108,8 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
     if (!verified || !choiceSearch.trim()) return options;
     const query = choiceSearch.trim();
     const matching = options.filter(option => option.toLowerCase().includes(query.toLowerCase()));
-    // Role is an enum, unlike an employee-name search. Do not submit free text.
     if (openFilter === 'employeeRole' || openFilter === 'aloneWith') return matching;
-    if (verified && openFilter === 'employeeName' && isRemovedVerifiedEmployeeQuery(query)) return matching;
+    if (openFilter === 'employeeName' && isRemovedVerifiedEmployeeQuery(query)) return matching;
     return options.some(option => option.toLowerCase() === query.toLowerCase())
       || (openFilter === 'employeeName' && isTestEmployeeName(query))
       ? matching
@@ -144,18 +138,18 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
   </>;
 }
 
-export const Cards = memo(function Cards({ items, empty, action, onOpen, verified = false, taskOnly = false, hideMeetingDate = false }: { items: readonly MeetingResponse[]; empty: string; action?: string; onOpen?: (m: MeetingResponse) => void; verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean }) {
+export const Cards = memo(function Cards({ items, empty, action, onOpen, verified = false, taskOnly = false, hideMeetingDate = false, employeeNamesByCode }: { items: readonly MeetingResponse[]; empty: string; action?: string; onOpen?: (m: MeetingResponse) => void; verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; employeeNamesByCode?: ReadonlyMap<string, string> }) {
   const compact = useWindowDimensions().width < 760;
   if (!items.length) return <State message={empty} />;
-  if (compact) return <MobileMeetingCards hideMobileNumber={taskOnly} items={items} action={action} onOpen={onOpen} verified={verified} />;
+  if (compact) return <MobileMeetingCards hideMobileNumber={taskOnly} items={items} action={action} onOpen={onOpen} verified={verified} employeeNamesByCode={employeeNamesByCode} />;
   const columns = (taskOnly ? [
     ['MEETING TYPE', (m: MeetingResponse) => m.meetingTitle ?? m.meetingType],
-    ['ASSIGNED TO', (m: MeetingResponse) => m.employeeName],
+    ['ASSIGNED TO', (m: MeetingResponse) => assignedEmployeeDisplayName(m, employeeNamesByCode)],
     ['ROLE', (m: MeetingResponse) => meetingRole(m)],
     ['MEETING DATE', (m: MeetingResponse) => m.meetingDate],
   ] : [
     ['MEETING TYPE', (m: MeetingResponse) => m.meetingTitle ?? m.meetingType],
-    ['ASSIGNED TO', (m: MeetingResponse) => m.employeeName],
+    ['ASSIGNED TO', (m: MeetingResponse) => assignedEmployeeDisplayName(m, employeeNamesByCode)],
     ['ROLE', (m: MeetingResponse) => meetingRole(m)],
     ...(verified ? [] : [['LEAD STATUS', (m: MeetingResponse) => m.leadStatus] as const]),
     ['MEETING DATE', (m: MeetingResponse) => m.meetingDate],

@@ -58,13 +58,40 @@ test('weekly amount charts connect missing-value gaps visually without changing 
  trend.props.onHoverPoint(points[0]);
  assert.equal(chart(h.render(data,true,undefined,{weekly:true})).props.tooltip.value,'Unavailable');
 });
+test('weekly business trend drops missing values visually but keeps their tooltip unavailable',()=>{
+ const h=harness(),points=[
+  {month:'2026-12-01',startDate:'2026-12-01',endDate:'2026-12-07',label:'Dec 1st week',count:100},
+  {month:'2026-12-08',startDate:'2026-12-08',endDate:'2026-12-14',label:'Dec 2nd week',count:null},
+ ];
+ const data={growth:null,points},options={weekly:true,dropMissingPointsToBaseline:true};
+ let trend=chart(h.render(data,true,undefined,options));
+ assert.equal(trend.props.dropMissingPointsToBaseline,true);
+ trend.props.onHoverPoint(points[1]);
+ trend=chart(h.render(data,true,undefined,options));
+ assert.equal(trend.props.tooltip.value,'Unavailable');
+ assert.equal(points[1].count,null);
+});
 test('annual charts hide static numbers and show exact values on hover or mobile tap',()=>{
  const h=harness(),data=calendarYearTrend([{month:'2026-12',amount:11500000}],2026,'amount');
  let trend=chart(h.render(data,true));assert.equal(trend.props.tooltip,null);assert.equal(trend.props.showValues,false);assert.equal(trend.props.pointUnit,'month');
  trend.props.onHoverPoint(data.points[11]);trend=chart(h.render(data,true));
- assert.equal(trend.props.tooltip.value,'\u20B91,15,00,000');assert.equal(trend.props.tooltip.title,'Dec 2026');
+ assert.equal(trend.props.tooltip.value,'\u20B91.15Cr');assert.equal(trend.props.tooltip.title,'Dec 2026');
  trend.props.onHoverPoint(null);trend=chart(h.render(data,true));assert.equal(trend.props.tooltip,null);
- trend.props.onSelectPoint(data.points[11]);assert.equal(chart(h.render(data,true)).props.tooltip.value,'\u20B91,15,00,000');
+ trend.props.onSelectPoint(data.points[11]);assert.equal(chart(h.render(data,true)).props.tooltip.value,'\u20B91.15Cr');
+});
+test('amount trend tooltips abbreviate lakh and crore values without rounding rupee amounts',()=>{
+ const h=harness(),data=calendarYearTrend([
+  {month:'2026-01',amount:369000},
+  {month:'2026-02',amount:11476000},
+  {month:'2026-03',amount:36900},
+ ],2026,'amount');
+ let trend=chart(h.render(data,true));
+ trend.props.onHoverPoint(data.points[0]);trend=chart(h.render(data,true));
+ assert.equal(trend.props.tooltip.value,'\u20B93.69L');
+ trend.props.onHoverPoint(data.points[1]);trend=chart(h.render(data,true));
+ assert.equal(trend.props.tooltip.value,'\u20B91.15Cr');
+ trend.props.onHoverPoint(data.points[2]);trend=chart(h.render(data,true));
+ assert.equal(trend.props.tooltip.value,'\u20B936,900');
 });
 test('missing months show unavailable and chart interactions are independent',()=>{
  const data=calendarYearTrend([{month:'2026-12',count:2}],2026),one=harness(),two=harness();

@@ -257,7 +257,7 @@ test('RM-TL keeps three columns and fits three summary cards inside the previous
   });
   const nodes = collectNodes(tree);
   assert.equal(nodes.some(node => node.type === 'MeetingStatusTrendsSection'), false);
-  const heading = nodes.find(node => node.type === 'Text' && node.props.children === 'Week Meeting Bifurcation');
+  const heading = nodes.find(node => node.type === 'Text' && node.props.children === 'Last Week Meeting Bifurcation');
   assert.ok(heading);
   const content = nodes.find(node => node.type === 'View' && Array.isArray(node.props.style)
     && flatten(node).height === 228 && flatten(node).flexDirection === 'row');

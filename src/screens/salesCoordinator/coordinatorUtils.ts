@@ -1,7 +1,7 @@
 import type { LeadResponse } from '../../types/lead';
 import type { MeetingResponse } from '../../types/meeting';
 import { COORDINATOR_SALES_TEAM } from './coordinatorConstants';
-import type { AssignedDateRange,VerificationField } from './coordinatorTypes';
+import type { AssignedDateRange, MeetingColumnFilter, VerificationField } from './coordinatorTypes';
 
 export const show = (v: unknown) => v === undefined || v === null || v === '' ? '—' : String(v);
 
@@ -12,6 +12,37 @@ export const maskedMobile = (value: unknown) => {
   const digits = text.replace(/\D/g, '');
   return digits.length >= 4 ? `${digits.slice(0, 2)}${'*'.repeat(digits.length - 4)}${digits.slice(-2)}` : text;
 };
+
+export const assignedEmployeeDisplayName = (
+  meeting: Pick<MeetingResponse, 'assignedEmployeeFullName' | 'assignedEmployeeName' | 'employeeCode' | 'employeeName'>,
+  namesByCode?: ReadonlyMap<string, string>,
+) => {
+  const code = meeting.employeeCode?.trim().toUpperCase();
+  return meeting.assignedEmployeeFullName?.trim()
+    || (code ? namesByCode?.get(code)?.trim() : undefined)
+    || [meeting.assignedEmployeeName?.trim(), meeting.employeeName?.trim()]
+      .filter((name): name is string => Boolean(name))
+      .sort((left, right) => right.length - left.length)[0];
+};
+
+export const meetingFilterOptionValues = (
+  records: readonly MeetingResponse[],
+  key: keyof MeetingColumnFilter,
+  namesByCode?: ReadonlyMap<string, string>,
+) => [...new Set(records.map(record => {
+  const value = key === 'employeeName' ? assignedEmployeeDisplayName(record, namesByCode)
+    : key === 'meetingTitle' ? record.isClientMeeting ? 'Client Meeting' : record.meetingTitle ?? record.meetingType
+      : key === 'employeeRole' ? meetingRole(record)
+        : key === 'nextMeetingDate' ? record.nextMeetingDate ?? record.nextFollowupDate
+          : key === 'aloneWith' ? record.aloneWith ?? record.meetingWith
+            : record[key as keyof MeetingResponse];
+  if (key === 'aloneWith') {
+    const normalized = String(value ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    return normalized === 'SELF' ? 'Self'
+      : ['SOMEONE', 'SOMEONE_ELSE', 'WITH_SOMEONE'].includes(normalized) ? 'Someone' : '';
+  }
+  return String(value ?? '').trim();
+}).filter(Boolean))].sort((left, right) => left.localeCompare(right));
 
 export const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 

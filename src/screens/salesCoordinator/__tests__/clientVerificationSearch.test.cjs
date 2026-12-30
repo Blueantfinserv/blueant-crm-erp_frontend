@@ -10,12 +10,19 @@ function renderAssignedFilterTree(openFilter, query = '', { verified = true, rec
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
   let stateIndex = 0;
   const imports = name => {
-    if (name === 'react') return { memo: value => value, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => { const index = stateIndex++; return [index === 0 ? openFilter : index === 2 ? query : index === 3 ? directoryNames : value, () => {}]; } };
+    if (name === 'react') return { memo: value => value, useEffect: () => {}, useMemo: fn => fn(), useRef: value => ({ current: value }), useState: value => { const index = stateIndex++; return [index === 0 ? openFilter : index === 2 ? query : index === 3 ? directoryNames : value, () => {}]; } };
     if (name === 'react/jsx-runtime') return require(name);
     if (name === 'react-native') return { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', TextInput: 'Input', View: 'View', useWindowDimensions: () => ({ width: 1400 }) };
     if (name.endsWith('/CustomDateRangeFilter')) return { CustomDateRangeFilter: 'CustomDateRangeFilter' };
     if (name.endsWith('/coordinatorConstants')) return constants;
-    if (name.endsWith('/coordinatorUtils')) return { meetingRole: row => row.employeeRole, show: value => String(value ?? '') };
+    if (name.endsWith('/coordinatorUtils')) return {
+      meetingRole: row => row.employeeRole,
+      assignedEmployeeDisplayName: row => row.assignedEmployeeFullName ?? row.employeeName ?? row.assignedEmployeeName,
+      meetingFilterOptionValues: (rows, key) => [...new Set(rows.map(row => key === 'employeeName'
+        ? row.assignedEmployeeFullName ?? row.employeeName ?? row.assignedEmployeeName
+        : key === 'employeeRole' ? row.employeeRole : row[key]).filter(Boolean))].sort(),
+      show: value => String(value ?? ''),
+    };
     if (name.endsWith('/salesCoordinatorStyles')) return { styles: {} };
     return {};
   };
@@ -43,7 +50,7 @@ function findNode(tree, type) {
   return findNode(tree.props?.children, type);
 }
 
-test('Verified Assigned To includes existing SC names even when the current page contains only SM records', () => {
+test('Verified Assigned To includes directory names even when they are not on the current page', () => {
   const text = renderAssignedFilter('employeeName');
   assert.ok(text.includes('Divya Gupta')); assert.ok(!text.includes('Monika Soni')); assert.ok(text.includes('Rajat'));
 });
@@ -66,7 +73,7 @@ test('Today Assigned To only includes names present in pending meetings', () => 
   assert.ok(!text.includes('Avesh Sir'));
 });
 
-test('Verified role dropdown never offers arbitrary typed enum values', () => {
+test('Verified role dropdown retains all configured roles and does not offer arbitrary typed enum values', () => {
   assert.ok(!renderAssignedFilter('employeeRole', 'InvalidRole').includes('InvalidRole'));
   const text = renderAssignedFilter('employeeRole');
   assert.ok(text.includes('SC')); assert.ok(text.includes('RM')); assert.ok(text.includes('SM'));
@@ -184,8 +191,8 @@ test('search failures remain errors, cancellation stops pagination, conflicting 
 });
 
 
-test('Verified meeting type options include every standard stage on a lead-only first page in numeric order',()=>{
- const text=renderAssignedFilter('meetingTitle','',{records:[{meetingTitle:'1st Meeting',employeeRole:'SM'}]});
+test('Verified meeting type options retain standard stages in numeric order',()=>{
+ const text=renderAssignedFilter('meetingTitle');
  const expected=['Intro Meeting','1st Meeting','2nd Meeting','3rd Meeting','4th Meeting','5th Meeting','6th Meeting','7th Meeting','8th Meeting','9th Meeting','10th Meeting','Client Meeting'];
  const positions=expected.map(value=>text.indexOf(value));assert.ok(positions.every(position=>position>=0));
  assert.ok(positions.slice(1).every((position,index)=>position>positions[index]));

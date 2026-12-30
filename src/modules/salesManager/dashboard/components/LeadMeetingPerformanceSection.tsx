@@ -368,7 +368,7 @@ export const LeadMeetingPerformanceSection = memo(function LeadMeetingPerformanc
         </View>
         {clientMeetingTrends && !chartOnly ? <View style={[styles.clientSideColumn, isDesktop && styles.desktopClientSideColumn]}>
           {rmTlLayout ? <Surface preserveLayout style={styles.weekBifurcationCard}>
-            <Text accessibilityRole="header" style={styles.metricTitle}>Week Meeting Bifurcation</Text>
+            <Text accessibilityRole="header" style={styles.metricTitle}>Last Week Meeting Bifurcation</Text>
             {weekMeetingBifurcation}
           </Surface> : <MeetingStatusTrendsSection data={clientMeetingTrends} clientStatusLayout statusOnly statusHeight={112} statusError={clientStatusError} onSelectStatus={onSelectStatus} />}
           {!rmTlLayout ? <MetricCard title={clientMetricTitle ?? 'Client Created'} icon="account-plus-outline" accent={palette.primary} background="#F1F6FF"

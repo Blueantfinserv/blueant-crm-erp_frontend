@@ -475,7 +475,6 @@ test('RM-TL summary fills both not-met recency cards alongside existing totals',
   assert.equal(find(tree, 'TeamWeeklyTrends'), null);
 });
 
-
 test('task card headers and per-member buttons have no nested interactive ancestor', () => {
  const h=harness('src/screens/SalesTeamLeaderDashboard.tsx');
  const tree=h.render(props);

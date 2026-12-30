@@ -177,6 +177,23 @@ test('employee role and verification field rules retain fallbacks', () => {
   assert.equal(utils.isVerificationFieldVisible('personName', 'with someone'), true);
   assert.equal(utils.isNotConductedMeeting({ meetingStatus: 'NOT_CONDUCTED' }), true);
 });
+test('Assigned To displays the directory full name before abbreviated meeting names', () => {
+  const namesByCode = new Map([['SM1', 'Abhishek Singh'], ['RM1', 'Rajnish Kumar']]);
+  assert.equal(utils.assignedEmployeeDisplayName({ employeeCode: ' sm1 ', employeeName: 'Abhishek' }, namesByCode), 'Abhishek Singh');
+  assert.equal(utils.assignedEmployeeDisplayName({ employeeCode: 'RM1', assignedEmployeeName: 'Rajnish' }, namesByCode), 'Rajnish Kumar');
+  assert.equal(utils.assignedEmployeeDisplayName({ assignedEmployeeFullName: 'Harsh Kashyap', employeeName: 'Harsh' }, namesByCode), 'Harsh Kashyap');
+  assert.equal(utils.assignedEmployeeDisplayName({ employeeCode: 'UNKNOWN', assignedEmployeeName: 'Aditya', employeeName: 'Aditya Goswami' }, namesByCode), 'Aditya Goswami');
+});
+test('meeting filter options contain only displayed values present in their column', () => {
+  const namesByCode = new Map([['SM1', 'Abhishek Singh'], ['SM2', 'Aditya Goswami'], ['SM3', 'Harsh Kashyap']]);
+  const rows = [
+    { employeeCode: 'SM1', employeeName: 'Abhishek', meetingTitle: 'Intro Meeting', employeeRole: 'SALES_MANAGER' },
+    { employeeCode: 'SM2', employeeName: 'Aditya', meetingType: 'FOLLOW_UP', employeeRole: 'SALES_COORDINATOR' },
+  ];
+  assert.deepEqual(utils.meetingFilterOptionValues(rows, 'employeeName', namesByCode), ['Abhishek Singh', 'Aditya Goswami']);
+  assert.deepEqual(utils.meetingFilterOptionValues(rows, 'meetingTitle'), ['FOLLOW_UP', 'Intro Meeting']);
+  assert.deepEqual(utils.meetingFilterOptionValues(rows, 'employeeRole'), ['SC', 'SM']);
+});
 test('verification forms keep PC remarks separate and calculate investments', () => {
   const form = forms.emptyClientVerificationForm({ meetingDate: '2026-10-20', meetingTime: { hour: 9, minute: 30 }, remarks: 'RM remark', nextMeetingDate: '2026-11-02', aloneWith: 'SOMEONE' });
   assert.equal(form.remarks, '');

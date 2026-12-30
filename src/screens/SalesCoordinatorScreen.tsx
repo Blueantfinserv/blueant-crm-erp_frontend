@@ -86,6 +86,9 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [pending, setPending] = useState<MeetingResponse[]>([]);
   const pendingSources = useRef<{ leads: MeetingResponse[] | null; clients: MeetingResponse[] | null; partialClients: MeetingResponse[] }>({ leads: null, clients: null, partialClients: [] });
   const [verified, setVerified] = useState<MeetingResponse[]>([]);
+  const [verifiedEmployeeTargets, setVerifiedEmployeeTargets] = useState<CrmAssignmentTarget[]>([]);
+  const [verifiedEmployeeDirectoryError, setVerifiedEmployeeDirectoryError] = useState<string | null>(null);
+  const employeeDirectoryScope = SecureStorageService.getSessionScope();
   const [verifiedTotal, setVerifiedTotal] = useState(0);
   const verifiedRequestKey = useRef('');
   const verifiedView = useRef({ page: 0, search: '', filters: {} as MeetingColumnFilter });
@@ -110,6 +113,29 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     entry.request = request;
     return request;
   }, []);
+  useEffect(() => {
+    setVerifiedEmployeeTargets([]);
+    setVerifiedEmployeeDirectoryError(null);
+  }, [employeeDirectoryScope]);
+  useEffect(() => {
+    if (tab !== 'today' && tab !== 'responses') return;
+    let active = true;
+    const appendTargets = (targets: CrmAssignmentTarget[]) => {
+      if (!active) return;
+      setVerifiedEmployeeTargets(current => {
+        const merged = new Map(current.map(target => [target.employeeCode, target]));
+        targets.forEach(target => merged.set(target.employeeCode, target));
+        return [...merged.values()];
+      });
+    };
+    setVerifiedEmployeeDirectoryError(null);
+    void loadVerifiedEmployeeDirectory(appendTargets).then(appendTargets).catch(error => {
+      if (active && !(error instanceof Error && error.name === 'AbortError')) {
+        setVerifiedEmployeeDirectoryError(error instanceof Error ? error.message : 'Assigned employee names could not be loaded.');
+      }
+    });
+    return () => { active = false; };
+  }, [loadVerifiedEmployeeDirectory, tab]);
   const verifiedPager = useMemo(() => createServerVerifiedMeetingPager({
     prospects: async (body, page, size, signal, sort) => {
       const response = await meetingApi.search(body, page, size, signal, sort);
@@ -126,24 +152,25 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         .map(employee => ({ employeeCode: employee.code, fullName: employee.name }))];
     },
     scope: () => SecureStorageService.getSessionScope(),
-    onClear: () => { verifiedEmployeeDirectory.current = { scope: SecureStorageService.getSessionScope() }; },
+    onClear: () => {
+      verifiedEmployeeDirectory.current = { scope: SecureStorageService.getSessionScope() };
+    },
   }), []);
+  const invalidateVerifiedSnapshot = useCallback(() => {
+    verifiedPager.clear();
+  }, [verifiedPager]);
+  const verifiedMeetingsRef = useRef<MeetingResponse[]>([]);
   const loadVerifiedAssignedEmployeeNames = useCallback(async (onDirectoryNames?: (names: string[]) => void) => {
     const directory = loadVerifiedEmployeeDirectory(targets => {
       const names = targets.map(target => target.fullName.trim()).filter(Boolean);
       onDirectoryNames?.(names);
     });
     const targets = await directory;
-    const records = verifiedMeetingsRef.current;
     const names = targets.map(target => target.fullName.trim()).filter(Boolean);
-    return [...new Set([...names, ...records
+    return [...new Set([...names, ...verifiedMeetingsRef.current
       .map(record => (record.employeeName ?? record.assignedEmployeeName)?.trim())
       .filter((name): name is string => Boolean(name))])];
   }, []);
-  const invalidateVerifiedSnapshot = useCallback(() => {
-    verifiedPager.clear();
-  }, [verifiedPager]);
-  const verifiedMeetingsRef = useRef<MeetingResponse[]>([]);
   const [meetings, setMeetings] = useState<MeetingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -275,15 +302,20 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const startVerifiedExport = useCallback(() => { void verifiedExportHandler.current(); }, []);
 
   const salesPersonNamesByCode = useMemo(() => {
-    const values = new Map<string, string>(SALES_PERSONS.map((employee) => [employee.code, employee.name]));
+    const values = new Map<string, string>(SALES_PERSONS.map((employee) => [employee.code.toUpperCase(), employee.name]));
     meetings.forEach((meeting) => {
-      if (meeting.employeeCode?.trim() && meeting.employeeName?.trim()) values.set(meeting.employeeCode.trim(), meeting.employeeName.trim());
+      const code = meeting.employeeCode?.trim().toUpperCase();
+      const name = meeting.assignedEmployeeFullName?.trim() || meeting.assignedEmployeeName?.trim() || meeting.employeeName?.trim();
+      if (code && name && !values.has(code)) values.set(code, name);
     });
     assignedLeads.forEach((lead) => {
-      if (lead.assignedEmployeeCode?.trim() && lead.assignedEmployeeName?.trim()) values.set(lead.assignedEmployeeCode.trim(), lead.assignedEmployeeName.trim());
+      const code = lead.assignedEmployeeCode?.trim().toUpperCase();
+      const name = lead.assignedEmployeeName?.trim();
+      if (code && name && !values.has(code)) values.set(code, name);
     });
+    verifiedEmployeeTargets.forEach(target => values.set(target.employeeCode.trim().toUpperCase(), target.fullName.trim()));
     return values;
-  }, [assignedLeads, meetings]);
+  }, [assignedLeads, meetings, verifiedEmployeeTargets]);
 
   const exportAssignedLeads = async () => {
     if (assignedExportInFlight.current) return;
@@ -593,10 +625,10 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       const searchMatch = !query || String(m.clientName ?? '').toLowerCase().includes(query) || String(m.mobileNumber ?? '').toLowerCase().includes(query);
       return searchMatch && (statusFilter === 'ALL' || taskStatus(m) === statusFilter);
     });
-    return filterMeetingRecords(matchingTasks, taskColumnFilters);
-  }, [statusFilter, tab, taskColumnFilters, taskRecords, taskSearch]);
+    return filterMeetingRecords(matchingTasks, taskColumnFilters, salesPersonNamesByCode);
+  }, [salesPersonNamesByCode, statusFilter, tab, taskColumnFilters, taskRecords, taskSearch]);
   const pagedTasks = useMemo(() => filteredTasks.slice(taskPage * pageSize, (taskPage + 1) * pageSize), [filteredTasks, taskPage, pageSize]);
-  const visibleTodayMeetings = useMemo(() => filterMeetingRecords(pending, todayColumnFilters), [pending, todayColumnFilters]);
+  const visibleTodayMeetings = useMemo(() => filterMeetingRecords(pending, todayColumnFilters, salesPersonNamesByCode), [pending, salesPersonNamesByCode, todayColumnFilters]);
   const visibleVerifiedMeetings = verified; // The pager commits complete query results; keep prior rows visible while the next query resolves.
   const visibleAssignedLeads = useMemo(() => assignedLeads.filter((lead) => (
     (matchesSearch(lead.clientName, assignedSearch) || matchesSearch(lead.mobileNumber, assignedSearch))
@@ -973,21 +1005,22 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       {tab === 'responses' && exportingVerified ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{verifiedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && exportingAssignedLeads ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{assignedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && assignedExportError ? <Text accessibilityRole="alert" style={styles.error}>{assignedExportError}</Text> : null}
-      {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
+      {(tab === 'today' || tab === 'responses') && verifiedEmployeeDirectoryError ? <Text accessibilityRole="alert" style={styles.error}>Full assigned employee names could not load: {verifiedEmployeeDirectoryError}</Text> : null}
+      {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} employeeNamesByCode={salesPersonNamesByCode} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
       <View nativeID={tab === 'assign' ? 'pc-assignment-viewport' : undefined} style={styles.verifiedResultsViewport}>
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
-        <View style={styles.taskStickyHeader}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
+        <View style={styles.taskStickyHeader}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} employeeNamesByCode={salesPersonNamesByCode} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
         <View>
           {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
           {tabLoading.tasks ? <State key={tab} loading simple progress={tabLoadingProgress.tasks ?? 0} message="Loading sales person tasks..." /> : tabLoadingError.tasks ? <State message={tabLoadingError.tasks} /> : null}
           {!tabLoading.tasks && !tabLoadingError.tasks ? <><Cards taskOnly items={pagedTasks} empty="No meeting tasks match these filters." />{!compact ? <Pagination page={taskPage} total={filteredTasks.length} onPageChange={setTaskPage} /> : null}</> : null}
         </View>
       </ScrollView> : <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={tab === 'responses'} stickyHeaderIndices={tab === 'responses' ? [0] : undefined}>
-        <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
+        <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} employeeNamesByCode={salesPersonNamesByCode} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
         {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
         {contentLoading ? <State key={tab} loading simple={tab === 'today' || tab === 'responses'} progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message="" onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading simple message="Loading assigned leads..." /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
-        {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate items={compact ? mobilePageItems : visibleTodayMeetings} empty={pendingRefreshInFlight.current && !hasLoaded.current ? 'Loading remaining pending meetings...' : 'No meetings are pending Process Coordinator verification.'} action="Verify Details" onOpen={openVerify} /> : null}
-        {!contentLoading && !contentError && tab === 'responses' ? <View  accessibilityElementsHidden={verifiedListBusy} style={[verifiedListBusy ? styles.verifiedRowsLoading : undefined, { pointerEvents: verifiedListBusy ? 'none' : 'auto' }]}><Cards items={mobilePageItems} empty="No meetings have been verified by the Sales Coordinator yet." action="Details" onOpen={openVerify} verified /></View> : null}
+        {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate employeeNamesByCode={salesPersonNamesByCode} items={compact ? mobilePageItems : visibleTodayMeetings} empty={pendingRefreshInFlight.current && !hasLoaded.current ? 'Loading remaining pending meetings...' : 'No meetings are pending Process Coordinator verification.'} action="Verify Details" onOpen={openVerify} /> : null}
+        {!contentLoading && !contentError && tab === 'responses' ? <View  accessibilityElementsHidden={verifiedListBusy} style={[verifiedListBusy ? styles.verifiedRowsLoading : undefined, { pointerEvents: verifiedListBusy ? 'none' : 'auto' }]}><Cards employeeNamesByCode={salesPersonNamesByCode} items={mobilePageItems} empty="No meetings have been verified by the Sales Coordinator yet." action="Details" onOpen={openVerify} verified /></View> : null}
         {!contentLoading && !contentError && tab === 'assign' ? <AssignLeadForm compact={compact} form={assignForm} setForm={setAssignForm} assigning={assigning} message={assignMessage} salesPersonNamesByCode={salesPersonNamesByCode} onSubmit={() => void assignLead()} /> : null}
         {!contentLoading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !contentError && tab === 'assignedLeads' ? <><AssignedLeadCards leads={pagedAssignedLeads} onOpen={openLeadHistory} />{!compact ? <Pagination page={assignedLeadsPage} total={visibleAssignedLeads.length} onPageChange={setAssignedLeadsPage} /> : null}</> : null}
       </ScrollView>}

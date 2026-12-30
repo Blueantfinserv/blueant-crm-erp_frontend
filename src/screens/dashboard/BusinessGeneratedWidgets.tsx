@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button as Pressable } from '../../components/ui/Button';
 import { Trend } from '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection';
 import { Icon } from 'react-native-paper';
-import { BUSINESS_CATEGORIES, netTrendAmount, type BusinessEntry, type BusinessPeriod } from './businessGenerated';
+import { BUSINESS_CATEGORIES, netTrendAmount, summarizeBusiness, type BusinessEntry, type BusinessPeriod } from './businessGenerated';
 import type { BusinessGeneratedModel } from './useBusinessGenerated';
 import { businessTargets, cumulativeBusinessTargets, type TargetRole } from './dashboardTargets';
 
@@ -14,7 +14,11 @@ const labelDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateStr
 function Status({ model }: { model: Pick<BusinessGeneratedModel, 'error'> }) {
   return model.error ? <Text accessibilityRole="alert" style={styles.error}>{model.error}</Text> : null;
 }
-type BusinessGeneratedSummaryModel = Pick<BusinessGeneratedModel, 'periods' | 'entries' | 'ready' | 'error'>;
+type BusinessGeneratedSummaryModel = Omit<Pick<BusinessGeneratedModel, 'periods' | 'entries' | 'ready' | 'error'>, 'periods'> & {
+  periods: Array<BusinessGeneratedModel['periods'][number] & {
+    actuals?: { sip: number | null; lumpsumAndBroker: number | null };
+  }>;
+};
 export function BusinessGeneratedSummary({
   model,
   role,
@@ -42,35 +46,70 @@ export function BusinessGeneratedSummary({
     : period === 'WTD'
       ? (model.ready ? weekly : { sip: null, lumpsum: null })
       : businessTargets(role, period);
+  const actualBreakdown = (item: typeof model.periods[number]) => {
+    if (item.actuals) return item.actuals;
+    const summary = summarizeBusiness(item.entries);
+    return {
+      sip: netTrendAmount(summary, 'sip'),
+      lumpsumAndBroker: netTrendAmount(summary, 'business'),
+    };
+  };
+  const actualsByPeriod: Partial<Record<BusinessPeriod, ReturnType<typeof actualBreakdown>>> = {};
+  if (compact && showBreakdown) {
+    for (const item of periods) actualsByPeriod[item.period] = actualBreakdown(item);
+  }
+  const actualMoney = (value: number | null) => value === null ? 'unavailable' : money(value);
   return <View style={[styles.summary, !compact && width >= 768 && width < 1024 && { flex: 1 }, compact && styles.compactSummary]}>
     <View style={styles.heading}><View style={styles.identity}><View style={[styles.businessIcon, compact && styles.compactBusinessIcon]}><Icon source="briefcase-outline" color={palette.primary} size={compact ? 16 : 20} /></View><Text accessibilityRole="header" style={styles.title}>Business Generated</Text></View></View>
     <Status model={model} />
     <View style={[styles.amounts, compact && { paddingTop: 0 }]}>
-      {periods.map(item => <Pressable preserveLayout key={item.period}
+      {periods.map(item => {
+        const actuals = actualsByPeriod[item.period] ?? { sip: null, lumpsumAndBroker: null };
+        const targetsForPeriod = targetFor(item.period);
+        const accessibilityLabel = compact && showBreakdown
+          ? `${item.label} target breakdown. SIP reported ${model.ready ? actualMoney(actuals.sip) : 'loading'}. Business reported ${model.ready ? actualMoney(actuals.lumpsumAndBroker) : 'loading'}. SIP target ${targetMoney(targetsForPeriod.sip)}. Lumpsum target ${targetMoney(targetsForPeriod.lumpsum)}.`
+          : `${item.label} ${showBreakdown ? 'net business' : 'business generated'}, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}.${showBreakdown ? ` SIP target ${targetMoney(targetsForPeriod.sip)}. Lumpsum target ${targetMoney(targetsForPeriod.lumpsum)}.` : ''}`;
+        return <Pressable preserveLayout key={item.period}
         style={({ pressed }) => [styles.amountCell, singlePeriod && styles.singleAmountCell, compact && styles.compactAmountCell, pressed && styles.amountCellPressed]}
         onLayout={({ nativeEvent }) => setAmountCellWidth(nativeEvent.layout.width)}
         disabled={!model.ready || (!showBreakdown && !onOpen)} onPress={() => onOpen?.(item.period, model.entries)} accessibilityRole="button"
-        accessibilityLabel={`${item.label} ${showBreakdown ? 'net business' : 'business generated'}, ${model.ready ? (item.complete ? money(item.amount) : 'unavailable') : 'loading'}.${showBreakdown ? ` SIP ${targetMoney(targetFor(item.period).sip)}. Lumpsum ${targetMoney(targetFor(item.period).lumpsum)}.` : ''}${showBreakdown || onOpen ? ' Open transactions.' : ''}`}>
+        accessibilityLabel={`${accessibilityLabel}${showBreakdown || onOpen ? ' Open transactions.' : ''}`}>
         <View style={[styles.periodAmount, compact && styles.horizontalPeriodAmount]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.periodLabel, compact && styles.compactPeriodLabel]}>{item.label}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, compact && styles.compactAmount, compact && styles.horizontalAmount, {
-          // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
-          // width per bold glyph, including Indian grouping commas and decimals.
-          fontSize: Math.min(compact ? 18 : singlePeriod ? 21 : 16, (amountCellWidth ? Math.max(24, amountCellWidth - (compact ? 110 : 8)) : 90)
-            / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
-        }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
+          {compact && showBreakdown ? <>
+            <View style={styles.actualGroup}>
+              <Text numberOfLines={1} style={styles.actualLabel}>SIP Reported</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.netAmount, styles.actualAmount]}>
+                {model.ready ? (actuals.sip === null ? '—' : money(actuals.sip)) : '—'}
+              </Text>
+            </View>
+            <View style={styles.actualGroup}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.actualLabel}>Business Reported</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.netAmount, styles.actualAmount]}>
+                {model.ready ? (actuals.lumpsumAndBroker === null ? '—' : money(actuals.lumpsumAndBroker)) : '—'}
+              </Text>
+            </View>
+          </> : <>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.periodLabel, compact && styles.compactPeriodLabel]}>{item.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.1} style={[styles.netAmount, styles.summaryAmount, compact && styles.compactAmount, compact && styles.horizontalAmount, {
+              // Web does not resize Text through adjustsFontSizeToFit. Reserve enough
+              // width per bold glyph, including Indian grouping commas and decimals.
+              fontSize: Math.min(compact ? 18 : singlePeriod ? 21 : 16, (amountCellWidth ? Math.max(24, amountCellWidth - (compact ? 110 : 8)) : 90)
+                / ((model.ready && item.complete ? money(item.amount) : '—').length * 0.72)),
+            }]}>{model.ready && item.complete ? money(item.amount) : '—'}</Text>
+          </>}
         </View>
         {showBreakdown ? <View style={styles.targetBreakdown}>
           <View style={styles.targetRow}>
-            <Text numberOfLines={1} style={styles.targetLabel}>SIP</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).sip)}</Text>
+            <Text numberOfLines={1} style={styles.targetLabel}>{compact ? 'SIP Target' : 'SIP'}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetsForPeriod.sip)}</Text>
           </View>
           <View style={styles.targetRow}>
-            <Text numberOfLines={1} style={styles.targetLabel}>Lumpsum</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetFor(item.period).lumpsum)}</Text>
+            <Text numberOfLines={1} style={styles.targetLabel}>{compact ? 'Lumpsum Target' : 'Lumpsum'}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.targetValue}>{targetMoney(targetsForPeriod.lumpsum)}</Text>
           </View>
         </View> : null}
-      </Pressable>)}
+      </Pressable>;
+      })}
     </View>
 
   </View>;
@@ -93,6 +132,9 @@ const styles = StyleSheet.create({
   compactAmountCell: { gap: 2, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 4 },
   compactSummary: { height: (228 - 8) / 3, flexGrow: 0, flexShrink: 0, paddingVertical: 2, gap: 0 },
   compactBusinessIcon: { width: 18, height: 18, borderRadius: 9 },
+  actualGroup: { flex: 1, minWidth: 0, alignItems: 'center', gap: 0 },
+  actualLabel: { maxWidth: '100%', fontSize: 8, lineHeight: 10, fontWeight: '700', color: palette.muted },
+  actualAmount: { width: '100%', fontSize: 13, lineHeight: 16, textAlign: 'center' },
   compactPeriodLabel: { fontSize: 11, lineHeight: 18, fontWeight: '700', color: '#5B21B6', paddingHorizontal: 8, borderRadius: 4, backgroundColor: '#EDE9FE' },
   compactAmount: { lineHeight: 18 },
   summaryAmount: { width: '100%', minWidth: 0, fontSize: fontTokens.heading, lineHeight: 23, textAlign: 'center' },

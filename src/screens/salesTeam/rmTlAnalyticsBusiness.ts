@@ -12,10 +12,15 @@ export function rmTlAnalyticsBusiness(data: RmTlClientAnalytics | undefined, err
       return metric?.isComplete === true && metric.missingAmountCount === 0
         && typeof metric.amount === 'number' && Number.isFinite(metric.amount) && metric.amount >= 0;
     }));
+    const categoryPaise = (key: typeof categories[number]) => Math.round(source![key]!.amount! * 100);
     const paise = complete ? categories.reduce((sum, key) => sum + Math.round(source![key]!.amount! * 100)
       * (key === 'sipStop' || key === 'redeem' ? -1 : 1), 0) : 0;
+    const actuals = complete ? {
+      sip: (categoryPaise('sipStart') - categoryPaise('sipStop')) / 100,
+      lumpsumAndBroker: (categoryPaise('lumpsum') + categoryPaise('changeOfBroker') - categoryPaise('redeem')) / 100,
+    } : { sip: null, lumpsumAndBroker: null };
     return { period, label: period === 'WTD' ? 'Week till date' : 'Year till date',
-      amount: paise / 100, complete, entries: [] as BusinessEntry[] };
+      amount: paise / 100, complete, actuals, entries: [] as BusinessEntry[] };
   });
   return {
     periods,

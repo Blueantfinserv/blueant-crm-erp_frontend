@@ -150,15 +150,20 @@ function harness(leads,clients){
   searchLeads:leadSearch.search,searchClients:async(keyword,filters,signal)=>loadVerifiedClientSearchRecords(await searchClientVerifications(clientRead,keyword,filters,signal),signal),onClear:leadSearch.clear});
  return{pager,requests,details:()=>details,clientRead,setScope:value=>{scope=value;}};
 }
-test('opening Assigned To loads employee names without downloading any meeting catalog',async()=>{
+test('meeting name option helper resolves full names from the displayed rows',()=>{
+ const {meetingFilterOptionValues}=load(path.join(root,'coordinatorUtils.ts'));
+ const namesByCode=new Map([['SM1','Abhishek Singh'],['SM2','Aditya Goswami'],['SM3','Harsh Kashyap']]);
+ const rows=[lead('Abhishek',1),lead('Aditya',2)].map((row,index)=>({...row,employeeCode:'SM'+(index+1)}));
+ assert.deepEqual(meetingFilterOptionValues(rows,'employeeName',namesByCode),['Abhishek Singh','Aditya Goswami']);
+});
+test('opening Verified Assigned To loads directory names without downloading a meeting catalog',async()=>{
  const source=fs.readFileSync('src/screens/SalesCoordinatorScreen.tsx','utf8');
- const snippet=source.slice(source.indexOf('  const loadVerifiedAssignedEmployeeNames ='),source.indexOf('  const invalidateVerifiedSnapshot ='));
+ const snippet=source.slice(source.indexOf('  const loadVerifiedAssignedEmployeeNames ='),source.indexOf('  const [meetings, setMeetings]'));
  assert.doesNotMatch(snippet,/getFilterCatalog|getCatalog|fetchLeadPage|loadAll/);
  let calls=0;const updates=[];
- const ctx={useCallback:fn=>fn,verifiedMeetingsRef:{current:[lead('Historical Employee',1),client('Divya Gupta',1)]},crmAssignmentApi:{getTargets:async publish=>{
-  calls++;publish([{fullName:'Vikram Aggrawal'}]);return[{fullName:'Vikram Aggrawal'},{fullName:'Divya Gupta'}];
- }}};
- ctx.loadVerifiedEmployeeDirectory=ctx.crmAssignmentApi.getTargets;
+ const ctx={useCallback:fn=>fn,verifiedMeetingsRef:{current:[lead('Historical Employee',1),client('Divya Gupta',1)]},loadVerifiedEmployeeDirectory:publish=>new Promise(resolve=>{
+  calls++;publish([{fullName:'Vikram Aggrawal'}]);resolve([{fullName:'Vikram Aggrawal'},{fullName:'Divya Gupta'}]);
+ })};
  const compiled=ts.transpileModule(snippet,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const run=new Function('ctx','with(ctx){'+compiled+';return loadVerifiedAssignedEmployeeNames;}')(ctx);
  assert.deepEqual(await run(names=>updates.push(names)),['Vikram Aggrawal','Divya Gupta','Historical Employee']);
@@ -194,7 +199,7 @@ test('directory requests share work and reject obsolete account/session results'
  const source=fs.readFileSync('src/screens/SalesCoordinatorScreen.tsx','utf8');
  const snippet=source.slice(source.indexOf('  const verifiedEmployeeDirectory ='),source.indexOf('  const verifiedPager ='));
  let scope='A',calls=0,release;
- const targets=[{fullName:'Divya Gupta',employeeCode:'DG1906'}],ctx={useRef:()=>({current:{scope:'A',targets:[{fullName:'Old CRM employee',employeeCode:'OLD-CRM'}]}}),useCallback:fn=>fn,
+ const targets=[{fullName:'Divya Gupta',employeeCode:'DG1906'}],ctx={employeeDirectoryScope:'A',tab:'today',useRef:()=>({current:{scope:'A',targets:[{fullName:'Old CRM employee',employeeCode:'OLD-CRM'}]}}),useCallback:fn=>fn,useEffect:()=>{},
   SecureStorageService:{getSessionScope:()=>scope},crmAssignmentApi:{getVerificationTargets:async publish=>{calls++;await new Promise(resolve=>{release=resolve;});publish(targets);return targets;}}};
  const compiled=ts.transpileModule(snippet,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const read=new Function('ctx','with(ctx){'+compiled+';return loadVerifiedEmployeeDirectory;}')(ctx);

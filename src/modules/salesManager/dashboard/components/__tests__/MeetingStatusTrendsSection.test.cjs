@@ -54,6 +54,24 @@ test('month-start-only mode shows twelve monthly dots and hides individual weekl
  assert.deepEqual(points.map(point=>point.count),originalCounts);
 });
 
+test('weekly hover and selection show a cursor line and highlighted point at the active week',()=>{
+ const points=Array.from({length:6},(_,index)=>({month:`2026-07-${String(index*7+1).padStart(2,'0')}`,label:`Week ${index+1}`,count:index*10}));
+ const render=hoveredPointMonth=>nodes(exported.Trend({
+  title:'Client Created Trend',icon:'calendar',color:'#0865F9',data:{points,growth:null},compact:false,
+  showChartDetails:true,monthStartMarkersOnly:true,selectedPointMonth:points[1].month,hoveredPointMonth,
+ }));
+ let all=render(points[3].month);
+ let cursor=all.find(node=>node.props?.testID==='trend-active-cursor');
+ let marker=all.find(node=>node.props?.testID==='trend-active-point');
+ assert.equal(cursor.props.d,'M 175 12 V 88');
+ assert.equal(style(marker).left,`${175/3}%`);
+ all=render(null);
+ cursor=all.find(node=>node.props?.testID==='trend-active-cursor');
+ marker=all.find(node=>node.props?.testID==='trend-active-point');
+ assert.equal(cursor.props.d,'M 75 12 V 88');
+ assert.equal(style(marker).left,'25%');
+});
+
 test('flat missing data gaps connect visually while source values remain null',()=>{
  const points=[
   {month:'2026-01-01',label:'Week 1',count:null},
@@ -70,6 +88,24 @@ test('flat missing data gaps connect visually while source values remain null',(
  assert.equal(lines.length,1);
  assert.ok(lines[0].props.d.includes('C'));
  assert.deepEqual(points.map(point=>point.count),[null,100,null,200,null]);
+});
+
+test('business amount trends drop unavailable weeks to zero without changing tooltip values',()=>{
+ const points=[
+  {month:'2026-12-01',label:'Week 1',count:100},
+  {month:'2026-12-08',label:'Week 2',count:null},
+  {month:'2026-12-15',label:'Week 3',count:null},
+  {month:'2026-12-22',label:'Week 4',count:200},
+ ];
+ const all=nodes(exported.Trend({
+  title:'Business Generated Trend',icon:'briefcase-outline',color:'#F97316',data:{points,growth:null},compact:false,
+  showChartDetails:true,allowMissingPoints:true,flatMissingPoints:true,dropMissingPointsToBaseline:true,
+  monthStartMarkersOnly:true,
+ }));
+ const line=all.find(node=>node.type==='Path'&&node.props.stroke==='#F97316');
+ assert.ok(line.props.d.includes('C 75 50 75 88 112.5 88'));
+ assert.ok(line.props.d.includes('C 150 88 150 88 187.5 88'));
+ assert.deepEqual(points.map(point=>point.count),[100,null,null,200]);
 });
 
 test('short phone plots use three spaced Y-axis labels while desktop retains five',()=>{

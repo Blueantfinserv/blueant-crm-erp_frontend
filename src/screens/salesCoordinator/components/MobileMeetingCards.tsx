@@ -3,10 +3,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Icon } from 'react-native-paper';
 import type { MeetingResponse } from '../../../types/meeting';
-import { isNotConductedMeeting, maskedMobile, meetingRole, show } from '../coordinatorUtils';
+import { assignedEmployeeDisplayName, isNotConductedMeeting, maskedMobile, meetingRole, show } from '../coordinatorUtils';
 
-type Props = { items: readonly MeetingResponse[]; action?: string; verified?: boolean; hideMobileNumber?: boolean; onOpen?: (meeting: MeetingResponse) => void };
-export function MobileMeetingCards({ items, action, verified, onOpen, hideMobileNumber = false }: Props) {
+type Props = { items: readonly MeetingResponse[]; action?: string; verified?: boolean; hideMobileNumber?: boolean; employeeNamesByCode?: ReadonlyMap<string, string>; onOpen?: (meeting: MeetingResponse) => void };
+export function MobileMeetingCards({ items, action, verified, onOpen, hideMobileNumber = false, employeeNamesByCode }: Props) {
   return <View>{items.map((meeting, index) => {
     const verificationRow = verified || action === 'Verify Details';
     const conducted = isNotConductedMeeting(meeting) ? 'Not conducted' : meeting.meetingConducted === 'CONDUCTED' ? 'Conducted' : show(meeting.meetingConducted);
@@ -16,7 +16,7 @@ export function MobileMeetingCards({ items, action, verified, onOpen, hideMobile
           <View style={mobile.identity}>
             <Text numberOfLines={2} style={mobile.leadName}>{show(meeting.clientName)}</Text>
             <Text numberOfLines={1} style={[mobile.meetingType, verified && mobile.verifiedType]}>{show(meeting.meetingTitle ?? meeting.meetingType)}</Text>
-            <View style={mobile.personRow}><Icon source="account-outline" size={13} color={palette.muted} /><Text numberOfLines={1} style={mobile.personName}>{show(meeting.employeeName)}</Text><Text style={mobile.role}>{meetingRole(meeting)}</Text></View>
+            <View style={mobile.personRow}><Icon source="account-outline" size={13} color={palette.muted} /><Text numberOfLines={1} style={mobile.personName}>{show(assignedEmployeeDisplayName(meeting, employeeNamesByCode))}</Text><Text style={mobile.role}>{meetingRole(meeting)}</Text></View>
           </View>
           <View style={mobile.actionColumn}>
             {verified ? <Text style={mobile.meta}>Mode: {show(meeting.meetingMode)}</Text> : null}

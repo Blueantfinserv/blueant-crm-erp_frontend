@@ -16,7 +16,17 @@ const dependencies = {
   },
   'react-native-paper': { Icon: 'Icon' },
   '../../modules/salesManager/dashboard/components/MeetingStatusTrendsSection': { Trend: 'Trend' },
-  './businessGenerated': { BUSINESS_CATEGORIES: [], netTrendAmount: () => 0 },
+  './businessGenerated': {
+    BUSINESS_CATEGORIES: [],
+    summarizeBusiness: entries => entries,
+    netTrendAmount: (entries, kind) => {
+      const categories = kind === 'sip' ? ['sip', 'sipStop'] : ['lumpsum', 'broker', 'redeem'];
+      const relevant = entries.filter(entry => categories.includes(entry.category));
+      return relevant.some(entry => entry.amount === null)
+        ? null
+        : relevant.reduce((total, entry) => total + entry.amount, 0);
+    },
+  },
   './dashboardTargets': {
     cumulativeBusinessTargets: role => role === 'SALES_COORDINATOR' ? { sip: 15000, lumpsum: 200000 } : { sip: 25000, lumpsum: 500000 },
     businessTargets: (role, period) => ({
@@ -71,8 +81,8 @@ test('business summary keeps its outer card geometry and presents net totals wit
 
   const periods = all.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('Open transactions.'));
   assert.deepEqual(periods.map(node => node.props.accessibilityLabel.split(' net business')[0]), ['Week till date', 'Year till date']);
-  assert.ok(periods[0].props.accessibilityLabel.includes('SIP ₹25,000. Lumpsum ₹5,00,000.'));
-  assert.ok(periods[1].props.accessibilityLabel.includes('SIP ₹12,00,000. Lumpsum ₹25,00,000.'));
+  assert.ok(periods[0].props.accessibilityLabel.includes('SIP target ₹25,000. Lumpsum target ₹5,00,000.'));
+  assert.ok(periods[1].props.accessibilityLabel.includes('SIP target ₹12,00,000. Lumpsum target ₹25,00,000.'));
   assert.ok(all.some(node => node.type === 'Text' && node.props.children === '₹0'));
   assert.equal(all.filter(node => node.type === 'Text' && node.props.children === '₹88,000').length, 1);
   assert.equal(all.filter(node => node.type === 'Text' && node.props.children === 'SIP').length, 2);
@@ -94,6 +104,34 @@ test('compact RM-TL business summary uses one third of the column without changi
   const standard = exported.BusinessGeneratedSummary({model,role:'RELATIONSHIP_MANAGER',showYearToDate:false});
   assert.equal(style(compact).height,(228-8)/3);
   assert.equal(style(standard).height,112);
+});
+
+test('compact RM-TL summary labels targets and splits reported SIP and business values', () => {
+  const compactModel = {
+    ...model,
+    periods: [{ ...model.periods[0], amount: 665000, complete: true, entries: [],
+      actuals: { sip: 530000, lumpsumAndBroker: 135000 } }],
+  };
+  const all = nodes(exported.BusinessGeneratedSummary({
+    model: compactModel,
+    role: 'RELATIONSHIP_MANAGER',
+    showYearToDate: false,
+    compact: true,
+    targets: { WTD: { sip: 540000, lumpsum: 10200000 } },
+  }));
+  const labels = all.filter(node => node.type === 'Text').map(node => node.props.children);
+  const amountCell = all.find(node => node.type === 'Pressable');
+
+  assert.equal(labels.includes('WTD Target'), false);
+  assert.ok(labels.includes('SIP Reported'));
+  assert.ok(labels.includes('Business Reported'));
+  assert.ok(labels.includes('SIP Target'));
+  assert.ok(labels.includes('Lumpsum Target'));
+  assert.ok(labels.includes('₹5,30,000'));
+  assert.ok(labels.includes('₹1,35,000'));
+  assert.equal(labels.includes('₹6,65,000'), false);
+  assert.ok(amountCell.props.accessibilityLabel.includes('SIP reported ₹5,30,000'));
+  assert.ok(amountCell.props.accessibilityLabel.includes('Business reported ₹1,35,000'));
 });
 
 test('business summary can display API totals without implying a SIP or lumpsum breakdown', () => {
@@ -142,6 +180,6 @@ test('team business summary displays the sum of RM and SC targets supplied by it
   }));
   const periods = all.filter(node => node.type === 'Pressable' && node.props.accessibilityLabel?.includes('Open transactions.'));
 
-  assert.ok(periods[0].props.accessibilityLabel.includes('SIP ₹40,000. Lumpsum ₹7,00,000.'));
-  assert.ok(periods[1].props.accessibilityLabel.includes('SIP ₹17,00,000. Lumpsum ₹1,25,00,000.'));
+  assert.ok(periods[0].props.accessibilityLabel.includes('SIP target ₹40,000. Lumpsum target ₹7,00,000.'));
+  assert.ok(periods[1].props.accessibilityLabel.includes('SIP target ₹17,00,000. Lumpsum target ₹1,25,00,000.'));
 });

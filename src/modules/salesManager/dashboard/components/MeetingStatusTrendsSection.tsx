@@ -54,7 +54,7 @@ function AnimatedTrendChart({ animationKey, accessibilityLabel, style, initialCh
   </View>;
 }
 
-export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, headerMinHeight, alignZeroBaseline = false, horizontalScroll = false, showPointLabels = true, showValues = true, showChartDetails = false, allowMissingPoints = false, flatMissingPoints = false, showYAxisValues = true, pointUnit = 'week', monthStartMarkersOnly = false, valueFontSize, selectedPointMonth, selectedPointDetail, hoveredPointMonth, hoveredPointDetail, tooltip, emptyMessage, onSelectPoint, onHoverPoint }: {
+export function Trend({ title, icon, color, data, compact, stacked = false, formatValue, headerControl, titleSuffix, showEmptyLine = false, dense = false, animate = false, chartHeight, headerMinHeight, alignZeroBaseline = false, horizontalScroll = false, showPointLabels = true, showValues = true, showChartDetails = false, allowMissingPoints = false, flatMissingPoints = false, dropMissingPointsToBaseline = false, showYAxisValues = true, pointUnit = 'week', monthStartMarkersOnly = false, valueFontSize, selectedPointMonth, selectedPointDetail, hoveredPointMonth, hoveredPointDetail, tooltip, emptyMessage, onSelectPoint, onHoverPoint }: {
   title: string; icon: string; color: string; data: MonthlyTrend; compact: boolean; stacked?: boolean;
   formatValue?: (value: number) => string;
   headerControl?: ReactNode;
@@ -71,6 +71,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   showChartDetails?: boolean;
   allowMissingPoints?: boolean;
   flatMissingPoints?: boolean;
+  dropMissingPointsToBaseline?: boolean;
   showYAxisValues?: boolean;
   pointUnit?: 'week' | 'month';
   monthStartMarkersOnly?: boolean;
@@ -92,6 +93,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const selectedPointIndex = data.points.findIndex(point => point.month === selectedPointMonth);
   const externalHoveredIndex = data.points.findIndex(point => point.month === hoveredPointMonth);
   const activeHoveredIndex = hoveredPointMonth !== undefined ? externalHoveredIndex : hoveredIndex;
+  const activePointIndex = activeHoveredIndex != null && activeHoveredIndex >= 0 ? activeHoveredIndex : selectedPointIndex;
   const eventX = (event: { nativeEvent: { locationX?: number; offsetX?: number; clientX?: number }; currentTarget?: unknown }) => {
     const target = event.currentTarget as { getBoundingClientRect?: () => { left: number } } | undefined;
     const bounds = target?.getBoundingClientRect?.();
@@ -132,11 +134,11 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
   const plotHeight = Math.max(32, (chartHeight ?? (stacked ? 56 : 64)) - (onSelectPoint ? 24 : 0));
   const axisTicks = plotHeight < 52 ? [0, 2, 4] : [0, 1, 2, 3, 4];
   const tickY = (tick: number) => hasNegative && !alignZeroBaseline ? 20 + tick * 15 : 12 + tick * 19;
-  // Carry the drawing forward through missing months; keep source counts null for tooltips.
+  // Keep drawn values independent of source counts so unavailable tooltips remain null.
   let previousPlotValue = 0;
   const plotValues = data.points.map(point => {
     if (point.count !== null) previousPlotValue = point.count;
-    return point.count ?? (flatMissingPoints ? previousPlotValue : 0);
+    return point.count ?? (dropMissingPointsToBaseline ? 0 : flatMissingPoints ? previousPlotValue : 0);
   });
   const ys = plotValues.map(value => alignZeroBaseline && hasNegative
     ? value < 0
@@ -179,7 +181,7 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
     return ` C ${middle} ${ys[index]} ${middle} ${y} ${xs[index + 1]} ${y}`;
   }).join('')} L 294 ${ys[ys.length - 1] - (flatMissingPoints ? 0 : 2)}` : '';
   const segments: { line: string; from: number; to: number }[] = [];
-  if (allowMissingPoints && !flatMissingPoints) {
+  if (allowMissingPoints && !flatMissingPoints && !dropMissingPointsToBaseline) {
     let start = -1;
     for (let index = 0; index <= data.points.length; index++) {
       if (index < data.points.length && data.points[index].count !== null) {
@@ -205,12 +207,14 @@ export function Trend({ title, icon, color, data, compact, stacked = false, form
       </> : null}
       {segments.map((segment, index) => <Path key={`fill-${index}`} d={`${segment.line} L ${segment.to} ${fillBaseline} L ${segment.from} ${fillBaseline} Z`} fill={`url(#${id})`} />)}
       {segments.map((segment, index) => <Path key={`line-${index}`} d={segment.line} fill="none" stroke={color} strokeWidth={2.8} strokeLinecap="round" />)}
+      {activePointIndex >= 0 ? <Path testID="trend-active-cursor" d={`M ${xs[activePointIndex]} 12 V 88`} fill="none" stroke={color} strokeWidth={0.8} strokeOpacity={0.55} strokeDasharray="3 3" /> : null}
     </Svg>
-    {!monthStartMarkersOnly ? ys.map((y, index) => allowMissingPoints && !flatMissingPoints && data.points[index].count === null ? null : <View testID="trend-point"  key={index} style={[styles.point,
+    {!monthStartMarkersOnly ? ys.map((y, index) => allowMissingPoints && !flatMissingPoints && !dropMissingPointsToBaseline && data.points[index].count === null ? null : <View testID="trend-point"  key={index} style={[styles.point,
     data.points[index].month === selectedPointMonth && styles.selectedPoint,
     index !== selectedPointIndex && index !== activeHoveredIndex && styles.hiddenPoint,
     { left: `${xs[index] / 3}%`, top: `${y}%`, borderColor: color }, { pointerEvents: "none" }]} />) : null}
     {monthlyMarkers.filter(marker => monthStartMarkersOnly || marker.visible).map(marker => <View key={marker.date} testID="trend-month-marker" accessibilityLabel={marker.date}  style={[styles.point, { left: `${marker.x / 3}%`, top: `${marker.y}%`, borderColor: color }, { pointerEvents: "none" }]} />)}
+    {monthStartMarkersOnly && activePointIndex >= 0 ? <View testID="trend-active-point" style={[styles.point, styles.selectedPoint, { left: `${xs[activePointIndex] / 3}%`, top: `${ys[activePointIndex]}%`, borderColor: color }, { pointerEvents: "none" }]} /> : null}
     {onSelectPoint && data.points.length ? <Pressable
       preserveLayout
       testID="trend-point-selector"

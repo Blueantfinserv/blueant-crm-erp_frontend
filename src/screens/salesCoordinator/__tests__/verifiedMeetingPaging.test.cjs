@@ -9,7 +9,10 @@ const create = exportsObject.createVerifiedMeetingPager;
 const searchOutput = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/verifiedMeetingSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const searchExports = {}; new Function('exports', searchOutput)(searchExports);
 const filterOutput = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorFilters.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const filterExports = {}; new Function('require', 'exports', filterOutput)(() => ({ meetingRole: () => 'RM' }), filterExports);
+const filterExports = {}; new Function('require', 'exports', filterOutput)(() => ({
+  meetingRole: () => 'RM',
+  assignedEmployeeDisplayName: meeting => meeting.employeeName ?? meeting.assignedEmployeeName,
+}), filterExports);
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const row = (prefix, index) => ({ meetingCode: prefix + index, clientName: prefix + index, isClientMeeting: prefix === 'C' });
