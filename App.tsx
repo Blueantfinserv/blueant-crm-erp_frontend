@@ -9,6 +9,7 @@ import { TABS as COORDINATOR_TABS } from './src/screens/salesCoordinator/coordin
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Platform, SafeAreaView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { resolvePaperTheme } from './src/theme/themeAdapters';
 import { en, registerTranslation } from 'react-native-paper-dates';
 import { AuthProvider } from './src/context/AuthProvider';
 import { useAuth } from './src/context/AuthContext';
@@ -162,23 +163,8 @@ export default function App() {
 }
 
 function ThemeAwarePaperProvider() {
-  const { isDark } = useAppTheme();
-  const paperTheme = isDark && Platform.OS !== 'web'
-    ? {
-        ...MD3DarkTheme,
-        colors: {
-          ...MD3DarkTheme.colors,
-          primary: '#60A5FA',
-          secondary: '#A78BFA',
-          surface: darkPalette.surface,
-          surfaceVariant: darkPalette.surfaceRaised,
-          background: darkPalette.page,
-          onSurface: darkPalette.bodyText,
-          onBackground: darkPalette.bodyText,
-          outline: darkPalette.border,
-        },
-      }
-    : MD3LightTheme;
+  const { mode } = useAppTheme();
+  const paperTheme = resolvePaperTheme(MD3LightTheme, MD3DarkTheme, mode, Platform.OS);
 
   return (
     <PaperProvider theme={paperTheme}>

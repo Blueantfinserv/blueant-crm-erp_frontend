@@ -1,7 +1,7 @@
-import { palette } from './designTokens';
+import { legacyThemeValues, palette } from './designTokens';
 export const colors = {
   primary: palette.primary,
-  secondary: '#1E293B',
+  secondary: legacyThemeValues.secondary,
   background: palette.background,
   surface: palette.white,
   border: palette.border,
@@ -10,5 +10,5 @@ export const colors = {
   muted: palette.muted,
   text: palette.text,
   subtle: palette.subtle,
-  overlay: 'rgba(15, 23, 42, 0.72)',
+  overlay: legacyThemeValues.overlay,
 } as const;

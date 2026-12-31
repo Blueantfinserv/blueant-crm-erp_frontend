@@ -1,0 +1,45 @@
+﻿Mode,Permitted pairing,Foreground role,Foreground value,Background role,Background value,Alpha composite surface,Contrast ratio,Required ratio,Result
+light,Primary button,text.onSolid,#FFFFFF,brand.primary,#2563EB,#FFFFFF,5.169,4.5,PASS
+light,Primary hover,text.onSolid,#FFFFFF,brand.primaryHover,#1D4ED8,#FFFFFF,6.702,4.5,PASS
+light,Primary pressed,text.onSolid,#FFFFFF,brand.primaryPressed,#1E40AF,#FFFFFF,8.722,4.5,PASS
+light,Destructive button,text.onSolid,#FFFFFF,brand.accentRed,#DC2626,#FFFFFF,4.829,4.5,PASS
+light,Body,text.primary,#0F172A,surface.default,#FFFFFF,#FFFFFF,17.853,4.5,PASS
+light,Secondary,text.secondary,#334155,surface.default,#FFFFFF,#FFFFFF,10.355,4.5,PASS
+light,Muted on white/default surface,text.muted,#64748B,surface.default,#FFFFFF,#FFFFFF,4.759,4.5,PASS
+light,Muted on canvas,text.muted,#64748B,background.canvas,#F8FAFC,#FFFFFF,4.548,4.5,PASS
+light,Table heading,text.secondary,#334155,surface.subtle,#F1F5F9,#FFFFFF,9.452,4.5,PASS
+light,Selected row text,text.primary,#0F172A,state.selected,#EFF6FF,#FFFFFF,16.404,4.5,PASS
+light,Field boundary,border.control,#64748B,surface.default,#FFFFFF,#FFFFFF,4.759,3,PASS
+light,Focus,state.focusRing,#2563EB,surface.default,#FFFFFF,#FFFFFF,5.169,3,PASS
+light,success badge,status.success.text,#15803D,status.success.background,#ECFDF5,#FFFFFF,4.761,4.5,PASS
+light,warning badge,status.warning.text,#B45309,status.warning.background,#FFFBEB,#FFFFFF,4.842,4.5,PASS
+light,error badge,status.error.text,#BE123C,status.error.background,#FFF1F2,#FFFFFF,5.721,4.5,PASS
+light,info badge,status.info.text,#2563EB,status.info.background,#EFF6FF,#FFFFFF,4.749,4.5,PASS
+light,Chart clients,status.info.text,#2563EB,surface.default,#FFFFFF,#FFFFFF,5.169,3,PASS
+light,Chart SIP,accent.violet,#4F46E5,surface.default,#FFFFFF,#FFFFFF,6.288,3,PASS
+light,Chart business,status.warning.text,#B45309,surface.default,#FFFFFF,#FFFFFF,5.022,3,PASS
+light,Chart meetings,status.success.text,#15803D,surface.default,#FFFFFF,#FFFFFF,5.016,3,PASS
+light,Chart phone,accent.teal,#0F766E,surface.default,#FFFFFF,#FFFFFF,5.473,3,PASS
+light,Chart comparison,text.secondary,#334155,surface.default,#FFFFFF,#FFFFFF,10.355,3,PASS
+dark,Primary button,text.onSolid,#FFFFFF,brand.primary,#2563EB,#204574,5.169,4.5,PASS
+dark,Primary hover,text.onSolid,#FFFFFF,brand.primaryHover,#1D4ED8,#204574,6.702,4.5,PASS
+dark,Primary pressed,text.onSolid,#FFFFFF,brand.primaryPressed,#1E40AF,#204574,8.722,4.5,PASS
+dark,Destructive button,text.onSolid,#FFFFFF,brand.accentRed,#DC2626,#204574,4.829,4.5,PASS
+dark,Body,text.primary,#F1F6FF,surface.default,#204574,#204574,8.946,4.5,PASS
+dark,Secondary,text.secondary,#C1D2E8,surface.default,#204574,#204574,6.306,4.5,PASS
+dark,Muted on white/default surface,text.muted,#C1D2E8,surface.default,#204574,#204574,6.306,4.5,PASS
+dark,Muted on canvas,text.muted,#C1D2E8,background.canvas,#18365F,#204574,7.883,4.5,PASS
+dark,Table heading,text.secondary,#C1D2E8,surface.subtle,#244A78,#204574,5.87,4.5,PASS
+dark,Selected row text,text.primary,#F1F6FF,state.selected,#244A78,#204574,8.327,4.5,PASS
+dark,Field boundary,border.control,#7899BB,surface.default,#204574,#204574,3.267,3,PASS
+dark,Focus,state.focusRing,#60A5FA,surface.default,#204574,#204574,3.815,3,PASS
+dark,success badge,status.success.text,#86EFAC,status.success.background,"rgba(34, 197, 94, 0.12)",#204574,5.793,4.5,PASS
+dark,warning badge,status.warning.text,#FCD34D,status.warning.background,"rgba(245, 158, 11, 0.12)",#204574,5.796,4.5,PASS
+dark,error badge,status.error.text,#FCA5A5,status.error.background,"rgba(239, 68, 68, 0.12)",#204574,4.923,4.5,PASS
+dark,info badge,status.info.text,#BFDBFE,status.info.background,"rgba(37, 99, 235, 0.12)",#204574,6.344,4.5,PASS
+dark,Chart clients,status.info.text,#BFDBFE,surface.default,#204574,#204574,6.827,3,PASS
+dark,Chart SIP,accent.violet,#A78BFA,surface.default,#204574,#204574,3.564,3,PASS
+dark,Chart business,status.warning.text,#FCD34D,surface.default,#204574,#204574,6.727,3,PASS
+dark,Chart meetings,status.success.text,#86EFAC,surface.default,#204574,#204574,6.909,3,PASS
+dark,Chart phone,accent.teal,#5EEAD4,surface.default,#204574,#204574,6.557,3,PASS
+dark,Chart comparison,text.secondary,#C1D2E8,surface.default,#204574,#204574,6.306,3,PASS

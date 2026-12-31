@@ -5,7 +5,7 @@ const path = require('node:path');
 const { loadTs } = require('../../../screens/salesTeam/__tests__/loadTs.cjs');
 const element = (type, props) => ({ type, props });
 const mocks = {
-  react: { forwardRef: render => render },
+  react: { forwardRef: render => render, createContext: value => ({value}), useContext: context => context.value, useState: value => [value, () => {}] },
   'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { Pressable: 'Pressable', TextInput: 'TextInput', View: 'View', Text: 'Text', ActivityIndicator: 'Spinner' },
   'react-native-paper': { Icon: 'Icon' },
