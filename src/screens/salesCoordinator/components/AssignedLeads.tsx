@@ -1,8 +1,7 @@
 import { palette, fontTokens } from '../../../theme/designTokens';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import { EmployeeCodeDropdown } from './EmployeeCodeDropdown';
-import { Picker } from '@react-native-picker/picker';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Input as TextInput } from '../../../components/ui/Input';
@@ -18,8 +17,14 @@ import type { AssignedDateRange } from '../coordinatorTypes';
 import { matchesCoordinatorAssignment,leadRole,show } from '../coordinatorUtils';
 import { CompactAssignmentCalendar,InlineCalendar } from './CoordinatorCalendars';
 import { State } from './CoordinatorControls';
+import { installAssignmentPasteGuard } from '../assignmentManualEntry';
 
 export function AssignLeadForm({ compact, form, setForm, assigning, message, salesPersonNamesByCode, onSubmit }: { compact: boolean; form: ReturnType<typeof emptyAssignForm>; setForm: (updater: (current: ReturnType<typeof emptyAssignForm>) => ReturnType<typeof emptyAssignForm>) => void; assigning: boolean; message: { type: 'success' | 'error'; text: string } | null; salesPersonNamesByCode: ReadonlyMap<string, string>; onSubmit: () => void }) {
+  const entryRoot = useRef<View>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !entryRoot.current) return;
+    return installAssignmentPasteGuard(entryRoot.current as unknown as HTMLElement);
+  }, []);
   const { isDark } = useAppTheme();
   const desktop = useWindowDimensions().width >= 1024;
   const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -28,7 +33,7 @@ export function AssignLeadForm({ compact, form, setForm, assigning, message, sal
   const columnStyle = compact ? styles.assignFieldCompact : { width: desktop ? '23%' as const : '47%' as const, minWidth: 0, flexGrow: 1 };
   const buttonColor = isDark && Platform.OS === 'web' ? '#000000' : palette.white;
   const fields = [['clientName', 'Client Name', 'e.g. Dr. Rajesh Kumar'], ['mobileNumber', 'Mobile Number', '10-digit mobile number'], ['location', 'Location', 'City or area'], ['clinicAddress', 'Clinic Address', 'Complete clinic address'], ['speciality', 'Speciality', 'e.g. Cardiologist'], ['bestTimeForMeeting', 'Best Time to Meet', 'Select best time'], ['salesPersonEmployeeCode', 'Employee Code', 'e.g. EMP000011']] as const;
-  return <View nativeID="pc-assign-lead" style={[styles.assignWrap, compact && { padding: 12, gap: 10 }]}>
+  return <View ref={entryRoot} nativeID="pc-assign-lead" style={[styles.assignWrap, compact && { padding: 12, gap: 10 }]}>
     {compact && Platform.OS === 'web' ? createElement('style', null, '#pc-assign-lead select { border: 0; outline: none; background-color: transparent; padding: 0 9px; font-size: 11px; height: 32px; width: 100%; } #pc-assign-lead input:focus-visible { outline: none; } #pc-assign-lead select:focus-visible { outline: 2px solid #818CF8; outline-offset: -2px; border-radius: 7px; }') : null}
     <View style={[styles.assignIntro, compact && { padding: 8, gap: 8, borderBottomWidth: 0, borderWidth: 1, borderColor: '#DDE6FA', borderRadius: 10, backgroundColor: '#F1F5FF' }]}><View style={[styles.assignIntroIcon, compact && { width: 30, height: 30 }]}><Icon source="account-arrow-right-outline" size={24} color="#3156C8" /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={[styles.assignIntroTitle, compact && { fontSize: fontTokens.bodyMedium, color: '#28447F' }]}>Lead information</Text>{!compact ? <Text style={styles.assignIntroText}>Enter the client details, meeting preference, assignment date and employee code.</Text> : null}</View></View>
     <View style={[styles.assignGrid, { alignItems: 'flex-start' }, compact && { gap: 6 }]}>
@@ -42,7 +47,7 @@ export function AssignLeadForm({ compact, form, setForm, assigning, message, sal
             ? <EmployeeCodeDropdown compact={compact} disabled={assigning} label="Best Time to Meet" placeholder="Select best time" searchable={false} value={form.bestTimeForMeeting}
                 options={[{ label: '9:00 AM - 12:00 PM', value: 'NINE_TO_TWELVE' }, { label: '12:00 PM - 3:00 PM', value: 'TWELVE_TO_THREE' }, { label: '3:00 PM - 6:00 PM', value: 'THREE_TO_SIX' }, { label: '6:00 PM - 9:00 PM', value: 'SIX_TO_NINE' }]}
                 onChange={bestTimeForMeeting => setForm(current => ({ ...current, bestTimeForMeeting }))} />
-            : <TextInput preserveLayout onFocus={() => setFocusedField(key)} onBlur={() => setFocusedField(null)} value={form[key]} onChangeText={(text) => setForm((current) => ({ ...current, [key]: key === 'mobileNumber' ? text.replace(/\D/g, '').slice(0, 10) : text }))} placeholder={placeholder} placeholderTextColor="#A1A9B7" autoCapitalize="sentences" keyboardType={key === 'mobileNumber' ? 'phone-pad' : 'default'} style={[styles.assignInput, compact && compactControl, compact && focusedField === key && { borderColor: '#818CF8', backgroundColor: palette.white }]} />}
+            : <TextInput preserveLayout nativeID={`pc-assignment-entry-${key}`} contextMenuHidden={Platform.OS !== 'web'} autoComplete="off" importantForAutofill="no" accessibilityHint="Type this field manually. Pasting is disabled." onFocus={() => setFocusedField(key)} onBlur={() => setFocusedField(null)} value={form[key]} onChangeText={(text) => setForm((current) => ({ ...current, [key]: key === 'mobileNumber' ? text.replace(/\D/g, '').slice(0, 10) : text }))} placeholder={placeholder} placeholderTextColor="#A1A9B7" autoCapitalize="sentences" keyboardType={key === 'mobileNumber' ? 'phone-pad' : 'default'} style={[styles.assignInput, compact && compactControl, compact && focusedField === key && { borderColor: '#818CF8', backgroundColor: palette.white }]} />}
       </View>)}
       <View style={[styles.assignField, columnStyle]}><Text style={[styles.assignLabel, compact && { color: '#526685', fontSize: fontTokens.caption, fontWeight: '700' }]}>Assigned Date</Text><Pressable preserveLayout onPress={() => setDatePickerVisible(true)} style={[styles.assignDatePicker, compact && compactControl]}><Icon source="calendar-month-outline" size={18} color="#3156C8" /><Text style={styles.assignDatePickerText}>{form.assignedAt || 'Choose assigned date'}</Text><Icon source="chevron-down" size={18} color={palette.muted} /></Pressable></View>
       <View style={[styles.assignActionField, { width: '100%', minWidth: 0, flexGrow: 0, alignItems: 'flex-end' }]}><Pressable preserveLayout disabled={assigning} onPress={onSubmit} style={({ pressed }) => [styles.assignButton, !compact && { width: 220 }, compact && { minWidth: 0, width: '100%', height: 34, backgroundColor: palette.violet, borderRadius: 9, marginTop: 3 }, assigning && styles.disabled, pressed && styles.pressed]}>{assigning ? <ActivityIndicator size="small" color={buttonColor} /> : <Icon source="account-check-outline" size={18} color={buttonColor} />}<Text style={[styles.assignButtonText, isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>{assigning ? 'Assigning...' : 'Assign Lead'}</Text></Pressable></View>
@@ -59,7 +64,8 @@ export function HeaderLeadFilters({ leads, coordinatorFilter, setCoordinatorFilt
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [draftDateRange, setDraftDateRange] = useState<AssignedDateRange>(dateRange);
   const [dateTarget, setDateTarget] = useState<'from' | 'to' | null>(null);
-  const coordinators = [...new Set(leads.map((lead) => lead.assignedByEmployeeName).filter(Boolean))] as string[];
+  const coordinators = [...new Set(leads.map((lead) => lead.assignedByEmployeeName)
+    .filter((name) => Boolean(name) && name?.trim().replace(/\s+/g, ' ').toLowerCase() !== 'paulmi sen'))] as string[];
   const salesPeople = [...new Set(leads
     .filter((lead) => matchesCoordinatorAssignment(coordinatorFilter, lead))
     .map((lead) => lead.assignedEmployeeName)
@@ -77,8 +83,8 @@ export function HeaderLeadFilters({ leads, coordinatorFilter, setCoordinatorFilt
       </View> : null}
       {!compact ? <>
       <View style={[styles.headerLeadFilter, compact && styles.headerLeadFilterCompact]}><Pressable preserveLayout onPress={openDateRange} style={[styles.headerLeadDatePicker, compact && styles.headerLeadPickerCompact]}><Icon source="calendar-month-outline" size={15} color="#BFD1FF" /><Text numberOfLines={1} style={styles.headerLeadDateText}>{rangeLabel}</Text>{dateRange.from || dateRange.to ? <Pressable preserveLayout accessibilityLabel="Clear assigned date range" hitSlop={8} onPress={() => setDateRange({ from: '', to: '' })}><Icon source="close-circle" size={15} color="#BFD1FF" /></Pressable> : <Icon source="chevron-down" size={15} color="#BFD1FF" />}</Pressable></View>
-      <View style={[styles.headerLeadFilter, compact && styles.headerLeadFilterCompact]}><Icon source="account-tie-outline" size={15} color="#BFD1FF" /><View style={[styles.headerLeadPicker, compact && styles.headerLeadPickerCompact]}><Picker selectedValue={coordinatorFilter} onValueChange={(value) => { setCoordinatorFilter(String(value)); setSalesPersonFilter(''); }} style={[styles.headerLeadPickerControl, isDark && styles.headerLeadPickerControlDark]}><Picker.Item label="All Coordinators" value="" />{coordinators.map((name) => <Picker.Item key={name} label={name} value={name} />)}</Picker></View></View>
-      <View style={[styles.headerLeadFilter, compact && styles.headerLeadFilterCompact, !coordinatorFilter && styles.headerLeadPickerDisabled, isDark && !coordinatorFilter && styles.headerLeadPickerDisabledDark]}><Icon source="account-outline" size={15} color="#BFD1FF" /><View style={[styles.headerLeadPicker, compact && styles.headerLeadPickerCompact]}><Picker enabled={Boolean(coordinatorFilter)} selectedValue={salesPersonFilter} onValueChange={(value) => setSalesPersonFilter(String(value))} style={[styles.headerLeadPickerControl, isDark && styles.headerLeadPickerControlDark]}><Picker.Item label={coordinatorFilter ? 'All Sales Persons' : 'Choose salesperson'} value="" />{salesPeople.map((name) => <Picker.Item key={name} label={name} value={name} />)}</Picker></View></View>
+      <View style={[styles.headerLeadFilter, compact && styles.headerLeadFilterCompact]}><Icon source="account-tie-outline" size={15} color="#BFD1FF" /><View style={[styles.headerLeadPicker, { borderWidth: 0 }]}><VerificationDropdown compact label="Filter by coordinator" value={coordinatorFilter} onChange={(value) => { setCoordinatorFilter(value); setSalesPersonFilter(''); }} options={[{ label: 'All Coordinators', value: '' }, ...coordinators.map(name => ({ label: name, value: name }))]} /></View></View>
+      <View style={[styles.headerLeadFilter, compact && styles.headerLeadFilterCompact, !coordinatorFilter && styles.headerLeadPickerDisabled, isDark && !coordinatorFilter && styles.headerLeadPickerDisabledDark]}><Icon source="account-outline" size={15} color="#BFD1FF" /><View style={[styles.headerLeadPicker, { borderWidth: 0 }]}><VerificationDropdown compact label="Filter by salesperson" disabled={!coordinatorFilter} value={salesPersonFilter} onChange={setSalesPersonFilter} options={[{ label: coordinatorFilter ? 'All Sales Persons' : 'Choose salesperson', value: '' }, ...salesPeople.map(name => ({ label: name, value: name }))]} /></View></View>
       </> : null}
     </View>
     <Modal transparent visible={datePickerVisible} animationType="fade" onRequestClose={() => setDatePickerVisible(false)}><Pressable preserveLayout style={styles.filterBackdrop} onPress={() => setDatePickerVisible(false)}><Pressable preserveLayout style={styles.filterPopover} onPress={() => undefined}>

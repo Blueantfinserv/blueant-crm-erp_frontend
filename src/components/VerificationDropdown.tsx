@@ -6,15 +6,15 @@ import { Picker } from '@react-native-picker/picker';
 type Option = { value: string; label: string };
 type Props = {
   label: string; value: string; options: readonly Option[];
-  onChange: (value: string) => void; disabled?: boolean; hidePlaceholderOption?: boolean;
+  onChange: (value: string) => void; disabled?: boolean; hidePlaceholderOption?: boolean; compact?: boolean;
 };
 
 export function VerificationDropdown(props: Props) {
   if (Platform.OS === 'web') return <WebVerificationDropdown {...props} />;
-  return <View style={{ flex: 1, minWidth: 0 }}><Picker accessibilityLabel={props.label} enabled={!props.disabled} selectedValue={props.value} onValueChange={(value) => props.onChange(String(value))} style={{ height: 40, minWidth: 0 }}>{props.options.map((option) => <Picker.Item key={option.value} value={option.value} label={option.label} />)}</Picker></View>;
+  return <View style={{ flex: 1, minWidth: 0 }}><Picker accessibilityLabel={props.label} enabled={!props.disabled} selectedValue={props.value} onValueChange={(value) => props.onChange(String(value))} style={{ height: props.compact ? 34 : 40, minWidth: 0 }}>{props.options.map((option) => <Picker.Item key={option.value} value={option.value} label={option.label} />)}</Picker></View>;
 }
 
-function WebVerificationDropdown({ label, value, options: allOptions, onChange, disabled, hidePlaceholderOption = false }: Props) {
+function WebVerificationDropdown({ label, value, options: allOptions, onChange, disabled, hidePlaceholderOption = false, compact = false }: Props) {
   const options = hidePlaceholderOption ? allOptions.filter(option => option.value !== '') : allOptions;
   const placeholder = allOptions.find(option => option.value === '')?.label;
   const id = useId();
@@ -76,7 +76,7 @@ function WebVerificationDropdown({ label, value, options: allOptions, onChange, 
   };
   return <>
     <style>{dropdownCss}</style>
-    <button ref={trigger} type="button" className="ba-verification-select" aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined} disabled={disabled}
+    <button ref={trigger} type="button" className={'ba-verification-select' + (compact ? ' is-compact' : '')} aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined} disabled={disabled}
       onClick={() => isOpen ? close() : open()}
       onKeyUp={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
       onKeyDown={(event) => {
@@ -121,6 +121,7 @@ function WebVerificationDropdown({ label, value, options: allOptions, onChange, 
 const dropdownCss = `
 .ba-verification-select { box-sizing:border-box; width:100%; min-width:0; height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; border:1px solid #D5E1F1; border-radius:9px; background:#fff; color:#1E3353; font-family:inherit; font-size:12px; text-align:left; cursor:pointer; }
 .ba-verification-select > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ba-verification-select.is-compact { height:34px; font-size:11px; }
 .ba-verification-select svg { flex-shrink:0; color:#647793; }
 .ba-verification-select:hover { border-color:#9DB7E4; }
 .ba-verification-select:focus-visible { outline:2px solid #2563EB; outline-offset:1px; }

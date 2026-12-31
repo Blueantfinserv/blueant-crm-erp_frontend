@@ -109,8 +109,8 @@ export const employeeRoleLabels = (meeting: MeetingResponse) => {
     : { person: 'Sales Manager', id: 'Sales Manager ID' };
 };
 
-// Current team membership takes precedence over historical assignment ownership.
+// Preserve known team moves; new staff use the backend assignment owner so
+// joining employees do not need a manual entry in the historical team map.
 export const matchesCoordinatorAssignment = (coordinator: string, lead: Pick<LeadResponse, 'assignedEmployeeName' | 'assignedByEmployeeName'>) =>
-  !coordinator || (COORDINATOR_SALES_TEAM[coordinator]
-    ? belongsToCoordinatorTeam(coordinator, lead.assignedEmployeeName)
-    : lead.assignedByEmployeeName === coordinator && !Object.values(COORDINATOR_SALES_TEAM).some(team => team.includes(lead.assignedEmployeeName ?? '')));
+  !coordinator || Boolean(COORDINATOR_SALES_TEAM[coordinator]?.includes(lead.assignedEmployeeName ?? ''))
+    || lead.assignedByEmployeeName === coordinator && !Object.values(COORDINATOR_SALES_TEAM).some(team => team.includes(lead.assignedEmployeeName ?? ''));

@@ -375,6 +375,16 @@ test('updated coordinator teams include moved staff regardless of historical ass
   assert.equal(utils.matchesCoordinatorAssignment('', { assignedEmployeeName: 'Someone' }), true);
 });
 
+test('new salespeople automatically appear under their backend assignment coordinator without a manual team entry', () => {
+  for (const coordinator of ['Aarti Kumari', 'Samridhi Saini', 'New Coordinator']) {
+    const lead = { assignedEmployeeName: 'Newly Joined Sales Manager', assignedByEmployeeName: coordinator };
+    assert.equal(utils.matchesCoordinatorAssignment(coordinator, lead), true);
+    assert.equal(utils.matchesCoordinatorAssignment('Other Coordinator', lead), false);
+    assert.equal(utils.matchesCoordinatorAssignment('', lead), true);
+  }
+  assert.equal(utils.matchesCoordinatorAssignment('Aarti Kumari', { assignedEmployeeName: 'Newly Joined Sales Manager' }), false);
+});
+
 test('client loader bounds detail concurrency and deduplicates meetings and profiles', async () => {
   let active = 0, peak = 0, details = 0, profiles = 0;
   const data = createLoader({ '/clientMeeting': { clientMeetingApi: {
