@@ -84,6 +84,36 @@ export const legacyThemeValues = {
   },
 } as const;
 
+/** Scoped coordinator workspace metrics; colors reuse the canonical brand/navy roles. */
+export const pcWorkspaceTokens = {
+  sidebar: legacyDarkPalette.header,
+  headingStart: legacyDarkPalette.header,
+  headingEnd: legacyDarkPalette.page,
+  spacing: [4, 8, 16, 24, 32],
+  radius: 12,
+  headerHeight: 64,
+  sidebarWidth: 232,
+  rowHeight: 48,
+  tableMinWidth: {today: 1200, responses: 1320, tasks: 880},
+} as const;
+
+export const pcAmbientTokens = {
+  blue: palette.primary,
+  red: palette.dangerBright,
+  highlight: palette.white,
+  glass: 'rgba(255, 255, 255, 0.06)',
+  glassBorder: 'rgba(255, 255, 255, 0.22)',
+  foreground: palette.white,
+} as const;
+
+export const pcTableTokens = {
+  text: '#000000',
+  row: palette.white,
+  alternate: '#F7F7F7',
+  header: '#F1F1F1',
+  divider: '#E5E5E5',
+} as const;
+
 const lightSemanticColors = {
   'brand.primary': palette.primary,
   'brand.primaryHover': '#1D4ED8',

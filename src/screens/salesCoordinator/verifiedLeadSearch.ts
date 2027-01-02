@@ -53,6 +53,7 @@ export const normalizeVerifiedLeadRecord = (value: MeetingResponse): MeetingResp
     ? [timing.hour, timing.minute ?? 0, timing.second ?? 0].map(part => String(part).padStart(2, '0')).join(':') : timing;
   const normalized = normalizeLeadMeetingFields(value);
   return { ...normalized, ...answers,
+    leadStatus: detail.leadStatus ?? verification?.leadStatus,
     ...(typeof meetingTiming === 'string' ? { meetingTiming } : {}),
     employeeName: detail.employeeName ?? detail.assignedEmployeeFullName ?? detail.assignedEmployeeName,
     aloneWith: normalizeJoinedAnswer(

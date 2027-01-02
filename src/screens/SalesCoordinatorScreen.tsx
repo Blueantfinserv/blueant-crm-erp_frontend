@@ -1,3 +1,6 @@
+import { PcPopupHeader } from './salesCoordinator/components/PcPopupHeader';
+import { MobileMeetingHeader } from './salesCoordinator/components/MobileMeetingHeader';
+import { PcAmbientLight } from './salesCoordinator/components/PcAmbientLight';
 import { Surface } from '../components/ui/Surface';
 import { palette, fontTokens } from '../theme/designTokens';
 import { leadDraftPayload, clientDraftPayload, restoreLeadDraft, restoreClientDraft } from './salesCoordinator/verificationDraft';
@@ -7,12 +10,13 @@ import { buildCoordinatorTasks, coordinatorTaskStatus } from './salesCoordinator
 import { crmAssignmentApi } from '../api/crmAssignment';
 import { loadAssignedLeadHistoryExport } from './salesCoordinator/assignedLeadHistoryExport';
 import { PasswordProtectedExportButton,VerifiedMeetingsExportButton } from './salesCoordinator/components/VerifiedMeetingsExportButton';
-import { MobileWorkspaceHeader } from './salesCoordinator/components/MobileWorkspaceHeader';
 import { memo,useCallback,useEffect,useMemo,useRef,useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../components/ui/Button';
 import { SearchField } from '../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
+import { TopNavigation } from '../layout/TopNavigation';
+import type { AuthUser } from '../types/auth';
 import { clientMeetingApi } from '../api/clientMeeting';
 import { leadApi } from '../api/lead';
 import { meetingApi } from '../api/meeting';
@@ -26,7 +30,7 @@ import type { AssignLeadRequest,LeadResponse } from '../types/lead';
 import type { MeetingResponse,MeetingVerificationRequest } from '../types/meeting';
 import { createMeetingVerificationForm,mergeMissingMeetingVerificationForm } from './meetingVerificationForm';
 import { AssignedLeadCards,AssignLeadForm,HeaderLeadFilters } from './salesCoordinator/components/AssignedLeads';
-import { AutoRefreshBadge,Metric,Pagination,State,TaskToolbar } from './salesCoordinator/components/CoordinatorControls';
+import { AutoRefreshBadge,Pagination,State,TaskToolbar } from './salesCoordinator/components/CoordinatorControls';
 import { LeadHistoryContent } from './salesCoordinator/components/LeadHistory';
 import { ClientVerificationDetails,Details,VerificationDetails } from './salesCoordinator/components/MeetingDetails';
 import { Cards,MeetingTableHeader } from './salesCoordinator/components/MeetingTable';
@@ -43,6 +47,7 @@ import { mergeVerifiedMeetings,saveStoredVerifiedClientMeetings } from './salesC
 import { popupStyles,styles } from './salesCoordinatorStyles';
 
 type DeferredLoadingTab = 'tasks' | 'assignedLeads';
+const brandAsset = require('../../assets/blueAnt.png');
 
 const VerifiedMeetingSearchControls = memo(function VerifiedMeetingSearchControls({
   value, compact, busy, disabled, onSearch, onTyping, onExport,
@@ -72,14 +77,30 @@ const VerifiedMeetingSearchControls = memo(function VerifiedMeetingSearchControl
   </View>;
 });
 
-export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: { permissions?: readonly string[] | null; activeTab?: Tab; onTabChange?: (tab: Tab) => void }) {
+export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange, currentDate, user, onLogout }: {
+  permissions?: readonly string[] | null;
+  activeTab?: Tab;
+  onTabChange?: (tab: Tab) => void;
+  currentDate?: string;
+  user?: AuthUser | null;
+  onLogout?: () => void;
+}) {
   const { isDark } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const compact = windowWidth < 760;
-  const pageSize = compact ? 25 : PAGE_SIZE;
+  const showSidebar = windowWidth >= 1200;
+  const workspaceDate = currentDate ?? new Intl.DateTimeFormat('en-US', {
+    weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
+  }).format(new Date());
+  const pageSize = compact ? 10 : PAGE_SIZE;
   const [mobileMeetingPage, setMobileMeetingPage] = useState(0);
   const [localTab, setLocalTab] = useState<Tab>('today');
   const tab = activeTab ?? localTab;
+  const [todaySearch, setTodaySearch] = useState('');
+  const coordinatorMenu = showSidebar ? undefined : [
+    ...TABS.map((item) => ({ key: item.key, label: item.label, active: item.key === tab })),
+    { key: 'profile', label: 'My Profile', active: false },
+  ];
   const activeTabRef = useRef(tab);
   activeTabRef.current = tab;
   const setTab = (value: Tab) => { setLocalTab(value); onTabChange?.(value); };
@@ -228,6 +249,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   const [responseColumnFilters, setResponseColumnFilters] = useState<MeetingColumnFilter>({});
   const [taskColumnFilters, setTaskColumnFilters] = useState<MeetingColumnFilter>({});
   const [debouncedResponseSearch, setDebouncedResponseSearch] = useState('');
+  const [verifiedSearchReset, setVerifiedSearchReset] = useState(0);
   verifiedView.current = { page: mobileMeetingPage, search: debouncedResponseSearch, filters: responseColumnFilters };
   const cancelVerifiedSearch = useCallback(() => {
     verifiedController.current?.abort();
@@ -628,7 +650,9 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     return filterMeetingRecords(matchingTasks, taskColumnFilters, salesPersonNamesByCode);
   }, [salesPersonNamesByCode, statusFilter, tab, taskColumnFilters, taskRecords, taskSearch]);
   const pagedTasks = useMemo(() => filteredTasks.slice(taskPage * pageSize, (taskPage + 1) * pageSize), [filteredTasks, taskPage, pageSize]);
-  const visibleTodayMeetings = useMemo(() => filterMeetingRecords(pending, todayColumnFilters, salesPersonNamesByCode), [pending, salesPersonNamesByCode, todayColumnFilters]);
+  const visibleTodayMeetings = useMemo(() => filterMeetingRecords(pending, todayColumnFilters, salesPersonNamesByCode)
+    .filter((meeting) => matchesSearch(meeting.clientName, todaySearch)),
+  [pending, salesPersonNamesByCode, todayColumnFilters, todaySearch]);
   const visibleVerifiedMeetings = verified; // The pager commits complete query results; keep prior rows visible while the next query resolves.
   const visibleAssignedLeads = useMemo(() => assignedLeads.filter((lead) => (
     (matchesSearch(lead.clientName, assignedSearch) || matchesSearch(lead.mobileNumber, assignedSearch))
@@ -641,7 +665,6 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
   useEffect(() => { setAssignedLeadsPage(0); }, [assignedSearch, coordinatorFilter, assignedSalesPersonFilter, assignedDateRange]);
   useEffect(() => { setTaskPage((page) => Math.min(page, Math.max(0, Math.ceil(filteredTasks.length / pageSize) - 1))); }, [filteredTasks.length, pageSize]);
   useEffect(() => { setAssignedLeadsPage((page) => Math.min(page, Math.max(0, Math.ceil(visibleAssignedLeads.length / pageSize) - 1))); }, [visibleAssignedLeads.length, pageSize]);
-  const taskSalesPeople = useMemo(() => new Set(assignedLeads.map((lead) => lead.assignedEmployeeCode ?? lead.assignedEmployeeName).filter(Boolean)).size, [assignedLeads]);
 
   const assignLead = async () => {
     const values = Object.values(assignForm).map((value) => value.trim());
@@ -945,78 +968,130 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
     }
   };
 
-  const renderTab = (item: typeof TABS[number]) => {
-    const tone = item.key === 'today' ? 'Today' : item.key === 'responses' ? 'Responses' : item.key === 'tasks' ? 'Tasks' : 'Assign';
-    const active = tab === item.key;
-    const tabColor = tone === 'Today' ? '#4338CA' : tone === 'Responses' ? '#6D28D9' : tone === 'Tasks' ? '#047857' : palette.warning;
-    const selectedForeground = isDark && Platform.OS === 'web' ? '#000000' : palette.white;
-    return <Pressable preserveLayout key={item.key} onPress={() => setTab(item.key)} style={[styles.tab, styles[`tab${tone}`], active && styles[`tab${tone}Active`]]}><View style={[styles.tabIcon, styles[`tab${tone}Icon`], active && styles.tabIconActive]}><Icon source={item.icon} size={14} color={active ? selectedForeground : tabColor} /></View><Text style={[styles.tabText, styles[`tab${tone}Color`], active && styles.tabTextActive, active && isDark && Platform.OS === 'web' && styles.darkModeWhiteSource]}>{item.label}</Text>{item.key === 'today' ? <Text style={[styles.badge, styles.badgeToday, active && styles.badgeActive]}>{pending.length}</Text> : null}</Pressable>;
-  };
-  const metricsBlock = <View style={styles.metrics}><Metric icon="clock-outline" value={pending.length} label="To review" tone="blue" /><Metric icon="account-outline" value={taskSalesPeople} label="Sales people" tone="orange" /></View>;
-  const syncBlock = <View style={[styles.syncControls, compact && styles.syncControlsCompact]}><Pressable preserveLayout disabled={refreshing || submitting} onPress={() => void load(true)} style={({ pressed }) => [styles.syncButton, (refreshing || submitting) && styles.disabled, pressed && styles.pressed]}><Icon source="refresh" size={17} color="#3156C8" /><Text style={styles.refreshText}>Sync data</Text></Pressable><AutoRefreshBadge tab={tab} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /></View>;
+  const syncBlock = <View style={[styles.syncControls, compact && styles.syncControlsCompact, (tab !== 'assignedLeads' || isDark) && styles.pcSyncControls, tab === 'assignedLeads' && styles.assignedSyncControls, compact && (tab === 'today' || tab === 'responses') && styles.mobileInlineSync, compact && tab === 'today' && styles.mobileReferenceSync, compact && tab === 'today' && isDark && styles.pcDarkInput]}><Pressable preserveLayout disabled={refreshing || submitting} onPress={() => void load(true)} style={({ pressed }) => [styles.syncButton, (tab !== 'assignedLeads' || isDark) && styles.pcSyncButton, compact && tab === 'today' && styles.mobileReferenceSyncButton, tab === 'assignedLeads' && styles.assignedSyncButton, (refreshing || submitting) && styles.disabled, pressed && styles.pressed]}><Icon source="refresh" size={tab !== 'assignedLeads' ? 15 : 13} color={compact && tab === 'today' ? isDark ? '#FFFFFF' : '#203858' : tab !== 'assignedLeads' || isDark ? palette.white : '#3156C8'} /><Text style={[styles.refreshText, tab === 'assignedLeads' && styles.assignedSyncText, (tab !== 'assignedLeads' || isDark) && styles.pcSyncText, compact && tab === 'today' && styles.mobileReferenceSyncText, compact && tab === 'today' && isDark && styles.pcDarkText]}>Sync data</Text></Pressable><AutoRefreshBadge countOnly={compact} compact={compact || tab === 'assignedLeads'} glass={tab !== 'today' && (tab !== 'assignedLeads' || isDark)} tab={tab} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /></View>;
   const subtitle = tab === 'today' ? `Showing ${visibleTodayMeetings.length} of ${pending.length} meetings`
     : tab === 'responses' ? `Showing ${visibleVerifiedMeetings.length} of ${verifiedTotal} verified meetings | 100 per page`
     : tab === 'tasks' ? `Showing ${filteredTasks.length} of ${taskRecords.length} active tasks`
     : tab === 'assignedLeads' ? `Showing ${visibleAssignedLeads.length} of ${assignedLeads.length} assigned leads`
     : 'Create a physical lead and assign it to a sales person';
   const mobileMeetings = tab === 'responses' ? visibleVerifiedMeetings : visibleTodayMeetings;
-  const meetingPageSize = tab === 'responses' ? 100 : 25;
+  const meetingPageSize = tab === 'responses' ? 100 : compact ? 10 : 25;
   const mobileMeetingPages = Math.max(1, Math.ceil((tab === 'responses' ? verifiedTotal : mobileMeetings.length) / meetingPageSize));
   const safeMobilePage = Math.min(mobileMeetingPage, mobileMeetingPages - 1);
-  useEffect(() => { setMobileMeetingPage(0); }, [tab, debouncedResponseSearch, responseColumnFilters, todayColumnFilters]);
+  useEffect(() => { setMobileMeetingPage(0); }, [tab, debouncedResponseSearch, responseColumnFilters, todayColumnFilters, todaySearch]);
   const mobilePageItems = tab === 'responses' ? visibleVerifiedMeetings : mobileMeetings.slice(safeMobilePage * meetingPageSize, (safeMobilePage + 1) * meetingPageSize);
   const hasAssignedFilters = Boolean(assignedSearch || coordinatorFilter || assignedSalesPersonFilter || assignedDateRange.from || assignedDateRange.to);
   const clearAssignedFilters = () => { setAssignedSearch(''); setCoordinatorFilter(''); setAssignedSalesPersonFilter(''); setAssignedDateRange({ from: '', to: '' }); };
+  const clearMeetingFilters = () => {
+    if (tab === 'today') {
+      setTodaySearch(''); setTodayColumnFilters({}); setMobileMeetingPage(0);
+    } else if (tab === 'responses') {
+      cancelVerifiedSearch(); applyVerifiedSearch(''); setResponseColumnFilters({});
+      // Remount the local draft control so a pending debounce cannot restore the old search.
+      setVerifiedSearchReset(value => value + 1);
+    } else if (tab === 'tasks') {
+      setTaskSearch(''); setStatusFilter('ALL'); setTaskColumnFilters({}); setTaskPage(0);
+    }
+  };
   const contentLoading = tab === 'assign' || tab === 'assignedLeads' ? false : tab === 'today' ? pendingLoading : tab === 'responses' ? verifiedLoading : loading;
   const contentLoadingProgress = tab === 'today' ? pendingLoadingProgress : tab === 'responses' ? verifiedLoadingProgress : loadingProgress;
   const contentError = tab === 'assign' || tab === 'assignedLeads' ? null : tab === 'today' ? pendingLoadError : tab === 'responses' ? verifiedLoadError : error;
   const verifiedListBusy = tab === 'responses' && !verifiedLoading && !contentError && verifiedSearching;
 
-  return <View style={[styles.page, compact && styles.pageCompact]}>
-    <View style={styles.topSection}>
-      {compact ? <MobileWorkspaceHeader hideTabs pendingCount={pending.length} salesPeopleCount={taskSalesPeople} tab={tab} onTabChange={setTab} onSync={() => void load(true)} refreshing={refreshing} submitting={submitting} nextRefreshAt={nextRefreshAt} nextVerifiedRefreshAt={nextVerifiedRefreshAt} nextTaskRefreshAt={nextTaskRefreshAt} nextAssignedLeadsRefreshAt={nextAssignedLeadsRefreshAt} /> : <View style={styles.workspaceHeader}>{metricsBlock}<View style={[styles.tabs, styles.workspaceTabs]}>{TABS.map(renderTab)}</View>{syncBlock}</View>}
-      {refreshError ? <Text style={styles.error}>{tab === 'responses' ? refreshError : 'Sync failed. Retrying automatically.'}</Text> : null}
-    </View>
-    <View style={styles.contentPanel}>
-      <View style={[styles.contentHeading, compact && { paddingHorizontal: 10, paddingVertical: 7 }]}>
-        <View style={[styles.contentHeadingRow, compact && styles.contentHeadingRowCompact, compact && { gap: 5 }]}>
-          <View>
-            <Text style={[styles.contentTitle, compact && { fontSize: fontTokens.bodyLarge, lineHeight: 20 }]}>{TABS.find((item) => item.key === tab)?.label}</Text>
-            <Text style={[styles.contentSubtitle, compact && { fontSize: fontTokens.small, lineHeight: 15 }]}>{subtitle}</Text>
-          </View>
-          {tab === 'responses' ? <VerifiedMeetingSearchControls
-            value={debouncedResponseSearch}
-            compact={compact}
-            busy={exportingVerified}
-            disabled={exportingVerified || verifiedSearching || verifiedRefreshInFlight.current || !hasVerifiedData.current || contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length}
-            onSearch={applyVerifiedSearch}
-            onTyping={cancelVerifiedSearch}
-            onExport={startVerifiedExport}
-          /> : null}
-          {tab === 'tasks' && !tabLoading.tasks && !tabLoadingError.tasks ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
-          {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
-            <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
-            {!compact ? <PasswordProtectedExportButton kind="assigned" compact={compact} disabled={exportingAssignedLeads} busy={exportingAssignedLeads} onExport={() => void exportAssignedLeads()} /> : null}
-            {hasAssignedFilters ? <Pressable preserveLayout accessibilityLabel="Clear assigned lead filters" onPress={clearAssignedFilters} style={styles.assignedClearButton}><Text style={styles.assignedClearText}>Clear</Text></Pressable> : null}
-          </View> : null}
-        </View>
+  return <View nativeID="blueant-pc-root" style={[styles.pcRoot, isDark && styles.pcRootDark]}>
+    {showSidebar ? <View style={styles.pcSidebar}>
+      <PcAmbientLight variant="sidebar" style={styles.pcSidebarGlow} />
+      <View style={styles.pcSidebarBrand}>
+        <Image nativeID="blueant-pc-sidebar-logo" source={brandAsset} style={styles.pcSidebarLogo} resizeMode="contain" />
       </View>
+      <View style={styles.pcSidebarDivider} />
+      <View style={styles.pcSidebarNav}>
+        {TABS.map((item) => {
+          const active = item.key === tab;
+          return <Pressable
+            preserveLayout
+            key={item.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => setTab(item.key)}
+            style={[styles.pcSidebarItem, active && styles.pcSidebarItemActive]}
+          >
+            <Icon source={item.icon} size={19} color={isDark || active ? '#FFFFFF' : '#B7C7E4'} />
+            <Text style={[styles.pcSidebarItemText, isDark && styles.pcDarkText, active && styles.pcSidebarItemTextActive]}>{item.label}</Text>
+          </Pressable>;
+        })}
+      </View>
+    </View> : null}
+    <View style={styles.pcMain}>
+      <TopNavigation
+        currentDate={workspaceDate}
+        tabs={[]}
+        activeTab="dashboard"
+        onTabPress={() => undefined}
+        user={user}
+        onLogout={onLogout}
+        hideNavigation
+        salesPersonMenu={coordinatorMenu}
+        onSalesPersonMenuSelect={(key) => {
+          const selectedTab = TABS.find((item) => item.key === key);
+          if (selectedTab) setTab(selectedTab.key);
+        }}
+        workspaceActionsOnly
+      />
+      <View style={[styles.pcMainBody, compact && styles.pcMainBodyCompact]}>
+        {refreshError ? <Text style={styles.error}>{tab === 'responses' ? refreshError : 'Sync failed. Retrying automatically.'}</Text> : null}
+        {compact && tab === 'today' ? <MobileMeetingHeader subtitle={subtitle} search={todaySearch} onSearch={setTodaySearch} sync={syncBlock} roleFilter={todayColumnFilters.employeeRole} onRoleFilter={value => setTodayColumnFilters(current => ({ ...current, employeeRole: value }))} filter={todayColumnFilters.meetingConducted} onFilter={value => setTodayColumnFilters(current => ({ ...current, meetingConducted: value }))} /> : <View style={[styles.contentHeading, styles.pcPageHeader, compact && styles.pcPageHeaderCompact]}>
+          <PcAmbientLight variant="header" style={styles.pcPageHeaderGlow} />
+          <View style={[styles.contentHeadingRow, styles.pcPageHeaderRow, compact && styles.contentHeadingRowCompact, compact && { gap: 8 }, compact && (tab === 'today' || tab === 'responses') && styles.mobileSearchSyncRow, tab === 'assignedLeads' && windowWidth >= 1400 && styles.pcAssignedHeaderRow]}>
+            <View style={[styles.pcPageHeadingCopy, compact && (tab === 'today' || tab === 'responses') && styles.mobileFullWidthHeading]}>
+              <Text style={[styles.contentTitle, compact && { fontSize: fontTokens.bodyLarge, lineHeight: 20 }]}>{TABS.find((item) => item.key === tab)?.label}</Text>
+              <Text style={[styles.contentSubtitle, isDark && styles.pcDarkText, compact && { fontSize: fontTokens.small, lineHeight: 15 }]}>{subtitle}</Text>
+            </View>
+            {tab === 'today' ? <SearchField
+              value={todaySearch}
+              onChangeText={setTodaySearch}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="Search client name"
+              placeholderTextColor="#CBD9FF"
+              inputStyle={[styles.headerSearch, styles.pcPageSearch, compact && styles.headerSearchCompact, compact && styles.mobileInlineSearch]}
+            /> : null}
+            {tab === 'responses' ? <VerifiedMeetingSearchControls key={verifiedSearchReset}
+              value={debouncedResponseSearch}
+              compact={compact}
+              busy={exportingVerified}
+              disabled={exportingVerified || verifiedSearching || verifiedRefreshInFlight.current || !hasVerifiedData.current || contentLoading || Boolean(contentError) || !visibleVerifiedMeetings.length}
+              onSearch={applyVerifiedSearch}
+              onTyping={cancelVerifiedSearch}
+              onExport={startVerifiedExport}
+            /> : null}
+            {tab === 'tasks' && !tabLoading.tasks && !tabLoadingError.tasks ? <TaskToolbar search={taskSearch} onSearch={setTaskSearch} status={statusFilter} onStatus={setStatusFilter} /> : null}
+            {tab === 'assignedLeads' ? <View style={[styles.assignedHeaderActions, compact && styles.assignedHeaderActionsCompact]}>
+              <HeaderLeadFilters leads={assignedLeads} coordinatorFilter={coordinatorFilter} setCoordinatorFilter={setCoordinatorFilter} salesPersonFilter={assignedSalesPersonFilter} setSalesPersonFilter={setAssignedSalesPersonFilter} dateRange={assignedDateRange} setDateRange={setAssignedDateRange} search={assignedSearch} setSearch={setAssignedSearch} />
+              {!compact ? <PasswordProtectedExportButton kind="assigned" compact={compact} disabled={exportingAssignedLeads} busy={exportingAssignedLeads} onExport={() => void exportAssignedLeads()} /> : null}
+              {hasAssignedFilters ? <Pressable preserveLayout accessibilityLabel="Clear assigned lead filters" onPress={clearAssignedFilters} style={styles.assignedClearButton}><Text style={styles.assignedClearText}>Clear</Text></Pressable> : null}
+            </View> : null}
+            {syncBlock}
+          </View>
+        </View>}
+        <View style={[styles.contentPanel, isDark && styles.contentPanelDark, compact && styles.mobileCardsPanel]}>
       {tab === 'responses' && verifiedExportError ? <Text accessibilityRole="alert" style={styles.error}>{verifiedExportError}</Text> : null}
       {tab === 'responses' && exportingVerified ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{verifiedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && exportingAssignedLeads ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>{assignedExportProgress}</Text> : null}
       {tab === 'assignedLeads' && assignedExportError ? <Text accessibilityRole="alert" style={styles.error}>{assignedExportError}</Text> : null}
       {(tab === 'today' || tab === 'responses') && verifiedEmployeeDirectoryError ? <Text accessibilityRole="alert" style={styles.error}>Full assigned employee names could not load: {verifiedEmployeeDirectoryError}</Text> : null}
-      {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} employeeNamesByCode={salesPersonNamesByCode} filters={todayColumnFilters} onFiltersChange={setTodayColumnFilters} /> : null}
+      {!compact && !contentLoading && !contentError && tab === 'today' ? <MeetingTableHeader hideMeetingDate records={pending} employeeNamesByCode={salesPersonNamesByCode} filters={todayColumnFilters} onClear={clearMeetingFilters} onFiltersChange={setTodayColumnFilters} /> : null}
       <View nativeID={tab === 'assign' ? 'pc-assignment-viewport' : undefined} style={styles.verifiedResultsViewport}>
       {tab === 'tasks' ? <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator stickyHeaderIndices={[0]}>
-        <View style={styles.taskStickyHeader}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} employeeNamesByCode={salesPersonNamesByCode} filters={taskColumnFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
+        <View style={[styles.taskStickyHeader, isDark && styles.stickyHeaderDark]}>{!compact && !tabLoading.tasks && !tabLoadingError.tasks ? <MeetingTableHeader taskOnly records={taskRecords} employeeNamesByCode={salesPersonNamesByCode} filters={taskColumnFilters} onClear={clearMeetingFilters} onFiltersChange={setTaskColumnFilters} /> : null}</View>
         <View>
           {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
           {tabLoading.tasks ? <State key={tab} loading simple progress={tabLoadingProgress.tasks ?? 0} message="Loading sales person tasks..." /> : tabLoadingError.tasks ? <State message={tabLoadingError.tasks} /> : null}
           {!tabLoading.tasks && !tabLoadingError.tasks ? <><Cards taskOnly items={pagedTasks} empty="No meeting tasks match these filters." />{!compact ? <Pagination page={taskPage} total={filteredTasks.length} onPageChange={setTaskPage} /> : null}</> : null}
         </View>
       </ScrollView> : <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent} showsVerticalScrollIndicator={tab === 'responses'} stickyHeaderIndices={tab === 'responses' ? [0] : undefined}>
-        <View style={tab === 'responses' ? styles.verifiedStickyHeader : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} employeeNamesByCode={salesPersonNamesByCode} filters={responseColumnFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
+        <View style={tab === 'responses' ? [styles.verifiedStickyHeader, isDark && styles.stickyHeaderDark] : undefined}>{!compact && !contentLoading && !contentError && tab === 'responses' ? <MeetingTableHeader verified records={verified} employeeNamesByCode={salesPersonNamesByCode} filters={responseColumnFilters} onClear={clearMeetingFilters} loadAssignedEmployeeNames={loadVerifiedAssignedEmployeeNames} onFiltersChange={value => { setMobileMeetingPage(0); setResponseColumnFilters(value); }} /> : null}</View>
         {permissions?.length ? <Text style={styles.permission}>API access uses the permission codes returned in this authenticated session.</Text> : null}
         {contentLoading ? <State key={tab} loading simple={tab === 'today' || tab === 'responses'} progress={contentLoadingProgress} percentageStep={tab === 'today' || tab === 'responses' ? 10 : 1} message="" onProgressComplete={tab === 'today' ? () => { setPendingLoading(false); setRefreshing(false); } : tab === 'responses' ? () => { setVerifiedLoading(false); setRefreshing(false); } : () => { setLoading(false); setRefreshing(false); }} /> : tab === 'assignedLeads' && tabLoading.assignedLeads ? <State key={tab} loading simple message="Loading assigned leads..." /> : contentError ? <State message={contentError} /> : tab === 'assignedLeads' && tabLoadingError.assignedLeads ? <State message={tabLoadingError.assignedLeads} /> : null}
         {!contentLoading && !contentError && tab === 'today' ? <Cards hideMeetingDate employeeNamesByCode={salesPersonNamesByCode} items={compact ? mobilePageItems : visibleTodayMeetings} empty={pendingRefreshInFlight.current && !hasLoaded.current ? 'Loading remaining pending meetings...' : 'No meetings are pending Process Coordinator verification.'} action="Verify Details" onOpen={openVerify} /> : null}
@@ -1024,17 +1099,20 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
         {!contentLoading && !contentError && tab === 'assign' ? <AssignLeadForm compact={compact} form={assignForm} setForm={setAssignForm} assigning={assigning} message={assignMessage} salesPersonNamesByCode={salesPersonNamesByCode} onSubmit={() => void assignLead()} /> : null}
         {!contentLoading && !tabLoading.assignedLeads && !tabLoadingError.assignedLeads && !contentError && tab === 'assignedLeads' ? <><AssignedLeadCards leads={pagedAssignedLeads} onOpen={openLeadHistory} />{!compact ? <Pagination page={assignedLeadsPage} total={visibleAssignedLeads.length} onPageChange={setAssignedLeadsPage} /> : null}</> : null}
       </ScrollView>}
-      {verifiedListBusy ? <View style={[styles.verifiedListOverlay, !compact && { top: 44 }]} accessibilityLiveRegion="polite"><View style={styles.verifiedListLoader}><ActivityIndicator accessibilityLabel="Loading verified meetings" size="large" color="#3156C8" /></View></View> : null}
+      {verifiedListBusy ? <View style={[styles.verifiedListOverlay, isDark && styles.verifiedListOverlayDark, !compact && { top: 44 }]} accessibilityLiveRegion="polite"><View style={[styles.verifiedListLoader, isDark && styles.verifiedListLoaderDark]}><ActivityIndicator accessibilityLabel="Loading verified meetings" size="large" color={isDark ? '#FFFFFF' : '#3156C8'} /></View></View> : null}
       </View>
       {!compact && tab === 'responses' && !contentLoading && !contentError ? <Pagination pageSize={100} page={safeMobilePage} total={verifiedTotal} onPageChange={setMobileMeetingPage} /> : null}
-      {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={tab === 'responses' ? 100 : 25} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : tab === 'responses' ? verifiedTotal : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
+      {compact && !loading && !error && tab !== 'assign' ? <Pagination compact pageSize={tab === 'responses' ? 100 : 10} page={tab === 'tasks' ? taskPage : tab === 'assignedLeads' ? assignedLeadsPage : safeMobilePage} total={tab === 'tasks' ? filteredTasks.length : tab === 'assignedLeads' ? visibleAssignedLeads.length : tab === 'responses' ? verifiedTotal : mobileMeetings.length} onPageChange={tab === 'tasks' ? setTaskPage : tab === 'assignedLeads' ? setAssignedLeadsPage : setMobileMeetingPage} /> : null}
     </View>
-    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-workflow-modal" style={[styles.modal, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
+      </View>
+    </View>
+    <Modal transparent visible={Boolean(selected)} animationType="fade" onRequestClose={closeVerification}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-pc-workflow-modal" style={[styles.modal, selected && tab !== 'responses' && popupStyles.modalFloating, selected?.isClientMeeting && tab !== 'responses' && { maxWidth: 1440, width: Math.max(0, windowWidth - (compact ? 20 : 60)), backgroundColor: '#F9FAFF' }, selected && tab !== 'responses' && !selected.isClientMeeting && [popupStyles.modal, { width: Math.min(1100, Math.max(0, windowWidth - 48)) }]]}>
       {selected && (openingMeeting || openingError) ? <><View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected.clientName ?? selected.meetingCode}</Text><Pressable preserveLayout accessibilityLabel="Close meeting verification" onPress={closeVerification}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View><State loading={openingMeeting} progress={openingMeeting ? 30 : 0} message={openingError ?? 'Loading meeting details...'} />{openingError ? <Pressable preserveLayout onPress={() => void openVerify(selected)} style={styles.submit}><Text style={styles.submitText}>Retry</Text></Pressable> : null}</> : selected?.isClientMeeting && tab !== 'responses' ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} /> : selected && tab !== 'responses' && !selected.isClientMeeting ? (
         <LeadVerificationPopup meeting={selected} form={form} setForm={setForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} onReject={rejectVerification} onHold={() => void holdVerification()} onClose={closeVerification} />
       ) : <>
-      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>{tab === 'responses' ? 'VERIFIED RESPONSE' : 'PENDING VERIFICATION'}</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{selected?.clientName ?? selected?.meetingCode}</Text></View><Pressable preserveLayout onPress={closeVerification} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View>
-      <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>
+      <PcPopupHeader title={selected?.clientName ?? selected?.meetingCode ?? 'Meeting details'} eyebrow="VERIFIED RESPONSE" icon="check-decagram-outline" onClose={closeVerification} closeLabel="Close verified meeting details" />
+      <ScrollView nativeID="blueant-pc-response-body" contentContainerStyle={[styles.modalBody, { position: 'relative' }, compact && { padding: 10, gap: 9 }]}>
+        <PcAmbientLight variant="sidebar" style={styles.responseBodyGlow} />
         {selected ? <Details meeting={selected} visitOnly={isNotConductedMeeting(selected)} hideMeetingDate={tab === 'today'} /> : null}
         {tab === 'responses' && selected ? selected.isClientMeeting ? <ClientVerificationDetails meeting={selected} /> : <VerificationDetails meeting={selected} />
           : selected?.isClientMeeting ? <ClientVerificationFields meeting={selected} form={clientForm} setForm={setClientForm} submitError={submitError} autofillWarning={autofillWarning} submitting={submitting} onSubmit={() => void verify()} />
@@ -1042,9 +1120,9 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange }: 
       </ScrollView>
       </>}
     </Surface></View></Modal>
-    <Modal transparent visible={Boolean(historyLead)} animationType="fade" onRequestClose={() => setHistoryLead(null)}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-workflow-modal" style={styles.modal}>
-      <View style={[styles.modalHeader, compact && { paddingRight: 52 }]}><View style={styles.modalHeaderCopy}><View style={styles.modalEyebrowRow}><View style={styles.modalEyebrowDot} /><Text style={styles.modalEyebrow}>LEAD HISTORY</Text></View><Text numberOfLines={1} style={styles.modalTitle}>{historyLead?.clientName ?? 'Lead details'}</Text></View><Pressable preserveLayout onPress={() => setHistoryLead(null)} style={[styles.close, compact && { position: 'absolute', top: 10, right: 10 }]}><Icon source="close" size={22} color={palette.textBody} /></Pressable></View>
-      <ScrollView contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>{historyLead ? <LeadHistoryContent lead={historyLead} meetings={historyMeetings} loading={historyLoading} progress={historyLoadingProgress} error={historyError} onProgressComplete={() => setHistoryLoading(false)} /> : null}</ScrollView>
+    <Modal transparent visible={Boolean(historyLead)} animationType="fade" onRequestClose={() => setHistoryLead(null)}><View style={[styles.backdrop, compact && { padding: 10 }]}><Surface preserveLayout nativeID="blueant-pc-workflow-modal" style={styles.modal}>
+      <PcPopupHeader title={historyLead?.clientName ?? 'Lead details'} eyebrow="LEAD HISTORY" icon="account-clock-outline" onClose={() => setHistoryLead(null)} closeLabel="Close assigned lead details" />
+      <ScrollView nativeID="blueant-pc-lead-history-body" contentContainerStyle={[styles.modalBody, compact && { padding: 10, gap: 9 }]}>{historyLead ? <LeadHistoryContent lead={historyLead} meetings={historyMeetings} loading={historyLoading} progress={historyLoadingProgress} error={historyError} onProgressComplete={() => setHistoryLoading(false)} /> : null}</ScrollView>
     </Surface></View></Modal>
   </View>;
 }

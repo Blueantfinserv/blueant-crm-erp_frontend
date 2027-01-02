@@ -24,7 +24,7 @@ export function VerificationActionButton({ kind, label, disabled, onPress, style
   };
   return <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || active, busy: active }} disabled={disabled || active} onPress={press}
     style={[style, { overflow: 'hidden' }, active && { backgroundColor: kind === 'verify' ? palette.success : '#E11D48', borderColor: kind === 'verify' ? palette.success : '#E11D48', opacity: 1 }]}>
-    <Animated.View  style={[{ opacity: active ? 0 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, { pointerEvents: "none" }]}>{children}</Animated.View>
+    <Animated.View nativeID={kind === 'verify' ? 'blueant-pc-verify-action-content' : undefined} style={[{ opacity: active ? 0 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'transparent' }, { pointerEvents: "none" }]}>{children}</Animated.View>
     {active ? <Animated.View  style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }] }, { pointerEvents: "none" }]}><Icon source={kind === 'verify' ? 'check' : 'close'} size={30} color={palette.white} /></Animated.View> : null}
   </Pressable>;
 }

@@ -12,6 +12,7 @@ import type { MeetingColumnFilter } from '../coordinatorTypes';
 import { assignedEmployeeDisplayName, maskedMobile, meetingFilterOptionValues, meetingRole, show } from '../coordinatorUtils';
 import { CustomDateRangeFilter } from '../../../components/CustomDateRangeFilter';
 import { State } from './CoordinatorControls';
+import { useAppTheme } from '../../../theme/ThemeProvider';
 
 const isTestEmployeeName = (name: string) => ['test rm', 'test sc'].includes(name.trim().toLowerCase());
 const isRemovedVerifiedEmployeeName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase() === 'monika soni';
@@ -26,7 +27,16 @@ const joinedOption = (value: string) => {
   return '';
 };
 
-export function MeetingTableHeader({ verified = false, taskOnly = false, hideMeetingDate = false, records, filters, onFiltersChange, employeeNamesByCode, loadAssignedEmployeeNames }: { verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; records: readonly MeetingResponse[]; filters: MeetingColumnFilter; onFiltersChange: React.Dispatch<React.SetStateAction<MeetingColumnFilter>>; employeeNamesByCode?: ReadonlyMap<string, string>; loadAssignedEmployeeNames?: (onDirectoryNames?: (names: string[]) => void) => Promise<string[]> }) {
+export function ClearMeetingFiltersButton({onPress}: {onPress: () => void}) {
+  return <Pressable preserveLayout hitSlop={6} accessibilityRole="button" accessibilityLabel="Clear search and filters" onPress={onPress}
+    style={({pressed}) => [styles.clearFilterButton, pressed && styles.clearFilterButtonPressed]}>
+    <Icon source="filter-remove-outline" size={10} color={palette.white} />
+    <Text style={styles.clearFiltersText}>Clear Filter</Text>
+  </Pressable>;
+}
+
+export function MeetingTableHeader({ verified = false, taskOnly = false, hideMeetingDate = false, records, filters, onFiltersChange, onClear, employeeNamesByCode, loadAssignedEmployeeNames }: { verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; records: readonly MeetingResponse[]; filters: MeetingColumnFilter; onFiltersChange: React.Dispatch<React.SetStateAction<MeetingColumnFilter>>; onClear?: () => void; employeeNamesByCode?: ReadonlyMap<string, string>; loadAssignedEmployeeNames?: (onDirectoryNames?: (names: string[]) => void) => Promise<string[]> }) {
+  const { isDark } = useAppTheme();
   const [openFilter, setOpenFilter] = useState<keyof MeetingColumnFilter | null>(null);
   const [draftChoices, setDraftChoices] = useState<string[]>([]);
   const [choiceSearch, setChoiceSearch] = useState('');
@@ -116,22 +126,28 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
       : [...matching, query];
   })() : [];
   const [dateFrom = '', dateTo = ''] = (filters.meetingDate ?? '').replace(/^range:/, '').split(',');
-  const filterTrigger = (key: keyof MeetingColumnFilter, label: string, onPress: () => void) => <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Filter ${label}`} onPress={onPress} style={styles.headerFilterButton}><Text numberOfLines={1} style={[styles.headerFilterText, filters[key] && styles.columnLabelFiltered]}>{label}</Text><View style={[styles.headerFilterIcon, filters[key] && styles.headerFilterIconActive]}><Icon source="filter-variant" size={10} color={filters[key] ? palette.white : '#536B9F'} /></View></Pressable>;
+  const clearFilters = () => {
+    setOpenFilter(null); setDraftChoices([]); setChoiceSearch('');
+    if (onClear) onClear();
+    else if (taskOnly) onFiltersChange(current => ({...current, employeeName: '', employeeRole: ''}));
+    else onFiltersChange({});
+  };
+  const filterTrigger = (key: keyof MeetingColumnFilter, label: string, onPress: () => void) => <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Filter ${label}`} onPress={onPress} style={styles.headerFilterButton}><Text numberOfLines={1} style={[styles.headerFilterText, filters[key] && styles.columnLabelFiltered, isDark && styles.pcDarkText]}>{label}</Text><View style={[styles.headerFilterIcon, isDark && styles.filterCheckboxDark, filters[key] && styles.headerFilterIconActive]}><Icon source="filter-variant" size={10} color={filters[key] || isDark ? palette.white : '#536B9F'} /></View></Pressable>;
   return <>
-    <View style={[styles.listHeader, styles.verifiedListHeader, styles.desktopRow]}>
+    <View style={[styles.listHeader, styles.verifiedListHeader, isDark && styles.listHeaderDark, styles.desktopRow]}>
       {columns.map((column, index) => <Fragment key={column.key}><View style={[styles.headerColumn, styles.fluidColumn, index === 0 && styles.clientColumn, column.key === 'leadStatus' && styles.leadStatusColumn, verified && column.key === 'meetingConducted' && styles.verifiedConductedColumn]}>
         {dropdownKeys.includes(column.key)
-          ? <View style={styles.headerFilterWrap}>{verified && column.key === 'meetingDate' ? <CustomDateRangeFilter value={dateFrom || dateTo ? { from: dateFrom, to: dateTo } : null} onChange={range => onFiltersChange(current => ({ ...current, meetingDate: range ? `range:${range.from},${range.to}` : '' }))} renderTrigger={open => filterTrigger(column.key, column.label, open)} /> : filterTrigger(column.key, column.label, () => openChoices(column.key))}</View>
-          : <Text numberOfLines={1} style={styles.columnLabel}>{column.label}</Text>}
-      </View>{verified && column.key === 'aloneWith' ? <View style={[styles.headerColumn, styles.fluidColumn]}><Text numberOfLines={1} style={styles.columnLabel}>MEETING MODE</Text></View> : null}</Fragment>)}
-      {taskOnly && (filters.employeeName || filters.employeeRole) ? <Pressable preserveLayout accessibilityLabel="Clear assignment filters" onPress={() => onFiltersChange((current) => ({ ...current, employeeName: '', employeeRole: '' }))} style={styles.taskFilterClear}><Text style={styles.clearFiltersText}>Clear</Text></Pressable> : null}
-      {!taskOnly ? <Pressable preserveLayout onPress={() => onFiltersChange({})} style={[styles.clearFilters, verified && styles.verifiedActionColumn]}><Text style={styles.clearFiltersText}>Clear</Text></Pressable> : null}
+          ? <View style={styles.headerFilterWrap}>{verified && column.key === 'meetingDate' ? <CustomDateRangeFilter dark={isDark} value={dateFrom || dateTo ? { from: dateFrom, to: dateTo } : null} onChange={range => onFiltersChange(current => ({ ...current, meetingDate: range ? `range:${range.from},${range.to}` : '' }))} renderTrigger={open => filterTrigger(column.key, column.label, open)} /> : filterTrigger(column.key, column.label, () => openChoices(column.key))}</View>
+          : <Text numberOfLines={1} style={[styles.columnLabel, isDark && styles.pcDarkText]}>{column.label}</Text>}
+      </View>{verified && column.key === 'aloneWith' ? <View style={[styles.headerColumn, styles.fluidColumn]}><Text numberOfLines={1} style={[styles.columnLabel, isDark && styles.pcDarkText]}>MEETING MODE</Text></View> : null}</Fragment>)}
+      {taskOnly && (onClear || filters.employeeName || filters.employeeRole) ? <View style={styles.taskFilterClear}><ClearMeetingFiltersButton onPress={clearFilters} /></View> : null}
+      {!taskOnly ? <View style={[styles.clearFilters, verified && styles.verifiedActionColumn]}><ClearMeetingFiltersButton onPress={clearFilters} /></View> : null}
     </View>
-    {openFilter ? <Modal transparent visible animationType="fade" onRequestClose={() => setOpenFilter(null)}><Pressable preserveLayout style={styles.filterBackdrop} onPress={() => setOpenFilter(null)}><Pressable preserveLayout style={styles.filterPopover} onPress={() => undefined}>
-      <View style={styles.filterPopoverTitle}><View><Text style={styles.filterPopoverTitleText}>{columns.find((column) => column.key === openFilter)?.label}</Text><Text style={styles.filterPopoverHint}>{openFilter === 'aloneWith' ? 'Select Self or Someone' : verified ? 'Select values or type any value' : 'Select one or more values'}</Text></View><Pressable preserveLayout onPress={() => setOpenFilter(null)}><Icon source="close" size={18} color={palette.muted} /></Pressable></View>
-      <>{verified && openFilter !== 'aloneWith' ? <SearchField value={choiceSearch} onChangeText={setChoiceSearch} placeholder="Search or type a value" placeholderTextColor={palette.subtle} autoCapitalize="words" autoCorrect={false} inputStyle={styles.filterSearchInput} /> : null}{openFilter === 'employeeName' && directoryLoading ? <Text style={styles.filterPopoverHint}>Loading verified assigned employee names...</Text> : null}{openFilter === 'employeeName' && directoryError ? <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text> : null}<ScrollView style={styles.filterChoices}>{visibleChoices.map((option) => { const checked = draftChoices.includes(option); const custom = verified && !optionsFor(openFilter).some(value => value.toLowerCase() === option.toLowerCase()); return <Pressable preserveLayout key={option} onPress={() => setDraftChoices((items) => checked ? items.filter((item) => item !== option) : [...items, option])} style={[styles.filterChoice, checked && styles.filterChoiceSelected]}><View style={[styles.filterCheckbox, checked && styles.filterCheckboxSelected]}>{checked ? <Icon source="check" size={13} color={palette.white} /> : null}</View><Text style={[styles.filterChoiceText, checked && styles.filterChoiceTextSelected]}>{custom ? `Use "${option}"` : option.replace(/_/g, ' ')}</Text></Pressable>; })}</ScrollView></>
-      <View style={styles.filterActions}>
-        <Pressable preserveLayout onPress={() => setDraftChoices([])} style={styles.filterReset}><Text style={styles.filterResetText}>Clear</Text></Pressable>
+    {openFilter ? <Modal transparent visible animationType="fade" onRequestClose={() => setOpenFilter(null)}><Pressable preserveLayout style={styles.filterBackdrop} onPress={() => setOpenFilter(null)}><Pressable preserveLayout style={[styles.filterPopover, isDark && styles.filterPopoverDark]} onPress={() => undefined}>
+      <View style={styles.filterPopoverTitle}><View><Text style={[styles.filterPopoverTitleText, isDark && styles.pcDarkText]}>{columns.find((column) => column.key === openFilter)?.label}</Text><Text style={[styles.filterPopoverHint, isDark && styles.pcDarkText]}>{openFilter === 'aloneWith' ? 'Select Self or Someone' : verified ? 'Select values or type any value' : 'Select one or more values'}</Text></View><Pressable preserveLayout onPress={() => setOpenFilter(null)}><Icon source="close" size={18} color={isDark ? palette.white : palette.muted} /></Pressable></View>
+      <>{verified && openFilter !== 'aloneWith' ? <SearchField value={choiceSearch} onChangeText={setChoiceSearch} placeholder="Search or type a value" placeholderTextColor={isDark ? palette.white : palette.subtle} autoCapitalize="words" autoCorrect={false} inputStyle={[styles.filterSearchInput, isDark && styles.pcDarkInput]} /> : null}{openFilter === 'employeeName' && directoryLoading ? <Text style={[styles.filterPopoverHint, isDark && styles.pcDarkText]}>Loading verified assigned employee names...</Text> : null}{openFilter === 'employeeName' && directoryError ? <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text> : null}<ScrollView style={styles.filterChoices}>{visibleChoices.map((option) => { const checked = draftChoices.includes(option); const custom = verified && !optionsFor(openFilter).some(value => value.toLowerCase() === option.toLowerCase()); return <Pressable preserveLayout key={option} onPress={() => setDraftChoices((items) => checked ? items.filter((item) => item !== option) : [...items, option])} style={[styles.filterChoice, isDark && styles.filterChoiceDark, checked && styles.filterChoiceSelected, checked && isDark && styles.filterChoiceSelectedDark]}><View style={[styles.filterCheckbox, isDark && styles.filterCheckboxDark, checked && styles.filterCheckboxSelected]}>{checked ? <Icon source="check" size={13} color={palette.white} /> : null}</View><Text style={[styles.filterChoiceText, isDark && styles.pcDarkText, checked && styles.filterChoiceTextSelected, isDark && checked && styles.pcDarkText]}>{custom ? `Use "${option}"` : option.replace(/_/g, ' ')}</Text></Pressable>; })}</ScrollView></>
+      <View style={[styles.filterActions, isDark && styles.filterActionsDark]}>
+        <Pressable preserveLayout onPress={() => setDraftChoices([])} style={[styles.filterReset, isDark && styles.filterResetDark]}><Text style={[styles.filterResetText, isDark && styles.pcDarkText]}>Clear</Text></Pressable>
         <Pressable preserveLayout onPress={() => { onFiltersChange((current) => ({ ...current, [openFilter]: draftChoices.join('|') })); setOpenFilter(null); }} style={styles.filterApply}><Text style={styles.filterApplyText}>Apply</Text></Pressable>
       </View>
     </Pressable></Pressable></Modal> : null}
@@ -140,6 +156,7 @@ export function MeetingTableHeader({ verified = false, taskOnly = false, hideMee
 
 export const Cards = memo(function Cards({ items, empty, action, onOpen, verified = false, taskOnly = false, hideMeetingDate = false, employeeNamesByCode }: { items: readonly MeetingResponse[]; empty: string; action?: string; onOpen?: (m: MeetingResponse) => void; verified?: boolean; taskOnly?: boolean; hideMeetingDate?: boolean; employeeNamesByCode?: ReadonlyMap<string, string> }) {
   const compact = useWindowDimensions().width < 760;
+  const { isDark } = useAppTheme();
   if (!items.length) return <State message={empty} />;
   if (compact) return <MobileMeetingCards hideMobileNumber={taskOnly} items={items} action={action} onOpen={onOpen} verified={verified} employeeNamesByCode={employeeNamesByCode} />;
   const columns = (taskOnly ? [
@@ -158,9 +175,34 @@ export const Cards = memo(function Cards({ items, empty, action, onOpen, verifie
     ...(verified ? [['MEETING MODE', (m: MeetingResponse) => m.meetingMode] as const] : []),
     ['CONDUCTED', (m: MeetingResponse) => m.meetingConducted],
   ]).filter(([label]) => !hideMeetingDate || label !== 'MEETING DATE') as unknown as readonly [string, (m: MeetingResponse) => unknown][];
-  return <View style={styles.desktopTable}>{items.map((m, i) => <View key={m.meetingCode ?? m.id ?? i} style={[styles.listRow, styles.desktopRow, i % 2 === 1 && styles.listRowAlternate]}>
-     <View style={[styles.personCell, styles.fluidColumn, styles.clientColumn]}><View style={styles.cellCopy}><Text numberOfLines={1} style={styles.client}>{show(m.clientName)}</Text></View></View>
-    {columns.map(([label, value]) => <View key={label} style={[styles.cell, styles.fluidColumn, label === 'LEAD STATUS' && styles.leadStatusColumn, verified && label === 'CONDUCTED' && styles.verifiedConductedColumn]}><Text numberOfLines={1} style={[styles.cellMain, label === 'LEAD STATUS' && styles.status, label === 'LEAD STATUS' && styles.leadStatusValue, label === 'LEAD STATUS' && m.leadStatus === 'CONVERTED_CLIENT' && styles.statusVerified, label === 'JOINED' && styles.joinedBadge, label === 'CONDUCTED' && styles.conductedBadge, label === 'CONDUCTED' && m.meetingConducted === 'NOT_CONDUCTED' && styles.notConductedBadge, label === 'ROLE' && styles.roleBadge, label === 'ROLE' && meetingRole(m) === 'RM' && styles.roleBadgeRm, label === 'ROLE' && meetingRole(m) === 'SC' && styles.roleBadgeSc]}>{label === 'LEAD STATUS' || label === 'CONDUCTED' ? show(value(m)).replace(/_/g, ' ') : show(value(m))}</Text></View>)}
-    {onOpen ? <Pressable preserveLayout onPress={() => onOpen(m)} style={({ pressed }) => [styles.rowAction, styles.desktopActionColumn, verified && styles.verifiedActionColumn, verified && styles.verifiedRowAction, pressed && styles.rowActionPressed]}><Text numberOfLines={1} style={styles.rowActionText}>{action}</Text><Icon source="chevron-right" size={13} color="#3156C8" /></Pressable> : taskOnly ? null : <View style={styles.desktopActionColumn} />}
+  return <View style={styles.desktopTable}>{items.map((m, i) => <View key={m.meetingCode ?? m.id ?? i} style={[styles.listRow, isDark && styles.listRowDark, styles.desktopRow, i % 2 === 1 && styles.listRowAlternate, i % 2 === 1 && isDark && styles.listRowAlternateDark]}>
+     <View style={[styles.personCell, styles.fluidColumn, styles.clientColumn]}><View style={styles.cellCopy}><Text numberOfLines={1} style={[styles.client, isDark && styles.pcDarkText]}>{show(m.clientName)}</Text></View></View>
+    {columns.map(([label, value]) => {
+      const notConducted = label === 'CONDUCTED' && m.meetingConducted === 'NOT_CONDUCTED';
+      const converted = label === 'LEAD STATUS' && m.leadStatus === 'CONVERTED_CLIENT';
+      return <View key={label} style={[styles.cell, styles.fluidColumn, label === 'LEAD STATUS' && styles.leadStatusColumn, verified && label === 'CONDUCTED' && styles.verifiedConductedColumn]}>
+        <Text numberOfLines={1} style={[
+          styles.cellMain,
+          label === 'LEAD STATUS' && styles.status,
+          label === 'LEAD STATUS' && isDark && styles.statusDark,
+          label === 'LEAD STATUS' && styles.leadStatusValue,
+          converted && styles.statusVerified,
+          converted && isDark && styles.statusVerifiedDark,
+          label === 'JOINED' && styles.joinedBadge,
+          label === 'JOINED' && isDark && styles.joinedBadgeDark,
+          label === 'CONDUCTED' && styles.conductedBadge,
+          label === 'CONDUCTED' && isDark && styles.conductedBadgeDark,
+          notConducted && styles.notConductedBadge,
+          notConducted && isDark && styles.notConductedBadgeDark,
+          label === 'ROLE' && styles.roleBadge,
+          label === 'ROLE' && meetingRole(m) === 'RM' && styles.roleBadgeRm,
+          label === 'ROLE' && meetingRole(m) === 'SC' && styles.roleBadgeSc,
+          label === 'ROLE' && isDark && styles.roleBadgeDark,
+          ['ROLE', 'LEAD STATUS', 'JOINED', 'CONDUCTED'].includes(label) && styles.tableBadgeFloating,
+          isDark && styles.pcDarkText,
+        ]}>{label === 'LEAD STATUS' || label === 'CONDUCTED' ? show(value(m)).replace(/_/g, ' ') : show(value(m))}</Text>
+      </View>;
+    })}
+    {onOpen ? <View style={[styles.desktopActionColumn, verified && styles.verifiedActionColumn, styles.rowActionCell]}><Pressable preserveLayout hitSlop={5} accessibilityRole="button" accessibilityLabel={`${action ?? 'View details'} for ${show(m.clientName)}`} onPress={() => onOpen(m)} style={({ pressed }) => [styles.rowAction, verified && styles.verifiedRowAction, pressed && styles.rowActionPressed]}><Text numberOfLines={1} style={styles.rowActionText}>{action}</Text><Icon source="chevron-right" size={9} color={palette.white} /></Pressable></View> : taskOnly ? null : <View style={styles.desktopActionColumn} />}
   </View>)}</View>;
 });

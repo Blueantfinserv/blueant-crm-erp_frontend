@@ -239,6 +239,7 @@ export type CreateClientMeetingRequest = {
 };
 
 export type ClientMeetingResponse = {
+  leadStatus?: import('./meeting').MeetingLeadStatus;
   createdAt?: string;
   businessItems?: ClientBusinessItemDto[];
   panNumber?: string;
@@ -281,6 +282,7 @@ export type ClientMeetingResponse = {
 };
 
 export type ClientMeetingVerificationResponse = {
+  leadStatus?: import('./meeting').MeetingLeadStatus;
   createdAt?: string;
   personName?: string;
   position?: string;

@@ -26,8 +26,9 @@ type Props = {
   onLogoPress?: () => void;
   user?: AuthUser | null;
   hideNavigation?: boolean;
-  salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean }[];
+  salesPersonMenu?: readonly { key: string; label: string; disabled?: boolean; active?: boolean }[];
   onSalesPersonMenuSelect?: (key: string) => void;
+  workspaceActionsOnly?: boolean;
 };
 
 export function TopNavigation({
@@ -43,12 +44,16 @@ export function TopNavigation({
   hideNavigation = false,
   salesPersonMenu,
   onSalesPersonMenuSelect,
+  workspaceActionsOnly = false,
 }: Props) {
   const { isDark, toggleMode } = useAppTheme();
   const { width } = useWindowDimensions();
   const isCompact = width < 768;
   const teamLeaderMobileMenu = isCompact && user?.role === 'SM_TL';
   const usesSalesPersonMenu = salesPersonMenu !== undefined;
+  const workspaceUserName = user?.fullName?.trim() || user?.email?.trim();
+  const workspaceUserRole = user?.roleName?.trim()
+    || (user?.role === 'PC_COORDINATOR' ? 'Process Coordinator' : user?.role?.replace(/_/g, ' '));
   const [openMenu, setOpenMenu] = useState<'navigation' | 'profile' | null>(null);
   const [profileVisible, setProfileVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -109,8 +114,9 @@ export function TopNavigation({
   ].filter((field) => Boolean(field.value));
 
   return (
-    <View style={[styles.shell, isCompact && styles.shellCompact, isCompact && user?.role === 'PC_COORDINATOR' && { paddingVertical: 3 }]}>
-      {!isCompact ? (
+    <View style={[styles.shell, isCompact && styles.shellCompact, workspaceActionsOnly && styles.workspaceActionsHeader, workspaceActionsOnly && isDark && styles.workspaceActionsHeaderDark, isCompact && user?.role === 'PC_COORDINATOR' && { paddingVertical: 3 }, workspaceActionsOnly && isCompact && styles.workspaceMobileHeader]}>
+      {workspaceActionsOnly && isCompact && usesSalesPersonMenu ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Open menu" onPress={() => setOpenMenu(current => current === 'navigation' ? null : 'navigation')} style={styles.workspaceMobileMenu}><Icon source="menu" size={26} color="#FFFFFF" /></Pressable> : null}
+      {!workspaceActionsOnly && !isCompact ? (
         <>
           <View  style={[styles.blobWrap, { pointerEvents: "none" }]}>
             <Svg width="100%" height="100%" viewBox="0 0 420 120" preserveAspectRatio="none">
@@ -125,26 +131,35 @@ export function TopNavigation({
         </>
       ) : null}
 
-      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Go to dashboard" onPress={handleLogoPress} disabled={!onLogoPress} style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
-        <Image nativeID="blueant-app-logo" source={brandAsset} style={[styles.brandLogo, isCompact && styles.brandLogoCompact]} resizeMode="contain" />
-        {!isCompact ? <Text style={styles.date}>{currentDate}</Text> : null}
-      </Pressable>
+      {!workspaceActionsOnly ? (
+        <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Go to dashboard" onPress={handleLogoPress} disabled={!onLogoPress} style={[styles.brandBlock, isCompact && styles.brandBlockCompact]}>
+          <Image nativeID="blueant-app-logo" source={brandAsset} style={[styles.brandLogo, isCompact && styles.brandLogoCompact]} resizeMode="contain" />
+          {!isCompact ? <Text style={styles.date}>{currentDate}</Text> : null}
+        </Pressable>
+      ) : null}
+
+      {workspaceActionsOnly ? isCompact ? <View style={styles.workspaceMobileBrand}>
+        <Image nativeID="blueant-app-logo" accessibilityLabel="BLUEant" source={brandAsset} style={styles.workspaceMobileLogo} resizeMode="contain" />
+        <Text numberOfLines={1} style={styles.workspaceMobileDate}>{currentDate}</Text>
+      </View> : <Text numberOfLines={1} style={[styles.workspaceDate, isDark && styles.workspaceDateDark]}>{currentDate}</Text> : null}
 
       {isCompact || usesSalesPersonMenu ? (
         <View style={styles.actions}>
-          <ThemeToggle isDark={isDark} onToggle={toggleMode} compact={isCompact} />
-          {isCompact ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Hard refresh app" accessibilityHint="Reloads the app and fetches fresh data" accessibilityState={{ disabled: refreshing, busy: refreshing }} disabled={refreshing} onPress={handleRefresh} style={[styles.iconButton, styles.iconButtonCompact, refreshing && { opacity: 0.5 }]}><Icon source="refresh" size={21} color={isDark ? '#B9D4FF' : palette.primary} /></Pressable> : null}
-          <Pressable preserveLayout onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact]}>
-            <Text style={styles.icon}>🔔</Text>
+          <ThemeToggle isDark={isDark} onToggle={toggleMode} compact={isCompact} whiteDarkIcon={workspaceActionsOnly} />
+          {isCompact && !workspaceActionsOnly ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Hard refresh app" accessibilityHint="Reloads the app and fetches fresh data" accessibilityState={{ disabled: refreshing, busy: refreshing }} disabled={refreshing} onPress={handleRefresh} style={[styles.iconButton, styles.iconButtonCompact, refreshing && { opacity: 0.5 }]}><Icon source="refresh" size={21} color={isDark ? '#B9D4FF' : palette.primary} /></Pressable> : null}
+          <Pressable preserveLayout onPress={onNotificationsPress} style={[styles.iconButton, isCompact && styles.iconButtonCompact, workspaceActionsOnly && styles.workspaceActionsIconButton, workspaceActionsOnly && isDark && styles.workspaceActionsIconButtonDark, workspaceActionsOnly && isCompact && { backgroundColor: 'transparent' }]}>
+            {workspaceActionsOnly ? <Icon source="bell-outline" size={22} color={isDark || isCompact ? '#FFFFFF' : palette.primary} /> : <Text style={styles.icon}>🔔</Text>}
           </Pressable>
-          {(!hideNavigation || teamLeaderMobileMenu) && <Pressable preserveLayout
+          {workspaceActionsOnly && workspaceUserName && workspaceUserRole && !isCompact ? <WorkspaceUserDetails name={workspaceUserName} role={workspaceUserRole} isDark={isDark} /> : null}
+          {workspaceActionsOnly ? <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Open profile" onPress={handleProfilePress} style={[styles.iconButton, isCompact && styles.iconButtonCompact, styles.workspaceActionsIconButton, isDark && styles.workspaceActionsIconButtonDark, isCompact && { backgroundColor: 'transparent' }]}><Icon source="account-circle-outline" size={22} color={isDark || isCompact ? '#FFFFFF' : palette.primary} /></Pressable> : null}
+          {!(workspaceActionsOnly && isCompact) && (!hideNavigation || teamLeaderMobileMenu || (workspaceActionsOnly && usesSalesPersonMenu)) && <Pressable preserveLayout
             accessibilityRole="button"
             accessibilityLabel="Open menu"
             onPress={() => setOpenMenu((current) => {
               const menu = teamLeaderMobileMenu ? 'profile' : 'navigation';
               return current === menu ? null : menu;
             })}
-            style={[styles.iconButton, isCompact && styles.iconButtonCompact, styles.hamburgerButton]}
+            style={[styles.iconButton, isCompact && styles.iconButtonCompact, workspaceActionsOnly && styles.workspaceActionsIconButton, styles.hamburgerButton]}
           >
             <View style={styles.hamburgerLines}>
               <View style={styles.hamburgerLine} />
@@ -170,15 +185,18 @@ export function TopNavigation({
 
       {!isCompact && !usesSalesPersonMenu ? (
         <View style={styles.actions}>
-          <ThemeToggle isDark={isDark} onToggle={toggleMode} />
-          <Pressable preserveLayout onPress={onNotificationsPress} style={styles.iconButton}>
-            <Text style={styles.icon}>🔔</Text>
+          <ThemeToggle isDark={isDark} onToggle={toggleMode} whiteDarkIcon={workspaceActionsOnly} />
+          <Pressable preserveLayout onPress={onNotificationsPress} style={[styles.iconButton, workspaceActionsOnly && styles.workspaceActionsIconButton, workspaceActionsOnly && isDark && styles.workspaceActionsIconButtonDark, workspaceActionsOnly && isCompact && { backgroundColor: 'transparent' }]}>
+            {workspaceActionsOnly ? <Icon source="bell-outline" size={19} color={isDark ? '#FFFFFF' : palette.primary} /> : <Text style={styles.icon}>🔔</Text>}
           </Pressable>
+          {workspaceActionsOnly && workspaceUserName && workspaceUserRole ? <WorkspaceUserDetails name={workspaceUserName} role={workspaceUserRole} isDark={isDark} /> : null}
           <Pressable preserveLayout
+            accessibilityRole="button"
+            accessibilityLabel="Open profile menu"
             onPress={() => setOpenMenu((current) => current === 'profile' ? null : 'profile')}
-            style={styles.iconButton}
+            style={[styles.iconButton, workspaceActionsOnly && styles.workspaceActionsIconButton, workspaceActionsOnly && isDark && styles.workspaceActionsIconButtonDark, workspaceActionsOnly && isCompact && { backgroundColor: 'transparent' }]}
           >
-            <Text style={styles.icon}>👤</Text>
+            {workspaceActionsOnly ? <Icon source="account-circle-outline" size={22} color={isDark || isCompact ? '#FFFFFF' : palette.primary} /> : <Text style={styles.icon}>👤</Text>}
           </Pressable>
         </View>
       ) : null}
@@ -186,7 +204,7 @@ export function TopNavigation({
       <Modal visible={openMenu !== null} transparent animationType="none" onRequestClose={closeMenu}>
         <View style={styles.modalBackdrop}>
           <Pressable preserveLayout accessibilityLabel="Close menu" onPress={closeMenu} style={StyleSheet.absoluteFill} />
-          <Surface preserveLayout nativeID="blueant-navigation-menu" style={[styles.dropdown, isCompact && styles.dropdownCompact]}>
+          <Surface preserveLayout nativeID="blueant-navigation-menu" style={[styles.dropdown, isCompact && styles.dropdownCompact, workspaceActionsOnly && isCompact && openMenu === 'navigation' && styles.dropdownLeft]}>
             {openMenu === 'navigation' ? (
               <>
                 {(salesPersonMenu ?? tabs).map((item) => {
@@ -195,7 +213,9 @@ export function TopNavigation({
                   const key = isSalesPersonMenu ? item.key : tab.key;
                   const label = isSalesPersonMenu ? item.label : tab.label;
                   const disabled = isSalesPersonMenu && Boolean((item as { disabled?: boolean }).disabled);
-                  const active = !isSalesPersonMenu && tab.key === activeTab;
+                  const active = isSalesPersonMenu
+                    ? Boolean((item as { active?: boolean }).active)
+                    : tab.key === activeTab;
                   return (
                     <Pressable preserveLayout
                       key={key}
@@ -273,7 +293,7 @@ export function TopNavigation({
   );
 }
 
-function ThemeToggle({ isDark, onToggle, compact = false }: { isDark: boolean; onToggle: () => void; compact?: boolean }) {
+function ThemeToggle({ isDark, onToggle, compact = false, whiteDarkIcon = false }: { isDark: boolean; onToggle: () => void; compact?: boolean; whiteDarkIcon?: boolean }) {
   const position = useRef(new Animated.Value(isDark ? 1 : 0)).current;
   useEffect(() => {
     Animated.timing(position, { toValue: isDark ? 1 : 0, duration: 180, useNativeDriver: Platform?.OS !== 'web' }).start();
@@ -288,10 +308,19 @@ function ThemeToggle({ isDark, onToggle, compact = false }: { isDark: boolean; o
       onPress={onToggle}
       style={[styles.themeToggle, compact && styles.themeToggleCompact, isDark && styles.themeToggleDark]}
     >
-      <Animated.View style={[styles.themeToggleThumb, { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, travelDistance] }) }] }]}>
-        <Icon source={isDark ? 'weather-night' : 'white-balance-sunny'} size={13} color={isDark ? '#000000' : '#D97706'} />
+      <Animated.View style={[styles.themeToggleThumb, isDark && whiteDarkIcon && styles.themeToggleThumbDark, { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, travelDistance] }) }] }]}>
+        <Icon source={isDark ? 'weather-night' : 'white-balance-sunny'} size={13} color={isDark ? whiteDarkIcon ? '#FFFFFF' : '#000000' : '#D97706'} />
       </Animated.View>
     </Pressable>
+  );
+}
+
+function WorkspaceUserDetails({ name, role, isDark }: { name: string; role: string; isDark: boolean }) {
+  return (
+    <View style={styles.workspaceUserDetails}>
+      <Text numberOfLines={1} style={[styles.workspaceUserName, isDark && styles.workspaceUserNameDark]}>{name}</Text>
+      <Text numberOfLines={1} style={[styles.workspaceUserRole, isDark && styles.workspaceUserRoleDark]}>{role}</Text>
+    </View>
   );
 }
 
@@ -318,6 +347,84 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 12,
     paddingVertical: 10,
+  },
+  workspaceActionsHeader: {
+    minHeight: 45,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 18,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    backgroundColor: '#FFFFFF',
+    borderBottomColor: '#E7ECF3',
+  },
+  workspaceActionsHeaderDark: {
+    backgroundColor: '#101A2D',
+  },
+  workspaceDate: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 12,
+    color: '#425574',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  workspaceDateDark: {
+    color: '#C4D0E5',
+  },
+  workspaceMobileBrand: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+    marginRight: 8,
+    justifyContent: 'center',
+  },
+  workspaceMobileLogo: {
+    width: 108,
+    maxWidth: '100%',
+    height: 28,
+  },
+  workspaceMobileDate: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    lineHeight: 12,
+    fontWeight: '600',
+  },
+  workspaceMobileHeader: { minHeight: 56, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: '#071A38', borderBottomColor: '#172E50', flexWrap: 'nowrap', columnGap: 8 },
+  workspaceMobileMenu: { width: 28, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  dropdownLeft: { left: 12, right: 'auto', width: 190, maxWidth: '90%' },
+  workspaceActionsIconButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+  },
+  workspaceActionsIconButtonDark: {
+    borderWidth: 1,
+    borderColor: '#355275',
+    backgroundColor: '#16263D',
+  },
+  workspaceUserDetails: {
+    maxWidth: 190,
+    minWidth: 74,
+    justifyContent: 'center',
+    gap: 1,
+  },
+  workspaceUserName: {
+    color: '#18243A',
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 16,
+  },
+  workspaceUserNameDark: {
+    color: '#FFFFFF',
+  },
+  workspaceUserRole: {
+    color: '#73809A',
+    fontSize: 7,
+    fontWeight: '700',
+    lineHeight: 8,
+  },
+  workspaceUserRoleDark: {
+    color: '#FFFFFF',
   },
   brandBlock: {
     minWidth: 160,
@@ -452,6 +559,9 @@ const styles = StyleSheet.create({
           shadowOpacity: 0.18,
           shadowRadius: 4,
           shadowOffset: { width: 0, height: 2 } })
+  },
+  themeToggleThumbDark: {
+    backgroundColor: '#0B1728',
   },
   dropdownLabelDisabled: {
     color: theme.colors.subtle,

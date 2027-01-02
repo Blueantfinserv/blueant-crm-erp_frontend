@@ -5,16 +5,16 @@ import { Picker } from '@react-native-picker/picker';
 
 type Option = { value: string; label: string };
 type Props = {
-  label: string; value: string; options: readonly Option[];
+  label: string; value: string; options: readonly Option[]; dark?: boolean; dense?: boolean; roomy?: boolean;
   onChange: (value: string) => void; disabled?: boolean; hidePlaceholderOption?: boolean; compact?: boolean;
 };
 
 export function VerificationDropdown(props: Props) {
   if (Platform.OS === 'web') return <WebVerificationDropdown {...props} />;
-  return <View style={{ flex: 1, minWidth: 0 }}><Picker accessibilityLabel={props.label} enabled={!props.disabled} selectedValue={props.value} onValueChange={(value) => props.onChange(String(value))} style={{ height: props.compact ? 34 : 40, minWidth: 0 }}>{props.options.map((option) => <Picker.Item key={option.value} value={option.value} label={option.label} />)}</Picker></View>;
+  return <View style={{ flex: 1, minWidth: 0, backgroundColor: props.dark ? '#10233D' : undefined }}><Picker accessibilityLabel={props.label} enabled={!props.disabled} selectedValue={props.value} onValueChange={(value) => props.onChange(String(value))} style={{ height: props.compact ? 34 : 40, minWidth: 0, color: props.dark ? '#FFFFFF' : undefined }}>{props.options.map((option) => <Picker.Item key={option.value} value={option.value} label={option.label} color={props.dark ? '#FFFFFF' : undefined} />)}</Picker></View>;
 }
 
-function WebVerificationDropdown({ label, value, options: allOptions, onChange, disabled, hidePlaceholderOption = false, compact = false }: Props) {
+function WebVerificationDropdown({ label, value, options: allOptions, onChange, disabled, hidePlaceholderOption = false, compact = false, dark = false, dense = false, roomy = false }: Props) {
   const options = hidePlaceholderOption ? allOptions.filter(option => option.value !== '') : allOptions;
   const placeholder = allOptions.find(option => option.value === '')?.label;
   const id = useId();
@@ -34,7 +34,7 @@ function WebVerificationDropdown({ label, value, options: allOptions, onChange, 
     const viewportHeight = window.innerHeight;
     const below = Math.max(0, viewportHeight - rect.bottom - 14);
     const above = Math.max(0, rect.top - 14);
-    const desired = Math.min(240, options.length * 38 + 8);
+    const desired = Math.min(240, options.length * (roomy ? 44 : 38) + 12);
     const useAbove = below < desired && above > below;
     const height = Math.min(desired, useAbove ? above : below);
     const width = Math.min(Math.max(rect.width, 160), window.innerWidth - 16);
@@ -76,7 +76,7 @@ function WebVerificationDropdown({ label, value, options: allOptions, onChange, 
   };
   return <>
     <style>{dropdownCss}</style>
-    <button ref={trigger} type="button" className={'ba-verification-select' + (compact ? ' is-compact' : '')} aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined} disabled={disabled}
+    <button ref={trigger} type="button" className={'ba-verification-select' + (compact ? ' is-compact' : '') + (dense ? ' is-dense' : '') + (dark ? ' is-dark' : '')} aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined} disabled={disabled}
       onClick={() => isOpen ? close() : open()}
       onKeyUp={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
       onKeyDown={(event) => {
@@ -89,7 +89,7 @@ function WebVerificationDropdown({ label, value, options: allOptions, onChange, 
     {position ? createPortal(
       <div className="ba-verification-select-layer" onMouseDown={() => close()}>
         <div ref={list} id={id} role="listbox" tabIndex={0} aria-label={label} aria-activedescendant={id + '-' + active}
-          className="ba-verification-select-menu" style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.height }}
+          className={'ba-verification-select-menu' + (dark ? ' is-dark' : '') + (roomy ? ' is-roomy' : '')} style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.height }}
           onMouseDown={(event) => event.stopPropagation()}
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(false); }}
           onKeyDown={(event) => {
@@ -122,6 +122,8 @@ const dropdownCss = `
 .ba-verification-select { box-sizing:border-box; width:100%; min-width:0; height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; border:1px solid #D5E1F1; border-radius:9px; background:#fff; color:#1E3353; font-family:inherit; font-size:12px; text-align:left; cursor:pointer; }
 .ba-verification-select > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ba-verification-select.is-compact { height:34px; font-size:11px; }
+.ba-verification-select.is-dense { height:30px; gap:4px; padding:0 6px; font-size:9px; }
+.ba-verification-select.is-dense svg { width:13px; height:13px; }
 .ba-verification-select svg { flex-shrink:0; color:#647793; }
 .ba-verification-select:hover { border-color:#9DB7E4; }
 .ba-verification-select:focus-visible { outline:2px solid #2563EB; outline-offset:1px; }
@@ -131,4 +133,13 @@ const dropdownCss = `
 .ba-verification-select-option { box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:38px; padding:9px 10px; border-radius:7px; font-size:12px; line-height:18px; cursor:pointer; overflow-wrap:anywhere; }
 .ba-verification-select-option.is-active { background:#EFF5FF; }
 .ba-verification-select-option.is-selected { color:#1D4ED8; background:#E5EFFF; font-weight:600; }
+.ba-verification-select-menu.is-roomy .ba-verification-select-option { min-height:44px; padding:12px 10px; }
+.ba-verification-select.is-dark { border-color:#355275; background:#10233D; color:#fff; }
+.ba-verification-select.is-dark svg { color:#fff; }
+.ba-verification-select.is-dark:disabled { background:#172438; color:#fff; }
+.ba-verification-select-menu.is-dark { border-color:#355275; background:#0D1B2E; color:#fff; scrollbar-color:#547296 #10233D; }
+.ba-verification-select-menu.is-dark .ba-verification-select-option { color:#fff; }
+.ba-verification-select-menu.is-dark .ba-verification-select-option.is-active { background:#1A2B41; }
+.ba-verification-select-menu.is-dark .ba-verification-select-option.is-selected { color:#fff; background:#1A3760; }
+.ba-verification-select-menu.is-dark .ba-verification-select-option svg { color:#fff; }
 `;

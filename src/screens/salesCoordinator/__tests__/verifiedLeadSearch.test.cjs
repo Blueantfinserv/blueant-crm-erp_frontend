@@ -7,6 +7,12 @@ const create=exported.createVerifiedLeadSearch;
 const flush=()=>new Promise(done=>setImmediate(done));
 const complete=(code,more={})=>({meetingCode:code,clientName:'Arpit',mobileNumber:'9999999999',employeeName:'Rajat',employeeCode:'RG1108',meetingDate:'2026-11-24',nextMeetingDate:null,meetingConducted:'CONDUCTED',aloneWith:'SELF',leadStatus:'WORK_IN_PROGRESS',verifiedBy:'PC1',verifiedAt:'2026-11-25T10:00:00',verificationStatus:'VERIFIED',...more});
 
+test('verified lead cards retain supplied lead status without inventing missing status', () => {
+ assert.equal(exported.normalizeVerifiedLeadRecord({verification:{leadStatus:'WORK_IN_PROGRESS'}}).leadStatus,'WORK_IN_PROGRESS');
+ assert.equal(exported.normalizeVerifiedLeadRecord({leadStatus:'CONVERTED_CLIENT',verification:{leadStatus:'WORK_IN_PROGRESS'}}).leadStatus,'CONVERTED_CLIENT');
+ assert.equal(exported.normalizeVerifiedLeadRecord({verification:{verificationStatus:'VERIFIED'}}).leadStatus,undefined);
+});
+
 test('PC verification Joined answer overrides the original lead meeting value', () => {
  const record=exported.normalizeVerifiedLeadRecord(complete('M1',{
   aloneWith:'SELF',

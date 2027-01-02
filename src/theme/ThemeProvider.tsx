@@ -46,6 +46,9 @@ const persistPreference = async (mode: AppThemeMode) => {
   await SecureStore.setItemAsync(THEME_PREFERENCE_KEY, mode);
 };
 
+// Full navy dialog surfaces apply only to the dark app theme.
+const pcPopupSurface = 'html[data-blueant-theme="dark"] #blueant-pc-workflow-modal';
+
 function WebDarkModeStyles({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -82,6 +85,19 @@ function WebDarkModeStyles({ enabled }: { enabled: boolean }) {
          the root transformation so its supplied cyan/pink artwork is exact. */
       html[data-blueant-theme="dark"] #blueant-app-logo {
         filter: brightness(1.020408) saturate(1.219512) hue-rotate(180deg) invert(1) !important;
+      }
+      /* The PC coordinator workspace has its own dark palette and must not be
+         recolored by the legacy whole-app inversion. */
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) {
+        filter: none;
+        background: #070F1D;
+      }
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) img {
+        filter: none;
+      }
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) #blueant-pc-root *,
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) #blueant-pc-root {
+        color: #FFFFFF !important;
       }
       /* Keep the splash palette intentional rather than washing it out through
          the app-wide adaptation. */
@@ -155,6 +171,219 @@ function WebDarkModeStyles({ enabled }: { enabled: boolean }) {
         background-color: ${legacyThemeValues.web.selectBackground};
         color: ${legacyThemeValues.web.selectText};
       }
+      /* PC meeting dialogs use the explicit BLUEant dark palette rather than
+         the legacy inversion used by older workflow dialogs. */
+      ${pcPopupSurface} {
+        filter: none !important;
+        isolation: isolate;
+        background-color: #0B1728 !important;
+        border-color: #29415F !important;
+        border-radius: 24px !important;
+        box-shadow: 0 28px 86px rgba(0, 0, 0, .66), 0 0 0 1px rgba(125, 165, 230, .16), 0 0 48px rgba(37, 99, 235, .12) !important;
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} * {
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} div:not([role="button"]):not([role="checkbox"]):not([role="radio"]):not([role="switch"]) {
+        background-color: #10233D !important;
+        border-color: #29415F !important;
+      }
+      ${pcPopupSurface} #blueant-pc-pending-sidebar {
+        background-color: #F3F6FC !important;
+        border-color: #D7E5FC !important;
+      }
+      ${pcPopupSurface} #blueant-pc-pending-sidebar *,
+      ${pcPopupSurface} #blueant-pc-pending-sidebar *::before,
+      ${pcPopupSurface} #blueant-pc-pending-sidebar *::after {
+        color: #172B50 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-pending-sidebar div:not([role="button"]):not([role="link"]) {
+        background-color: transparent !important;
+        border-color: rgba(180,198,229,.72) !important;
+      }
+      ${pcPopupSurface} #blueant-pc-pending-sidebar #blueant-pc-sidebar-info-card,
+      ${pcPopupSurface} #blueant-pc-pending-sidebar #blueant-pc-sidebar-location-card {
+        background-color: #FFFFFF !important;
+        border-color: rgba(180,198,229,.72) !important;
+      }
+      ${pcPopupSurface} #blueant-pc-pending-sidebar [role="link"] {
+        background-color: #F8FAFF !important;
+        border-color: #C8DFFA !important;
+      }
+      ${pcPopupSurface} #blueant-pc-popup-header {
+        background-color: #0B1E44 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-popup-heading-copy,
+      ${pcPopupSurface} #blueant-pc-popup-heading-copy *,
+      ${pcPopupSurface} #blueant-pc-popup-close *,
+      ${pcPopupSurface} :is(#blueant-pc-mobile-verification, #blueant-pc-lead-history-body) [aria-label^="Toggle details:"] * {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-popup-close {
+        background-color: rgba(255,255,255,.12) !important;
+      }
+      ${pcPopupSurface} [aria-label^="Toggle details:"] {
+        background-color: #162E4F !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label^="History badge:"] {
+        background-color: #493617 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="History badge: Verified"] {
+        background-color: #1A3A61 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="History badge: Conducted"] {
+        background-color: #123D30 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="History badge: Not Conducted"],
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="History badge: Not Verified"] {
+        background-color: #45212A !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label^="History tag:"] {
+        background-color: #1B3155 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label^="History tag:"] *,
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="Meeting remarks"] * {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="Meeting remarks"] {
+        background-color: #1C2D45 !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="Open lead live location in Google Maps"] {
+        background-color: #0F766E !important;
+      }
+      ${pcPopupSurface} #blueant-pc-lead-history-body [aria-label="Open lead live location in Google Maps"] * {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-meeting-heading-copy,
+      ${pcPopupSurface} #blueant-pc-meeting-heading-copy * {
+        background-color: transparent !important;
+        border-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-response-header {
+        background-color: #0B1E44 !important;
+        border-bottom-color: rgba(125, 165, 230, .3) !important;
+      }
+      ${pcPopupSurface} #blueant-pc-response-heading,
+      ${pcPopupSurface} #blueant-pc-response-heading *,
+      ${pcPopupSurface} #blueant-pc-response-body,
+      ${pcPopupSurface} #blueant-pc-response-body div:not([role="button"]) {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-response-body div[style*="border-radius"] {
+        background-color: rgba(16, 35, 61, .72) !important;
+        border-color: rgba(148, 183, 231, .25) !important;
+      }
+      ${pcPopupSurface} #blueant-pc-sidebar-info-card,
+      ${pcPopupSurface} #blueant-pc-sidebar-location-card {
+        background-color: transparent !important;
+        border-color: rgba(148, 183, 231, .28) !important;
+      }
+      ${pcPopupSurface} #blueant-pc-sidebar-cards,
+      ${pcPopupSurface} #blueant-pc-sidebar-cards *:not([role="button"]):not([role="link"]) {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-sidebar-info-card *:not([role="button"]):not([role="link"]),
+      ${pcPopupSurface} #blueant-pc-sidebar-location-card *:not([role="button"]):not([role="link"]) {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} [aria-label="Hold verification"] {
+        background-color: #493617 !important;
+        border-color: #A1752E !important;
+      }
+      ${pcPopupSurface} [aria-label="Not Verify"] {
+        background-color: #45212A !important;
+        border-color: #7E3344 !important;
+      }
+      ${pcPopupSurface} [aria-label="Verify"],
+      ${pcPopupSurface} [aria-label="Verify Visit"],
+      ${pcPopupSurface} [aria-label="Verify Meeting"] {
+        background-color: #2563EB !important;
+        border: 1px solid #74A7FF !important;
+      }
+      ${pcPopupSurface} [aria-label="Hold verification"],
+      ${pcPopupSurface} [aria-label="Not Verify"],
+      ${pcPopupSurface} [aria-label="Verify"],
+      ${pcPopupSurface} [aria-label="Verify Visit"],
+      ${pcPopupSurface} [aria-label="Verify Meeting"],
+      ${pcPopupSurface} [aria-label="Hold verification"] *,
+      ${pcPopupSurface} [aria-label="Not Verify"] *,
+      ${pcPopupSurface} [aria-label="Verify"] *,
+      ${pcPopupSurface} [aria-label="Verify Visit"] *,
+      ${pcPopupSurface} [aria-label="Verify Meeting"] * {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+      }
+      ${pcPopupSurface} [aria-label="Hold verification"] span,
+      ${pcPopupSurface} [aria-label="Not Verify"] span,
+      ${pcPopupSurface} [aria-label="Verify"] span,
+      ${pcPopupSurface} [aria-label="Verify Visit"] span,
+      ${pcPopupSurface} [aria-label="Verify Meeting"] span {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} [aria-label="Hold verification"] div,
+      ${pcPopupSurface} [aria-label="Not Verify"] div,
+      ${pcPopupSurface} [aria-label="Verify"] div,
+      ${pcPopupSurface} [aria-label="Verify Visit"] div,
+      ${pcPopupSurface} [aria-label="Verify Meeting"] div {
+        background-color: transparent !important;
+        border-color: transparent !important;
+      }
+      ${pcPopupSurface} [aria-label="Hold verification"] *::selection,
+      ${pcPopupSurface} [aria-label="Not Verify"] *::selection,
+      ${pcPopupSurface} [aria-label="Verify"] *::selection,
+      ${pcPopupSurface} [aria-label="Verify Visit"] *::selection,
+      ${pcPopupSurface} [aria-label="Verify Meeting"] *::selection {
+        background-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-hold-label {
+        background-color: #493617 !important;
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} #blueant-pc-reject-label {
+        background-color: #45212A !important;
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} #blueant-pc-verify-label {
+        background-color: #2563EB !important;
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} #blueant-pc-verify-action-content,
+      ${pcPopupSurface} #blueant-pc-verify-action-content *:not(#blueant-pc-verify-label) {
+        background-color: transparent !important;
+        border-color: transparent !important;
+      }
+      ${pcPopupSurface} #blueant-pc-hold-label,
+      ${pcPopupSurface} #blueant-pc-reject-label,
+      ${pcPopupSurface} #blueant-pc-verify-label {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+      }
+      ${pcPopupSurface} input,
+      ${pcPopupSurface} textarea,
+      ${pcPopupSurface} select {
+        filter: none !important;
+        background-color: #10233D !important;
+        border-color: #355275 !important;
+        color: #FFFFFF !important;
+      }
+      ${pcPopupSurface} input::placeholder,
+      ${pcPopupSurface} textarea::placeholder {
+        color: #FFFFFF !important;
+        opacity: .8;
+      }
+      ${pcPopupSurface} select option {
+        background-color: #10233D;
+        color: #FFFFFF;
+      }
+      html[data-blueant-theme="dark"] #blueant-pc-calendar-modal {
+        background-color: #0D1B2E !important;
+        border-color: #355275 !important;
+        color: #FFFFFF !important;
+      }
+      html[data-blueant-theme="dark"] #blueant-pc-calendar-modal * {
+        color: #FFFFFF !important;
+      }
       html[data-blueant-theme="dark"] #blueant-sales-meeting-form select {
         filter: invert(1) hue-rotate(180deg) saturate(1.22) brightness(1.02);
         background-color: ${legacyThemeValues.web.selectBackground} !important;
@@ -176,6 +405,20 @@ function WebDarkModeStyles({ enabled }: { enabled: boolean }) {
       html[data-blueant-theme="dark"] #root select option {
         background-color: ${legacyThemeValues.web.rootSelectBackground};
         color: ${darkPalette.bodyText};
+      }
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) select {
+        filter: none !important;
+        background-color: #10233D !important;
+        border-color: #355275 !important;
+        color: #FFFFFF !important;
+      }
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) select option {
+        background-color: #10233D;
+        color: #FFFFFF;
+      }
+      html[data-blueant-theme="dark"] #root:has(#blueant-pc-root) input::placeholder {
+        color: #FFFFFF !important;
+        opacity: 1;
       }
       html[data-blueant-theme="dark"] #root *, html[data-blueant-theme="dark"] #blueant-workflow-modal * {
         scrollbar-color: ${legacyThemeValues.web.scrollbarThumb} ${legacyThemeValues.web.scrollbarTrack};

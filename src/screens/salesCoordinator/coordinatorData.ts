@@ -55,6 +55,7 @@ export const clientMeetingAsCoordinatorRecord = (meeting: Awaited<ReturnType<typ
   meetingTitle: 'Client Meeting',
   meetingStatus: meeting.meetingStatus as MeetingResponse['meetingStatus'],
   meetingConducted: meeting.meetingConducted,
+  leadStatus: meeting.leadStatus,
   meetingDate: meeting.meetingDate,
   meetingTime: typeof meeting.meetingTime === 'object' ? meeting.meetingTime : clientMeetingTime(meeting.meetingTime),
   meetingLocation: (meeting as ClientMeetingResponse & { meetingLocation?: string }).meetingLocation,

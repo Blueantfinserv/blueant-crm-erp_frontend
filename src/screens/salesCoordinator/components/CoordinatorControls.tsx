@@ -2,19 +2,20 @@ import { palette, fontTokens } from '../../../theme/designTokens';
 import { VerificationActionButton } from './VerificationActionButton';
 import { VerificationDropdown } from '../../../components/VerificationDropdown';
 import { useEffect,useRef,useState,type MutableRefObject } from 'react';
-import { ActivityIndicator, Animated, Easing, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from 'react-native-paper';
 import { popupStyles,styles } from '../../salesCoordinatorStyles';
 import { PAGE_SIZE } from '../coordinatorConstants';
 import type { Tab } from '../coordinatorTypes';
+import { useAppTheme } from '../../../theme/ThemeProvider';
 
-export function SubmitButton({ submitting, onPress, label, blue = false, compact = false }: { submitting: boolean; onPress: () => void; label: string; blue?: boolean; compact?: boolean }) {
-  return <VerificationActionButton kind="verify" label={label} disabled={submitting} onPress={onPress} style={[styles.submit, blue && popupStyles.submit, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }, submitting && styles.disabled]}>{submitting ? <ActivityIndicator color="#fff" /> : <Icon source="check-decagram-outline" size={20} color="#fff" />}<Text numberOfLines={1} style={[styles.submitText, compact && { fontSize: fontTokens.body }]}>{submitting ? 'Verifying...' : label}</Text></VerificationActionButton>;
+export function SubmitButton({ submitting, onPress, label, blue = false, compact = false, dark = false }: { submitting: boolean; onPress: () => void; label: string; blue?: boolean; compact?: boolean; dark?: boolean }) {
+  return <VerificationActionButton kind="verify" label={label} disabled={submitting} onPress={onPress} style={[styles.submit, blue && popupStyles.submit, dark && popupStyles.submitDark, compact && { minWidth: 0, minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 4 }, submitting && styles.disabled]}>{submitting && !compact ? <ActivityIndicator color="#fff" /> : !compact ? <Icon source="check-decagram-outline" size={20} color="#fff" /> : null}<Text nativeID="blueant-pc-verify-label" numberOfLines={1} style={[styles.submitText, compact && { fontSize: 11, lineHeight: 14, flexShrink: 1, minWidth: 0 }, dark && { backgroundColor: '#2563EB' }]}>{submitting ? 'Verifying...' : label}</Text></VerificationActionButton>;
 }
 
-export function AutoRefreshBadge({ tab, refreshing, submitting, nextRefreshAt, nextVerifiedRefreshAt, nextTaskRefreshAt, nextAssignedLeadsRefreshAt, compact = false, countOnly = false }: { countOnly?: boolean; compact?: boolean; tab: Tab; refreshing: boolean; submitting: boolean; nextRefreshAt: MutableRefObject<number>; nextVerifiedRefreshAt: MutableRefObject<number>; nextTaskRefreshAt: MutableRefObject<number>; nextAssignedLeadsRefreshAt: MutableRefObject<number> }) {
+export function AutoRefreshBadge({ tab, refreshing, submitting, nextRefreshAt, nextVerifiedRefreshAt, nextTaskRefreshAt, nextAssignedLeadsRefreshAt, compact = false, countOnly = false, glass = false }: { glass?: boolean; countOnly?: boolean; compact?: boolean; tab: Tab; refreshing: boolean; submitting: boolean; nextRefreshAt: MutableRefObject<number>; nextVerifiedRefreshAt: MutableRefObject<number>; nextTaskRefreshAt: MutableRefObject<number>; nextAssignedLeadsRefreshAt: MutableRefObject<number> }) {
   const [seconds, setSeconds] = useState<number | null>(null);
   useEffect(() => {
     const update = () => {
@@ -27,10 +28,12 @@ export function AutoRefreshBadge({ tab, refreshing, submitting, nextRefreshAt, n
   }, [nextAssignedLeadsRefreshAt, nextRefreshAt, nextTaskRefreshAt, nextVerifiedRefreshAt, tab]);
   const label = seconds === null ? 'Ready' : seconds >= 3600 ? `${Math.ceil(seconds / 3600)}h` : seconds >= 60 ? `${Math.ceil(seconds / 60)}m` : `${seconds}s`;
   if (countOnly) return <View accessibilityLabel={`Auto refresh countdown: ${label}`} style={[styles.countdownBadge, { minWidth: 34, height: 30 }]}>{refreshing ? <ActivityIndicator size="small" color={palette.white} /> : <Text style={styles.countdownText}>{seconds === null ? '-' : label}</Text>}</View>;
-  return <View style={[styles.autoRefreshBadge, compact && { paddingLeft: 8, gap: 5 }]}><View style={styles.autoRefreshDot} /><Text style={[styles.autoRefreshLabel, compact && { fontSize: fontTokens.small }]}>{refreshing ? 'Syncing' : submitting ? 'Paused' : tab === 'assign' ? 'Ready' : 'Auto-refresh'}</Text><View style={styles.countdownBadge}>{refreshing ? <ActivityIndicator size="small" color={palette.white} /> : <Text style={styles.countdownText}>{label}</Text>}</View></View>;
+  return <View style={[styles.autoRefreshBadge, compact && { paddingLeft: 8, gap: 5 }, glass && styles.pcAutoRefreshGlass]}><View style={styles.autoRefreshDot} /><Text style={[styles.autoRefreshLabel, compact && { fontSize: fontTokens.small }, glass && styles.pcAutoRefreshLabel]}>{refreshing ? 'Syncing' : submitting ? 'Paused' : tab === 'assign' ? 'Ready' : 'Auto-refresh'}</Text><View style={[styles.countdownBadge, glass && styles.pcCountdownGlass]}>{refreshing ? <ActivityIndicator size="small" color={palette.white} /> : <Text style={[styles.countdownText, glass && styles.pcCountdownText]}>{label}</Text>}</View></View>;
 }
 
 export function Pagination({ page, total, onPageChange, pageSize = PAGE_SIZE, compact = false }: { page: number; total: number; onPageChange: (page: number) => void; pageSize?: number; compact?: boolean }) {
+  const { isDark } = useAppTheme();
+  const [pagePickerOpen, setPagePickerOpen] = useState(false);
   const totalPages = Math.ceil(total / pageSize);
   if (totalPages <= 1) return null;
   const safePage = Math.min(page, totalPages - 1);
@@ -38,11 +41,20 @@ export function Pagination({ page, total, onPageChange, pageSize = PAGE_SIZE, co
   const end = Math.min(total, (safePage + 1) * pageSize);
   const previousDisabled = safePage === 0;
   const nextDisabled = safePage === totalPages - 1;
-  return <View style={[styles.pagination, compact && styles.paginationCompact]}>
+  if (compact) return <View style={[styles.mobilePagination, isDark && styles.mobilePaginationDark]}>
+    <Text style={[styles.mobilePaginationRange, isDark && styles.pcDarkText]}>Showing <Text style={styles.mobilePaginationAccent}>{start}{'\u2013'}{end}</Text> of {total}</Text>
+    <View style={styles.mobilePaginationActions}>
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Go to previous page" disabled={previousDisabled} onPress={() => onPageChange(safePage - 1)} style={[styles.mobilePageArrow, isDark && styles.mobilePageControlDark, previousDisabled && { opacity: 0.4 }]}><Icon source="chevron-left" size={23} color={isDark ? '#D5E4FF' : '#1455F5'} /></Pressable>
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel={`Page ${safePage + 1} of ${totalPages}. Choose page`} onPress={() => setPagePickerOpen(true)} style={[styles.mobilePageSelect, isDark && styles.mobilePageControlDark]}><Text style={[styles.mobilePageSelectText, isDark && styles.pcDarkText]}>{safePage + 1} of {totalPages}</Text><Icon source="chevron-down" size={16} color={isDark ? '#D5E4FF' : '#233958'} /></Pressable>
+      <Pressable preserveLayout accessibilityRole="button" accessibilityLabel="Go to next page" disabled={nextDisabled} onPress={() => onPageChange(safePage + 1)} style={[styles.mobilePageArrow, isDark && styles.mobilePageControlDark, nextDisabled && { opacity: 0.4 }]}><Icon source="chevron-right" size={23} color={isDark ? '#D5E4FF' : '#1455F5'} /></Pressable>
+    </View>
+    <Modal transparent visible={pagePickerOpen} animationType="fade" onRequestClose={() => setPagePickerOpen(false)}><View style={styles.backdrop}><View style={[styles.mobilePagePicker, isDark && styles.pcDarkSurface]}><View style={styles.mobilePagePickerHeading}><Text style={[styles.sectionTitle, isDark && styles.pcDarkText]}>Choose page</Text><Pressable preserveLayout accessibilityLabel="Close page picker" onPress={() => setPagePickerOpen(false)} style={[styles.mobilePageArrow, isDark && styles.mobilePageControlDark]}><Icon source="close" size={20} color={isDark ? '#D5E4FF' : '#1455F5'} /></Pressable></View><ScrollView>{Array.from({length: totalPages}, (_, index) => <Pressable preserveLayout key={index} accessibilityRole="button" accessibilityState={{ selected: index === safePage }} onPress={() => {onPageChange(index); setPagePickerOpen(false);}} style={styles.mobilePageOption}><Text style={[styles.mobilePaginationRange, isDark && styles.pcDarkText]}>Page {index + 1}</Text>{index === safePage ? <Icon source="check" size={20} color={isDark ? '#D5E4FF' : '#1455F5'} /> : null}</Pressable>)}</ScrollView></View></View></Modal>
+  </View>;
+  return <View style={[styles.pagination, isDark && styles.paginationDark, compact && styles.paginationCompact]}>
     {!compact ? <View style={styles.paginationRange}>
-      <Text style={styles.paginationRangeLabel}>Showing</Text>
-      <Text style={styles.paginationRangeValue}>{start}–{end}</Text>
-      <Text style={styles.paginationRangeLabel}>of {total}</Text>
+      <Text style={[styles.paginationRangeLabel, isDark && styles.pcDarkText]}>Showing</Text>
+      <Text style={[styles.paginationRangeValue, isDark && styles.pcDarkText]}>{start}–{end}</Text>
+      <Text style={[styles.paginationRangeLabel, isDark && styles.pcDarkText]}>of {total}</Text>
     </View> : null}
     <View style={[styles.paginationControls, compact && styles.paginationControlsCompact]}>
       <Pressable preserveLayout
@@ -50,23 +62,23 @@ export function Pagination({ page, total, onPageChange, pageSize = PAGE_SIZE, co
         accessibilityLabel="Go to previous page"
         disabled={previousDisabled}
         onPress={() => onPageChange(safePage - 1)}
-        style={({ pressed }) => [styles.paginationButton, compact && styles.paginationButtonCompact, previousDisabled && styles.paginationButtonDisabled, pressed && !previousDisabled && styles.paginationButtonPressed]}
+        style={({ pressed }) => [styles.paginationButton, isDark && styles.paginationButtonDark, compact && styles.paginationButtonCompact, previousDisabled && styles.paginationButtonDisabled, previousDisabled && isDark && styles.paginationButtonDisabledDark, pressed && !previousDisabled && styles.paginationButtonPressed]}
       >
-        <Icon source="chevron-left" size={compact ? 16 : 17} color={previousDisabled ? '#AAB6CA' : '#3156C8'} />
-        <Text style={[styles.paginationButtonText, previousDisabled && styles.paginationButtonTextDisabled]}>Previous</Text>
+        <Icon source="chevron-left" size={compact ? 16 : 17} color={isDark ? palette.white : previousDisabled ? '#AAB6CA' : '#3156C8'} />
+        <Text style={[styles.paginationButtonText, previousDisabled && styles.paginationButtonTextDisabled, isDark && styles.pcDarkText]}>Previous</Text>
       </Pressable>
-      <View style={[styles.paginationPage, compact && styles.paginationPageCompact]}>
-        {compact ? <Text style={styles.paginationPageText}>{start}–{end}</Text> : <Text style={styles.paginationPageText}>Page <Text style={styles.paginationPageNumber}>{safePage + 1}</Text> of {totalPages}</Text>}
+      <View style={[styles.paginationPage, isDark && styles.paginationPageDark, compact && styles.paginationPageCompact]}>
+        {compact ? <Text style={[styles.paginationPageText, isDark && styles.pcDarkText]}>{start}–{end}</Text> : <Text style={[styles.paginationPageText, isDark && styles.pcDarkText]}>Page <Text style={[styles.paginationPageNumber, isDark && styles.pcDarkText]}>{safePage + 1}</Text> of {totalPages}</Text>}
       </View>
       <Pressable preserveLayout
         accessibilityRole="button"
         accessibilityLabel="Go to next page"
         disabled={nextDisabled}
         onPress={() => onPageChange(safePage + 1)}
-        style={({ pressed }) => [styles.paginationButton, styles.paginationButtonNext, compact && styles.paginationButtonCompact, nextDisabled && styles.paginationButtonDisabled, pressed && !nextDisabled && styles.paginationButtonPressed]}
+        style={({ pressed }) => [styles.paginationButton, styles.paginationButtonNext, isDark && styles.paginationButtonDark, isDark && styles.paginationButtonNextDark, compact && styles.paginationButtonCompact, nextDisabled && styles.paginationButtonDisabled, nextDisabled && isDark && styles.paginationButtonDisabledDark, pressed && !nextDisabled && styles.paginationButtonPressed]}
       >
-        <Text style={[styles.paginationButtonText, nextDisabled && styles.paginationButtonTextDisabled]}>Next</Text>
-        <Icon source="chevron-right" size={compact ? 16 : 17} color={nextDisabled ? '#AAB6CA' : '#3156C8'} />
+        <Text style={[styles.paginationButtonText, nextDisabled && styles.paginationButtonTextDisabled, isDark && styles.pcDarkText]}>Next</Text>
+        <Icon source="chevron-right" size={compact ? 16 : 17} color={isDark ? palette.white : nextDisabled ? '#AAB6CA' : '#3156C8'} />
       </Pressable>
     </View>
   </View>;
@@ -81,17 +93,43 @@ export function Metric({ icon, value, label, tone }: { icon: string; value: numb
 
 export function TaskToolbar({ search, onSearch, status, onStatus }: { search: string; onSearch: (value: string) => void; status: 'ALL' | 'TODAY' | 'PENDING'; onStatus: (value: 'ALL' | 'TODAY' | 'PENDING') => void }) {
   const compact = useWindowDimensions().width < 760;
-  if (compact) return <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-    <SearchField value={search} onChangeText={onSearch} placeholder="Search name or number" placeholderTextColor={palette.subtle} accessibilityLabel="Search sales person tasks" inputStyle={[styles.filterInput, { flex: 1, minWidth: 0, width: undefined, height: 40, fontSize: fontTokens.bodySmall }]} />
-    <View style={{ width: 110, flexShrink: 0 }}><VerificationDropdown label="Filter tasks" value={status} onChange={(value) => { if (value === 'ALL' || value === 'TODAY' || value === 'PENDING') onStatus(value); }} options={[{ label: 'All tasks', value: 'ALL' }, { label: 'Today', value: 'TODAY' }, { label: 'Pending', value: 'PENDING' }]} /></View>
+  const { isDark } = useAppTheme();
+  return <View style={[styles.verifiedSearchControls, compact && styles.verifiedSearchControlsCompact]}>
+    <SearchField
+      value={search}
+      onChangeText={onSearch}
+      returnKeyType="search"
+      autoCapitalize="none"
+      autoCorrect={false}
+      placeholder="Search lead name or number"
+      placeholderTextColor="#CBD9FF"
+      accessibilityLabel="Search sales person tasks"
+      inputStyle={[styles.headerSearch, styles.pcPageSearch, compact && styles.headerSearchCompact, compact && { flex: 1, width: undefined, minWidth: 0, height: 40, fontSize: fontTokens.bodySmall }]}
+    />
+    <View style={{ width: compact ? 136 : 158, flexShrink: 0 }}>
+      <VerificationDropdown
+        dark={isDark}
+        roomy
+        label="Filter sales person tasks"
+        value={status}
+        onChange={(value) => {
+          if (value === 'ALL' || value === 'TODAY' || value === 'PENDING') onStatus(value);
+        }}
+        options={[
+          { label: 'All tasks', value: 'ALL' },
+          { label: 'Today tasks', value: 'TODAY' },
+          { label: 'Pending tasks', value: 'PENDING' },
+        ]}
+      />
+    </View>
   </View>;
-  return <View style={[styles.taskToolbar, styles.taskToolbarHeader, compact && { width: '100%', alignItems: 'stretch', flexDirection: 'column', gap: 8 }]}><SearchField value={search} onChangeText={onSearch} placeholder="Search lead name or number" placeholderTextColor={palette.subtle} inputStyle={[styles.filterInput, compact && { width: '100%', minHeight: 40, fontSize: fontTokens.body }]} /><View style={[styles.chips, compact && { width: '100%' }]}>{(['ALL', 'TODAY', 'PENDING'] as const).map((value) => <Pressable preserveLayout key={value} onPress={() => onStatus(value)} style={[styles.chip, compact && { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center' }, status === value && styles.chipActive]}><Text style={[styles.chipText, status === value && styles.chipTextActive]}>{value === 'ALL' ? 'ALL TASKS' : `${value} TASKS`}</Text></Pressable>)}</View></View>;
 }
 
 export function State({ message, loading = false, progress = 0, percentageStep = 1, onProgressComplete, simple = false }: { simple?: boolean; message: string; loading?: boolean; progress?: number; percentageStep?: number; onProgressComplete?: () => void }) {
-  return <View style={styles.state}>
-    {loading ? simple ? <ActivityIndicator accessibilityLabel="Loading meetings" size="large" color="#3156C8" /> : <><LoadingProgressBar progress={progress} percentageStep={percentageStep} onComplete={onProgressComplete} /></> : <Icon source="clipboard-text-outline" size={34} color={palette.subtle} />}
-    {message ? <Text style={styles.stateText}>{message}</Text> : null}
+  const { isDark } = useAppTheme();
+  return <View style={[styles.state, isDark && styles.stateDark]}>
+    {loading ? simple ? <ActivityIndicator accessibilityLabel="Loading meetings" size="large" color={isDark ? palette.white : '#3156C8'} /> : <><LoadingProgressBar progress={progress} percentageStep={percentageStep} onComplete={onProgressComplete} /></> : <Icon source="clipboard-text-outline" size={34} color={isDark ? palette.white : palette.subtle} />}
+    {message ? <Text style={[styles.stateText, isDark && styles.pcDarkText]}>{message}</Text> : null}
   </View>;
 }
 

@@ -5,6 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
+test('verified client cards preserve supplied lead status while sparse statuses remain unknown', async () => {
+ const data=createLoader({'/clientMeeting':{clientMeetingApi:{}},'/meeting':{meetingApi:{}},'/lead':{leadApi:{}},'/leadSearch':{leadSearchApi:{}}})('coordinatorData');
+ const rows=await data.loadVerifiedClientSearchRecords([
+  {meetingCode:'C1',leadStatus:'WORK_IN_PROGRESS',verificationStatus:'VERIFIED'},
+  {meetingCode:'C2',verificationStatus:'VERIFIED'},
+ ]);
+ assert.equal(rows[0].leadStatus,'WORK_IN_PROGRESS');
+ assert.equal(rows[1].leadStatus,undefined);
+});
+
 test('Verified Details fetches only the selected meeting and shows detail nextPlanDate without changing list or PC answers', async () => {
   const data = createLoader({ '/clientMeeting': { clientMeetingApi: {} }, '/leadSearch': { leadSearchApi: {} }, '/lead': { leadApi: {} } })('coordinatorData');
   const selected = { isClientMeeting: true, meetingCode: 'BA-CLM-2026-000164', clientCode: 'BA-CL-2026-004220', clientId: 4295,

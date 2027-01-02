@@ -495,6 +495,7 @@ function AppShell() {
       bare?: boolean;
       headerOnly?: boolean;
       contentPaddingHorizontal?: number;
+      contentPaddingVertical?: number;
       onModulePress?: (module: ModuleItem) => void;
     } = {}) => (
       <ErpShell
@@ -515,6 +516,7 @@ function AppShell() {
             : {})}
         contentScrollable={options.scrollable}
         contentPaddingHorizontal={options.contentPaddingHorizontal}
+        contentPaddingVertical={options.contentPaddingVertical}
         onLogout={handleLogout}
         modules={options.headerOnly ? [] : moduleItems}
         activeModule={activeModule}
@@ -652,7 +654,7 @@ function AppShell() {
         }
         return renderShell(
           experience === 'SALES_COORDINATOR' ? (
-            <SalesCoordinatorScreen permissions={auth.user?.permissions} activeTab={coordinatorTab} onTabChange={setCoordinatorTab} />
+            <SalesCoordinatorScreen permissions={auth.user?.permissions} activeTab={coordinatorTab} onTabChange={setCoordinatorTab} currentDate={currentDate} user={auth.user} onLogout={handleLogout} />
           ) : experience === 'CRM_ONBOARDING' ? (
             <CrmOnboardingScreen activeTab={crmTab} onTabChange={setCrmTab} />
           ) : activeModule === 'sales' ? (
@@ -689,7 +691,9 @@ function AppShell() {
           ) : (
             <ComingSoon title={comingSoonModule} />
           ),
-          { salesMenu: true, scrollable: experience !== 'SALES_COORDINATOR' && experience !== 'CRM_ONBOARDING' }
+          experience === 'SALES_COORDINATOR'
+            ? { bare: true, headerOnly: true, scrollable: false, contentPaddingHorizontal: 0, contentPaddingVertical: 0 }
+            : { salesMenu: true, scrollable: experience !== 'CRM_ONBOARDING' }
         );
       case 'dashboard-list': {
         const selectedList = selectedDashboardListId === 'client-contact-cycle-list'

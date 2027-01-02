@@ -5,7 +5,7 @@ import { Modal, Text, View } from 'react-native';
 import { Button as Pressable } from '../../../components/ui/Button';
 import { Input as TextInput } from '../../../components/ui/Input';
 
-export function NotVerifyButton({ onReject, disabled, compact = false }: { onReject?: (reason: string) => Promise<void>; disabled: boolean; compact?: boolean }) {
+export function NotVerifyButton({ onReject, disabled, compact = false, dark = false }: { onReject?: (reason: string) => Promise<void>; disabled: boolean; compact?: boolean; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -20,9 +20,9 @@ export function NotVerifyButton({ onReject, disabled, compact = false }: { onRej
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to reject verification. Please retry.'); }
     finally { setBusy(false); }
   };
-  const button = { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: '#FDA4AF', backgroundColor: palette.dangerSoft };
+  const button = { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: dark ? '#7E3344' : '#FDA4AF', backgroundColor: dark ? '#45212A' : palette.dangerSoft };
   return <>
-    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }, compact && { minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 8 }]}><Text numberOfLines={1} style={{ color: palette.dangerStrong, fontWeight: '700', fontSize: compact ? 13 : undefined }}>Not Verify</Text></VerificationActionButton>
+    <VerificationActionButton kind="reject" label="Not Verify" disabled={disabled} onPress={() => setOpen(true)} style={[button, { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', opacity: disabled ? 0.5 : 1 }, compact && { minWidth: 0, minHeight: 40, height: 40, paddingVertical: 6, paddingHorizontal: 4 }]}><Text nativeID="blueant-pc-reject-label" numberOfLines={1} style={{ color: dark ? palette.white : palette.dangerStrong, fontWeight: '700', fontSize: compact ? 11 : undefined, lineHeight: compact ? 14 : undefined, flexShrink: 1, ...(dark ? { backgroundColor: '#45212A' } : {}) }}>Not Verify</Text></VerificationActionButton>
     <Modal transparent visible={open} animationType="fade" onRequestClose={close}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.5)' }}>
         <View style={{ width: '100%', maxWidth: 460, padding: 22, borderRadius: 18, backgroundColor: palette.white, gap: 14 }}>

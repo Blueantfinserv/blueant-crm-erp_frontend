@@ -5,7 +5,7 @@ const fs = require('node:fs'), ts = require('typescript');
 const output = ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/clientVerificationSearch.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const exported = {}; new Function('exports', output)(exported);
 
-function renderAssignedFilterTree(openFilter, query = '', { verified = true, records, filters = {}, directoryNames = [], onFiltersChange = () => {} } = {}) {
+function renderAssignedFilterTree(openFilter, query = '', { verified = true, records, filters = {}, directoryNames = [], onFiltersChange = () => {}, onClear } = {}) {
   const constants = {};
   new Function('exports', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/coordinatorConstants.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(constants);
   let stateIndex = 0;
@@ -28,7 +28,7 @@ function renderAssignedFilterTree(openFilter, query = '', { verified = true, rec
   };
   const component = {};
   new Function('exports', 'require', ts.transpileModule(fs.readFileSync('src/screens/salesCoordinator/components/MeetingTable.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText)(component, withUiModules(imports));
-  return component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange });
+  return component.MeetingTableHeader({ verified, records: records ?? [{ clientName: 'Lead', employeeName: 'Rajat', employeeRole: 'SM' }], filters, onFiltersChange, onClear });
 }
 
 function renderAssignedFilter(openFilter, query = '', options = {}) {
@@ -212,4 +212,20 @@ test('Verified Meeting Date opens the shared custom range picker and keeps the e
     meetingDate: 'range:2026-12-01,2026-12-21',
     employeeName: 'Rajat',
   });
+});
+
+
+test('Clear Filter invokes the parent search/filter reset and retains standalone column-clear behavior',()=>{
+ const walk=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(walk):[node,...walk(node.props?.children)];
+ let resets=0,columns=0;
+ const tree=renderAssignedFilterTree(null,'',{onClear:()=>resets++,onFiltersChange:()=>columns++});
+ const button=walk(tree).find(node=>node.type?.name==='ClearMeetingFiltersButton');
+ assert.ok(button);
+ const rendered=button.type(button.props);
+ assert.equal(rendered.props.accessibilityLabel,'Clear search and filters');
+ rendered.props.onPress();assert.equal(resets,1);assert.equal(columns,0);
+ let update;
+ const fallback=renderAssignedFilterTree(null,'',{onFiltersChange:value=>update=value});
+ walk(fallback).find(node=>node.type?.name==='ClearMeetingFiltersButton').props.onPress();
+ assert.deepEqual(update,{});
 });
