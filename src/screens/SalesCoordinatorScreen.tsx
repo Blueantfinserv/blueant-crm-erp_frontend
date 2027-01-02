@@ -88,7 +88,7 @@ export function SalesCoordinatorScreen({ permissions, activeTab, onTabChange, cu
   const { isDark } = useAppTheme();
   const { width: windowWidth } = useWindowDimensions();
   const compact = windowWidth < 760;
-  const showSidebar = windowWidth >= 1200;
+  const showSidebar = windowWidth >= 900;
   const workspaceDate = currentDate ?? new Intl.DateTimeFormat('en-US', {
     weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
   }).format(new Date());
